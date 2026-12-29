@@ -76,9 +76,9 @@
 
   function makeReef(scene) {
     const list = [];
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 10; i++) {
       const o = i % 3 === 0 ? makePillar() : makeSponges();
-      o.position.set(-30 + i * 3.8, -7.9, 0);
+      o.position.set(-30 + i * 6.1, -7.9, 0);
       o.userData.z = -9 - Math.random() * 6;
       o.traverse((c) => { if (c.isMesh) c.castShadow = c.receiveShadow = true; });
       scene.add(o);
@@ -153,17 +153,7 @@
         float shine = 1.0, fres = pow(1.0 - abs(dot(N, V)), 3.0);
         float diff = dot(N, L) * 0.5 + 0.5;
         gl_FragColor.rgb *= mix(0.62, 1.18, diff * diff);
-        #ifdef SCALES
-          vec2 s = vFU * vec2(48.0, 56.0);
-          s.x += mod(floor(s.y), 2.0) * 0.5;
-          vec2 f = fract(s) - 0.5;
-          float mask = (1.0 - smoothstep(0.72, 0.8, vFU.x)) * (1.0 - smoothstep(14.0, 28.0, length(vFV)));
-          float edge = smoothstep(0.36, 0.6, length(f + vec2(0.18, 0.0)));
-          gl_FragColor.rgb *= 1.0 - edge * 0.24 * mask;
-          float glit = fract(sin(dot(floor(s), vec2(12.9, 78.2))) * 43758.5);
-          shine = mix(1.0, 0.4 + glit * 1.4, mask) * (1.0 - edge * 0.5 * mask);
-        #endif
-        float spec = pow(max(dot(N, normalize(L + V)), 0.0), 48.0);
+        float spec = pow(max(dot(N, normalize(L + V)), 0.0), 24.0) * 0.6;
         vec3 iris = 0.5 + 0.5 * cos(6.283 * (dot(N, V) * 1.4 + vec3(0.0, 0.33, 0.67)));
         gl_FragColor.rgb += vec3(0.55, 0.7, 0.75) * spec * shine + iris * (spec * 0.25 + fres * 0.05) + vec3(0.02, 0.13, 0.2) * fres;
         #ifdef FIN
@@ -181,14 +171,12 @@
       const u = root.userData;
       if (seen.has(root) || (!u.bodyGroup && u.school === undefined)) return;
       seen.add(root);
-      const body = (u.bodyGroup || root).children[0];
       root.traverse((o) => {
         const m = o.material;
         if (!o.isMesh || !m.isMeshBasicMaterial || !m.vertexColors || m.userData.fish) return;
         m.userData.fish = true;
         if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-        const licin = ['shark', 'megalodon', 'whale', 'orca'].includes(u.type); // kulit tanpa sisik
-        m.defines = o === body && !licin ? { SCALES: '' } : (m.transparent ? { FIN: '' } : {});
+        m.defines = m.transparent ? { FIN: '' } : {}; // semua ikan tanpa sisik
         m.onBeforeCompile = fishShader;
         m.needsUpdate = true;
       });
@@ -244,8 +232,8 @@
     for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - p.getY(i) / 1.4));
     const pebble = new T.SphereGeometry(0.2, 8, 6).scale(1.3, 0.7, 1);
     return [
-      makeField(scene, blade, 2600, 0.35, '#1f6b45', '#7a9a2c'),
-      makeField(scene, pebble, 900, 0, '#5d5a52', '#8b6f66')
+      makeField(scene, blade, 1200, 0.35, '#1f6b45', '#7a9a2c'),
+      makeField(scene, pebble, 350, 0, '#5d5a52', '#8b6f66')
     ];
   }
 
@@ -278,7 +266,7 @@
           gl_FragColor = vec4(mix(c, uFog, 1.0 - exp(-vD * vD * 0.0005)), 1.0);
         }`
     });
-    const geo = new T.PlaneGeometry(300, 300, 150, 150).rotateX(-Math.PI / 2);
+    const geo = new T.PlaneGeometry(300, 300, 60, 60).rotateX(-Math.PI / 2);
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(p.getX(i) * 0.4) * Math.cos(p.getZ(i) * 0.5) * 0.12);
     const mesh = new T.Mesh(geo, mat);
@@ -330,26 +318,43 @@
         float shaft = 0.6 + 0.4 * sin(a * 31.0 + uTime * 0.7) * sin(a * 17.0 - uTime * 0.5);
         gl_FragColor = vec4(vec3(0.45, 0.8, 0.85) * light / 18.0 * shaft, 1.0);
       }`);
-    const final = pass({ tSrc: tex(), tBloom: tex(), tRays: tex(), uFx: { value: 1 } }, `
-      uniform sampler2D tSrc, tBloom, tRays; uniform float uFx;
+    const final = pass({ tSrc: tex(), tBloom: tex(), tRays: tex(), uFx: { value: 1 }, uTexel: { value: new T.Vector2() }, uFocus: { value: new T.Vector2(0.5, 0.45) }, uAspect: { value: 1 }, uDanger: { value: 0 }, uT: { value: 0 } }, `
+      uniform sampler2D tSrc, tBloom, tRays; uniform float uFx; uniform vec2 uTexel, uFocus; uniform float uAspect, uDanger, uT;
+      float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
       void main(){
-        vec3 c = texture2D(tSrc, vUv).rgb;
+        // CEL SHADING: warna bertingkat + garis tepi
+        vec3 mid = texture2D(tSrc, vUv).rgb;
+        vec3 e = texture2D(tSrc, vUv + vec2(uTexel.x, 0.0)).rgb, w = texture2D(tSrc, vUv - vec2(uTexel.x, 0.0)).rgb;
+        vec3 n = texture2D(tSrc, vUv + vec2(0.0, uTexel.y)).rgb, b = texture2D(tSrc, vUv - vec2(0.0, uTexel.y)).rgb;
+        vec3 c = mid * 0.5 + (e + w + n + b) * 0.125; // haluskan bintik halus
+        float l0 = max(lum(c), 0.001), band = l0 * 6.0;
+        float stepped = (floor(band) + smoothstep(0.2, 0.8, fract(band)) + 0.25) / 6.0;
+        c *= mix(1.0, stepped / l0, 0.45);
+        float edge = abs(lum(e) - lum(w)) + abs(lum(n) - lum(b));
+        float ink = smoothstep(0.2, 0.55, edge);
         vec3 glow = (texture2D(tBloom, vUv).rgb * 0.8 + texture2D(tRays, vUv).rgb * 0.3) * uFx;
         c = 1.0 - (1.0 - c) * (1.0 - clamp(glow, 0.0, 1.0));
         float l = dot(c, vec3(0.299, 0.587, 0.114));
         c = mix(vec3(l), c, 1.12);
-        c = (c - 0.5) * 1.07 + 0.5;
+        c = (c - 0.5) * 0.98 + 0.51;
         c += mix(vec3(-0.015, 0.012, 0.03), vec3(0.035, 0.012, -0.025), smoothstep(0.2, 0.8, l));
         c *= 1.0 - 0.28 * smoothstep(0.35, 0.85, length(vUv - 0.5));
-        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9, 78.2))) * 43758.5) - 0.5) / 255.0;
+        c = mix(c, vec3(0.01, 0.05, 0.09), ink * 0.3);
+        // HOROR: pucat & gelap, hanya sekitar ikan yang diterangi senter redup
+        c = mix(vec3(lum(c)), c, 0.55);
+        c = pow(max(c, 0.0), vec3(1.25)) * vec3(0.72, 0.9, 0.86);
+        float dist = length((vUv - uFocus) * vec2(uAspect, 1.0));
+        float flicker = 0.95 + 0.05 * sin(uT * 13.0) * sin(uT * 7.3);
+        c *= mix(0.3, 1.05, smoothstep(0.75, 0.08, dist)) * flicker;
+        float beat = 0.6 + 0.4 * pow(abs(sin(uT * 3.2)), 8.0);
+        c += vec3(0.28, 0.0, 0.0) * uDanger * beat * smoothstep(0.3, 0.85, length(vUv - 0.5));
         gl_FragColor = vec4(c, 1.0);
       }`);
 
-    const Main = renderer.capabilities.isWebGL2 ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget;
-    const main = new Main(1, 1);
+    const main = new T.WebGLRenderTarget(1, 1); // tanpa MSAA
     main.texture.encoding = T.sRGBEncoding; // warna sama seperti render langsung ke layar
     const a = new T.WebGLRenderTarget(1, 1), b = new T.WebGLRenderTarget(1, 1), r = new T.WebGLRenderTarget(1, 1);
-    const size = new T.Vector2(), sun = new T.Vector3();
+    const size = new T.Vector2(), sun = new T.Vector3(), focus = new T.Vector3();
     let w = 0, h = 0;
 
     const run = (material, target) => {
@@ -368,7 +373,7 @@
       renderer.setRenderTarget(main);
       render(world, camera);
 
-      const fxOn = level !== 'low';
+      const fxOn = level === 'high'; // bloom & berkas cahaya hanya di Tinggi
       if (fxOn) {
         bright.uniforms.tSrc.value = main.texture;
         run(bright, a);
@@ -389,12 +394,61 @@
         rays.uniforms.tSrc.value = main.texture;
         run(rays, r);
       }
+      const fish = world.children.find((o) => o.userData.shield);
+      if (fish) {
+        focus.copy(fish.position).project(camera);
+        final.uniforms.uFocus.value.set(focus.x * 0.5 + 0.5, focus.y * 0.5 + 0.5);
+      }
+      const boss = document.getElementById('boss-hud');
+      final.uniforms.uDanger.value = boss && !boss.classList.contains('hidden') ? 1 : 0;
+      final.uniforms.uAspect.value = w / h;
+      final.uniforms.uT.value = time;
+      world.fog.density = 0.03; // air lebih keruh
       final.uniforms.tSrc.value = main.texture;
       final.uniforms.tBloom.value = a.texture;
       final.uniforms.tRays.value = r.texture;
       final.uniforms.uFx.value = fxOn ? 1 : 0;
+      final.uniforms.uTexel.value.set(1.3 / w, 1.3 / h);
       run(final, null);
     };
+  }
+
+  /* Mutiara saat lawan bos (dan tembakannya) diganti bom */
+  let bombParts = null;
+  function pearlsToBombs(scene, time) {
+    scene.children.forEach((o) => {
+      let bomb = o.userData.bomb;
+      if (!bomb) {
+        const glow = o.isMesh && o.children[0];
+        if (!glow || !glow.isSprite) return;
+        const hex = glow.material.color.getHex();
+        if (hex !== 0xff6fa8 && hex !== 0x2fe6d6) return; // mutiara & tembakan
+        if (!bombParts) {
+          const flat = (c) => new T.MeshBasicMaterial({ color: c, toneMapped: false });
+          bombParts = [
+            [new T.SphereGeometry(0.38, 20, 14), flat(0x1b222c), 0, 0],
+            [new T.SphereGeometry(0.09, 8, 6), flat(0x8fa3b5), -0.14, 0.18],
+            [new T.CylinderGeometry(0.12, 0.12, 0.14, 12), flat(0x56606c), 0, 0.4],
+            [new T.CylinderGeometry(0.025, 0.025, 0.26, 6), flat(0xc9a36a), 0.05, 0.57]
+          ];
+        }
+        bomb = o.userData.bomb = new T.Group();
+        bombParts.forEach(([geo, mat, x, y], i) => {
+          const m = new T.Mesh(geo, mat);
+          m.position.set(x, y, i === 1 ? 0.3 : 0);
+          bomb.add(m);
+        });
+        const spark = new T.Sprite(new T.SpriteMaterial({ map: glow.material.map, color: 0xffa32b, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+        spark.position.set(0.1, 0.72, 0);
+        bomb.add(spark);
+        o.material = new T.MeshBasicMaterial({ visible: false });
+        glow.visible = false;
+        if (hex === 0x2fe6d6) bomb.scale.setScalar(0.8);
+        o.add(bomb);
+      }
+      bomb.rotation.z = Math.sin(time * 5) * 0.25;
+      bomb.children[4].scale.setScalar(0.45 + Math.abs(Math.sin(time * 17)) * 0.35);
+    });
   }
 
   /* Penyambung ke game: bungkus renderer tanpa mengubah kode game */
@@ -411,8 +465,8 @@
         fx = {};
         fx.reef = makeReef(scene);
         fx.halo = makeHalo();
-        fx.motes = makeParticles(12000, false);
-        fx.wake = makeParticles(400, true);
+        fx.motes = makeParticles(4000, false);
+        fx.wake = makeParticles(150, true);
         scene.add(fx.halo, fx.motes, fx.wake);
         fx.bed = makeSeabed(scene);
         fx.fields = makeFields(scene);
@@ -435,7 +489,7 @@
 
       fx.halo.position.copy(camera.position);
       fx.halo.material.uniforms.uTime.value = time;
-      fx.motes.geometry.setDrawRange(0, q === 'low' ? 2000 : q === 'mid' ? 5000 : 12000);
+      fx.motes.geometry.setDrawRange(0, q === 'low' ? 600 : q === 'mid' ? 1500 : 4000);
       renderer.getDrawingBufferSize(size);
       [fx.motes, fx.wake].forEach((p) => {
         const u = p.material.uniforms;
@@ -443,7 +497,15 @@
         u.uScale.value = size.y;
         if (player) u.uPlayer.value.copy(player.position);
       });
-      fx.wake.visible = !!player && player.visible && playing;
+      fx.wake.visible = false; // tanpa jejak gelembung
+      scene.children.forEach((o) => { // gelembung saat dash
+        if (o.isSprite && o.material.color.getHex() === 0x90e0ef) o.visible = false;
+      });
+      if (player) { // tanpa gelembung pelindung: ikan berkedip saat kebal
+        const u = player.userData;
+        u.shield.material.visible = false;
+        u.bodyGroup.visible = !u.shield.visible || Math.floor(time * 8) % 2 === 0;
+      }
       fx.scroll += (playing ? 2.4 : 0.8) * dt;
       fx.fields.forEach((f) => {
         f.material.uniforms.uTime.value = time;
@@ -453,6 +515,7 @@
       fx.bed.material.uniforms.uTime.value = time;
       fx.bed.material.uniforms.uScroll.value = fx.scroll;
       upgradeFish(scene);
+      pearlsToBombs(scene, time);
       fx.post(scene, camera, q, time);
     };
     return renderer;
@@ -483,4 +546,72 @@
     document.addEventListener('webkitfullscreenchange', sync);
     document.body.appendChild(b);
   });
+})();
+
+/* 9. TOMBOL GYROSCOPE (memakai kontrol miring bawaan game) */
+document.addEventListener('DOMContentLoaded', () => {
+  if (!window.matchMedia('(pointer: coarse)').matches) return; // hanya HP/tablet
+  setTimeout(() => {
+    const tilt = document.getElementById('cp-tilt'), touch = document.getElementById('cp-touch');
+    if (!tilt || !touch) return;
+    const b = document.createElement('button');
+    b.style.cssText = 'position:fixed;left:50%;bottom:calc(54px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:45;padding:8px 14px;border-radius:10px;border:1px solid rgba(186,230,253,.3);background:rgba(4,22,34,.7);color:#fff;font:600 13px Inter,sans-serif;white-space:nowrap;cursor:pointer';
+    const sync = () => { b.textContent = 'Gyroscope: ' + (tilt.classList.contains('on') ? 'aktif' : 'mati'); };
+    b.addEventListener('click', () => (tilt.classList.contains('on') ? touch : tilt).click());
+    new MutationObserver(sync).observe(tilt, { attributes: true, attributeFilter: ['class'] });
+    sync();
+    document.body.appendChild(b);
+  }, 0);
+});
+
+/* 10. BGM HOROR (disintesis, tanpa file audio). Ikut tombol "MUSIK" di game */
+(() => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  let ctx, master, next = 0;
+  const osc = (type, freq, out) => {
+    const o = ctx.createOscillator();
+    o.type = type; o.frequency.value = freq; o.connect(out); o.start();
+    return o;
+  };
+  const gain = (value, out) => { const g = ctx.createGain(); g.gain.value = value; g.connect(out); return g; };
+
+  // nada lonceng/sonar yang meredup perlahan
+  function ping(freq, at, vol, dur) {
+    const g = gain(0, master), o = ctx.createOscillator();
+    g.gain.setValueAtTime(0.001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, at + dur);
+    o.frequency.value = freq;
+    o.connect(g); o.start(at); o.stop(at + dur + 0.1);
+  }
+
+  function start() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    ctx = new AC();
+    master = gain(0, ctx.destination);
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowpass'; low.frequency.value = 320; low.connect(master);
+    const drone = gain(0.16, low);
+    [55, 55.6, 82.4, 116.5].forEach((f, i) => osc(i < 2 ? 'sawtooth' : 'triangle', f, drone));
+    const depth = ctx.createGain();
+    depth.gain.value = 140; depth.connect(low.frequency);
+    osc('sine', 0.06, depth); // filter "bernapas" pelan
+
+    setInterval(() => {
+      let on = true;
+      try { on = localStorage.getItem('makan_ikan_musik') !== '0'; } catch (e) { }
+      const boss = document.getElementById('boss-hud');
+      const fight = boss && !boss.classList.contains('hidden'); // musik bos mengambil alih
+      master.gain.setTargetAtTime(!on || document.hidden ? 0 : fight ? 0.2 : 0.7, ctx.currentTime, 0.5);
+      if (ctx.currentTime > next) {
+        const notes = [220, 233.1, 261.6, 311.1, 329.6, 440];
+        const f = notes[Math.floor(Math.random() * notes.length)];
+        ping(f, ctx.currentTime + 0.1, 0.07, 3.5);
+        ping(f * 1.059, ctx.currentTime + 0.7, 0.03, 3);
+        next = ctx.currentTime + 4 + Math.random() * 5;
+      }
+    }, 400);
+  }
+  ['pointerdown', 'keydown', 'touchend', 'click'].forEach((e) => document.addEventListener(e, start, true));
 })();
