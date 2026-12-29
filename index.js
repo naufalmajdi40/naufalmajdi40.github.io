@@ -23,7 +23,12 @@ const game = [
         icon: "assets/snake.png",
         link: "snake/index.html"
     },
-
+    {
+        title: "Typing JS 3d",
+        desc: "game typing js ",
+        icon: "assets/typingjs.png",
+        link: "typingjs3d/index.html"
+    },
 ]
 const software = [
     {
