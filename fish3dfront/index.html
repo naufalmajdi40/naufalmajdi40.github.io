@@ -7,6 +7,8 @@
   <title>Makan Ikan 3D - Samudra Dalam</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  
+  <script src="grafis.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     * {
@@ -122,6 +124,10 @@
     .opt.on { background: #e6f4f8; color: #052433; }
     .opt i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
 
+    #start-screen { justify-content: safe center; }
+    .tilt-only { display: none; }
+    @media (pointer: coarse) { .tilt-only { display: flex; } }
+
     #hit-flash { position: fixed; inset: 0; z-index: 25; pointer-events: none; opacity: 0;
       background: radial-gradient(ellipse at center, rgba(255,40,30,0) 35%, rgba(190,10,10,0.75) 100%); }
     #level-banner { position: fixed; left: 0; right: 0; top: 30%; z-index: 30; pointer-events: none; text-align: center; opacity: 0;
@@ -178,6 +184,7 @@
           KAMERA: <span id="cam-label">JAUH</span>
         </button>
         <button id="btn-music" class="btn-toy glass-pill rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white cursor-pointer">MUSIK: NYALA</button>
+        <button id="btn-center" class="hidden btn-toy glass-pill rounded-2xl px-3.5 py-2 text-xs font-bold text-white cursor-pointer">TENGAHKAN</button>
         <button id="btn-pause" class="btn-toy glass-pill rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white cursor-pointer">
           JEDA
         </button>
@@ -242,7 +249,8 @@
     </div>
 
     <div class="flex flex-col items-center gap-3">
-      <div class="opt-row"><span class="opt-label">IKAN</span><button id="fish-clown" class="opt"><i style="background:#e8620e"></i>Ikan Badut</button><button id="fish-bluetang" class="opt"><i style="background:#1860d6"></i>Letter Six Biru</button><button id="fish-yellowtang" class="opt"><i style="background:#fad218"></i>Tang Kuning</button><button id="fish-angel" class="opt"><i style="background:repeating-linear-gradient(#fac81e 0 3px,#1a46a8 3px 6px)"></i>Bidadari</button></div>
+      <div class="opt-row"><span class="opt-label">IKAN</span><button id="fish-clown" class="opt"><i style="background:#e8620e"></i>Ikan Badut</button><button id="fish-bluetang" class="opt"><i style="background:#1860d6"></i>Letter Six Biru</button><button id="fish-yellowtang" class="opt"><i style="background:#fad218"></i>Tang Kuning</button><button id="fish-angel" class="opt"><i style="background:repeating-linear-gradient(#fac81e 0 3px,#1a46a8 3px 6px)"></i>Bidadari</button><button id="fish-mandarin" class="opt"><i style="background:linear-gradient(135deg,#184aba 50%,#ee701e 50%)"></i>Mandarin</button><button id="fish-gramma" class="opt"><i style="background:linear-gradient(90deg,#9624b4 50%,#fac41e 50%)"></i>Gramma Raja</button><button id="fish-moorish" class="opt"><i style="background:repeating-linear-gradient(90deg,#121218 0 4px,#f6d02c 4px 8px)"></i>Moorish Idol</button><button id="fish-parrot" class="opt"><i style="background:#3ccda0"></i>Kakatua</button><button id="fish-puffer" class="opt"><i style="background:#cea442"></i>Buntal</button></div>
+      <div class="opt-row tilt-only"><span class="opt-label">KONTROL</span><button id="cs-touch" class="opt">Sentuh</button><button id="cs-tilt" class="opt">Miringkan HP</button><span class="opt-label tilt-msg"></span></div>
       <div class="opt-row"><span class="opt-label">GRAFIK</span><button id="s-low" class="opt">Rendah</button><button id="s-mid" class="opt">Sedang</button><button id="s-high" class="opt">Tinggi</button></div>
       <button id="btn-start" class="btn-toy px-10 py-4 rounded-full bg-gradient-to-b from-yellow-300 via-amber-400 to-orange-500 text-slate-900 font-extrabold text-xl sm:text-2xl border-4 border-white shadow-[0_8px_0_rgba(180,83,9,0.9),0_16px_30px_rgba(0,0,0,0.28)] cursor-pointer">
         ▶ MULAI MAIN
@@ -265,6 +273,7 @@
           ▶ LANJUTKAN
         </button>
         <div class="opt-row"><span class="opt-label">GRAFIK</span><button id="p-low" class="opt">Rendah</button><button id="p-mid" class="opt">Sedang</button><button id="p-high" class="opt">Tinggi</button></div>
+        <div class="opt-row tilt-only"><span class="opt-label">KONTROL</span><button id="cp-touch" class="opt">Sentuh</button><button id="cp-tilt" class="opt">Miringkan HP</button><span class="opt-label tilt-msg"></span></div>
         <button id="btn-menu-pause" class="opt">Menu / Ganti Ikan</button>
         <button id="btn-restart-pause" class="btn-toy w-full py-2.5 rounded-2xl bg-white/25 text-white font-bold border-2 border-white/60 cursor-pointer">
           🔄 ULANGI
@@ -353,6 +362,8 @@
       const coins = [];
       const sharks = [];
       const whales = [];
+      const enemies = [];
+      let enemyTimer = 3;
       const pearls = [];
       const torpedoes = [];
       const bossProjectiles = [];
@@ -1321,6 +1332,40 @@
             if (x < -0.82) c = [248, 184, 24];
             return c;
           }
+        },
+        mandarin: {
+          fin: '#e8651c', jaw: 0x1f8a80, iris: 0xc0301c, shape: [0.98, 1.04, 0.95],
+          paint: (x, h) => {
+            const w = Math.sin(x * 9 + Math.sin(h * 6) * 2) + Math.sin(h * 8 + x * 3);
+            return w > 0.55 ? [238, 112, 30] : (w > 0.25 ? [20, 170, 140] : [24, 74, 186]);
+          }
+        },
+        gramma: {
+          fin: '#a33ac0', jaw: 0x7a2a9a, iris: 0x3a1650, shape: [1.04, 0.92, 0.8],
+          paint: (x, h) => mixRGB([250, 196, 30], [150, 36, 180], smooth(-0.35, 0.35, x + h * 0.15))
+        },
+        moorish: {
+          fin: '#f0d23a', jaw: 0xe8e2d0, iris: 0x2a2418, shape: [0.92, 1.38, 0.62],
+          paint: (x) => {
+            if ((x > 0.35 && x < 0.85) || (x > -0.6 && x < -0.15) || x < -0.88) return [18, 18, 24];
+            return x > -0.15 && x < 0.35 ? [244, 240, 224] : [246, 208, 44];
+          }
+        },
+        parrot: {
+          fin: '#e0508a', jaw: 0xf0d070, iris: 0xd04070, shape: [1.08, 1.12, 0.94],
+          paint: (x, h) => {
+            let c = mixRGB([60, 205, 160], [30, 120, 190], smooth(0.1, 0.9, h));
+            if (Math.sin(x * 24) * Math.sin(h * 14) > 0.45) c = [235, 100, 150];
+            if (x > 0.85 && h < 0.1) c = [245, 210, 110];
+            return c;
+          }
+        },
+        puffer: {
+          fin: '#c99a3a', jaw: 0xd8c690, iris: 0x2a7a50, shape: [0.88, 1.18, 1.4],
+          paint: (x, h) => {
+            if (h < -0.2) return [240, 232, 208];
+            return noise(x * 9, h * 8) > 0.66 ? [70, 48, 24] : [206, 164, 66];
+          }
         }
       };
       let fishType = 'clown';
@@ -1906,6 +1951,94 @@
         whales.push({ mesh, speed: 3.8 + Math.random() * 0.9 });
       }
 
+      // ---- Musuh tambahan ----
+      function part(parent, geo, hex, x = 0, y = 0, z = 0, opacity = 1) {
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: linear(hex), toneMapped: false, side: THREE.DoubleSide, transparent: opacity < 1, opacity }));
+        m.position.set(x, y, z);
+        parent.add(m);
+        return m;
+      }
+      const ball = (r) => new THREE.SphereGeometry(r, 24, 16);
+      const cone = (r, len) => new THREE.ConeGeometry(r, len, 12);
+
+      function buildJelly(g) {
+        const bell = part(g, new THREE.SphereGeometry(0.85, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), 0xd977c8, 0, 0, 0, 0.7);
+        part(g, ball(0.34), 0xffc4ee, 0, 0.25);
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2;
+          part(g, new THREE.CylinderGeometry(0.035, 0.012, 1.5, 5), 0xf0a0e0, Math.cos(a) * 0.55, -0.85, Math.sin(a) * 0.55, 0.8);
+        }
+        g.add(glowSprite(0xff7ad9, 2.6, 0.3));
+        g.userData.bell = bell;
+      }
+      function buildSword(g) {
+        part(g, ball(0.5), 0x2f5f92).scale.set(2.5, 0.85, 0.65);
+        part(g, ball(0.46), 0xcfdde6, -0.1, -0.12).scale.set(2.3, 0.6, 0.72);
+        part(g, cone(0.11, 1.8), 0x9fb4c4, -2.05).rotation.z = Math.PI / 2;
+        part(g, cone(0.45, 0.9), 0x1d3f68, 0, 0.62).rotation.z = -0.5;
+        [1, -1].forEach((s) => { part(g, cone(0.2, 1.1), 0x1d3f68, 1.55, s * 0.4).rotation.z = -s * 0.7; });
+        [1, -1].forEach((s) => part(g, ball(0.09), 0x05080c, -0.8, 0.1, s * 0.3));
+      }
+      function buildAngler(g) {
+        part(g, ball(0.85), 0x4a3424).scale.set(1.15, 1, 0.85);
+        part(g, ball(0.55), 0x14080a, -0.55, -0.22).scale.set(1, 0.7, 1.35);
+        for (let i = 0; i < 6; i++) {
+          part(g, cone(0.06, 0.28), 0xf2ead0, -1.02 + i * 0.13, -0.42, 0.66).rotation.z = 0.1;
+          part(g, cone(0.06, 0.24), 0xf2ead0, -1.02 + i * 0.13, -0.02, 0.66).rotation.z = Math.PI;
+        }
+        [1, -1].forEach((s) => part(g, ball(0.13), 0xfff27a, -0.55, 0.36, s * 0.64));
+        part(g, new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), 0x6a4c34, -0.65, 1.05).rotation.z = 0.8;
+        part(g, ball(0.14), 0xfffbb0, -1.0, 1.38).add(glowSprite(0xfff06a, 1.8, 0.7));
+        part(g, cone(0.5, 0.8), 0x3a281a, 1.25).rotation.z = Math.PI / 2;
+      }
+
+      function spawnEnemy() {
+        const r = Math.random();
+        const type = r < 0.4 ? 'jelly' : (r < 0.7 ? 'sword' : 'angler');
+        const mesh = new THREE.Group();
+        ({ jelly: buildJelly, sword: buildSword, angler: buildAngler })[type](mesh);
+        const mouthAnchor = new THREE.Object3D();
+        mouthAnchor.position.set(-0.8, -0.2, 0);
+        const lowerJawPivot = new THREE.Object3D();
+        mesh.add(mouthAnchor, lowerJawPivot);
+        Object.assign(mesh.userData, { mouthAnchor, lowerJawPivot });
+        const y = (Math.random() - 0.5) * (BOUND_Y * 1.5);
+        mesh.position.set(SPAWN_X + 2, y, 0);
+        scene.add(mesh);
+        enemies.push({ mesh, type, baseY: y, t: Math.random() * 6,
+          speed: { jelly: 3.2, sword: 12.5, angler: 4.4 }[type] });
+        if (type === 'sword') showSpeechBubble('AWAS!', '#4a7fb5', new THREE.Vector3(9, y, 0), 800);
+      }
+
+      function updateEnemies(dt) {
+        if (!bossObj) {
+          enemyTimer -= dt;
+          if (enemyTimer <= 0) { spawnEnemy(); enemyTimer = Math.max(1.8, 4 / speedMultiplier); }
+        }
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          const p = e.mesh.position;
+          e.t += dt;
+          p.x -= e.speed * speedMultiplier * dt;
+          if (e.type === 'jelly') {
+            p.y = e.baseY + Math.sin(e.t * 1.8) * 1.8;
+            const s = 1 + Math.sin(e.t * 5) * 0.1;
+            e.mesh.userData.bell.scale.set(s, 2 - s, s);
+          } else if (e.type === 'angler') {
+            // Mengejar pelan selama masih di depan pemain
+            if (p.x > playerMesh.position.x + 2) p.y += THREE.MathUtils.clamp(playerMesh.position.y - p.y, -1.7 * dt, 1.7 * dt);
+            e.mesh.rotation.z = Math.sin(e.t * 4) * 0.06;
+          } else {
+            e.mesh.rotation.x = Math.sin(e.t * 14) * 0.12;
+          }
+          if (p.distanceTo(playerMesh.position) < (e.type === 'sword' ? 1.5 : 1.45) && invulnTimer <= 0) triggerBeingEaten(e.mesh, e.type);
+          if (p.x < -24) {
+            scene.remove(e.mesh);
+            enemies.splice(i, 1);
+          }
+        }
+      }
+
       function spawnPearl() {
         const mesh = new THREE.Mesh(
           new THREE.SphereGeometry(0.36, 32, 24),
@@ -2010,7 +2143,10 @@
           whale: { cause: 'Ditelan Paus!', sfx: 'GLUUUP!', col: '#5b8db8' },
           megalodon: { cause: 'Dilahap Megalodon!', sfx: 'KRAKK!', col: '#ff7b00' },
           orca: { cause: 'Dikalahkan Orca Raja!', sfx: 'HAP!', col: '#1a2238' },
-          leviathan: { cause: 'Ditelan Leviathan!', sfx: 'GLUUUP!', col: '#9b5de5' }
+          leviathan: { cause: 'Ditelan Leviathan!', sfx: 'GLUUUP!', col: '#9b5de5' },
+          jelly: { cause: 'Tersengat Ubur-ubur!', sfx: 'BZZT!', col: '#d977c8' },
+          sword: { cause: 'Ditusuk Ikan Todak!', sfx: 'JLEB!', col: '#4a7fb5' },
+          angler: { cause: 'Dimakan Ikan Lentera!', sfx: 'HAP!', col: '#c9b23a' }
         };
         const info = labels[type] || labels.shark;
         sfx.playChomp();
@@ -2045,19 +2181,80 @@
         burstParticles(playerMesh.position, 0x90e0ef, 12);
       }
 
+      // ---- Kontrol miring (giroskop/akselerometer) ----
+      let controlMode = 'touch';
+      try { controlMode = localStorage.getItem('makan_ikan_kontrol') || 'touch'; } catch (e) {}
+      if (!window.matchMedia('(pointer: coarse)').matches) controlMode = 'touch';
+      let neutral = null;       // posisi pegang pemain saat ini
+      let sensorSeen = false;
+
+      function onTilt(e) {
+        if (e.beta === null || e.gamma === null) return;
+        sensorSeen = true;
+        if (controlMode !== 'tilt' || state !== STATE.PLAYING) return;
+        // Arah gravitasi di layar: tetap mulus saat HP dipegang tegak maupun mendatar
+        const d = Math.PI / 180, b = e.beta * d, g = e.gamma * d;
+        const gx = Math.cos(b) * Math.sin(g), gy = -Math.sin(b), gz = -Math.cos(b) * Math.cos(g);
+        const a = (screen.orientation ? screen.orientation.angle : window.orientation || 0);
+        const rot = (a + 360) % 360;
+        const sx = rot === 90 ? -gy : rot === 270 ? gy : rot === 180 ? -gx : gx;
+        const sy = rot === 90 ? gx : rot === 270 ? -gx : rot === 180 ? -gy : gy;
+        const roll = Math.asin(THREE.MathUtils.clamp(sx, -1, 1)) / d;
+        const pitch = Math.atan2(-sy, -gz) / d;
+        if (!neutral) neutral = { roll, pitch };
+        const dp = ((pitch - neutral.pitch + 540) % 360) - 180;
+        // Miring sekitar 20 derajat sudah mencapai tepi layar
+        targetPos.x = THREE.MathUtils.clamp(-4.2 + (roll - neutral.roll) / 20 * 8.7, BOUND_X_MIN, BOUND_X_MAX);
+        targetPos.y = THREE.MathUtils.clamp(-dp / 18 * BOUND_Y, -BOUND_Y, BOUND_Y);
+      }
+
+      function showControl(msg = '') {
+        ['cs', 'cp'].forEach((p) => ['touch', 'tilt'].forEach((m) => document.getElementById(`${p}-${m}`).classList.toggle('on', m === controlMode)));
+        document.querySelectorAll('.tilt-msg').forEach((el) => { el.textContent = msg || (controlMode === 'tilt' ? 'Ketuk layar untuk dash' : ''); });
+        document.getElementById('btn-center').classList.toggle('hidden', controlMode !== 'tilt');
+      }
+
+      function enableTilt() {
+        const D = window.DeviceOrientationEvent;
+        const fail = (msg) => { controlMode = 'touch'; showControl(msg); };
+        if (!D) return fail('Sensor tidak tersedia (perlu HTTPS)');
+        // iOS wajib meminta izin lewat ketukan pengguna
+        const ask = D.requestPermission ? D.requestPermission() : Promise.resolve('granted');
+        ask.then((res) => {
+          if (res !== 'granted') return fail('Izin sensor gerak ditolak');
+          window.addEventListener('deviceorientation', onTilt);
+          setTimeout(() => { if (!sensorSeen && controlMode === 'tilt') fail('Sensor tidak terdeteksi'); }, 1500);
+        }).catch(() => fail('Izin sensor gerak gagal'));
+      }
+
+      function setControl(mode) {
+        controlMode = mode;
+        neutral = null;
+        try { localStorage.setItem('makan_ikan_kontrol', mode); } catch (e) {}
+        showControl();
+        if (mode === 'tilt') enableTilt();
+      }
+      ['cs', 'cp'].forEach((p) => ['touch', 'tilt'].forEach((m) => document.getElementById(`${p}-${m}`).addEventListener('click', () => setControl(m))));
+      document.getElementById('btn-center').addEventListener('click', () => { neutral = null; });
+      window.addEventListener('orientationchange', () => { neutral = null; });
+      document.getElementById('game-container').addEventListener('touchstart', () => {
+        if (controlMode === 'tilt') triggerDash();
+      }, { passive: true });
+      showControl();
+
       window.addEventListener('mousemove', (e) => {
-        if (state === STATE.PLAYING) screenToWorld(e.clientX, e.clientY);
+        if (state === STATE.PLAYING && controlMode !== 'tilt') screenToWorld(e.clientX, e.clientY);
       });
       window.addEventListener('touchstart', (e) => {
         if (state === STATE.PLAYING && e.touches[0]) {
           sfx.unlock();
-          screenToWorld(e.touches[0].clientX, e.touches[0].clientY);
+          if (controlMode !== 'tilt') screenToWorld(e.touches[0].clientX, e.touches[0].clientY);
         }
       }, { passive: true });
       window.addEventListener('touchmove', (e) => {
         if (state === STATE.PLAYING && e.touches[0]) {
           e.preventDefault();
-          screenToWorld(e.touches[0].clientX, e.touches[0].clientY);
+          if (controlMode !== 'tilt') screenToWorld(e.touches[0].clientX, e.touches[0].clientY);
         }
       }, { passive: false });
 
@@ -2091,6 +2288,7 @@
           state = STATE.PAUSED;
           pauseScreenEl.classList.remove('hidden');
         } else {
+          neutral = null;
           state = STATE.PLAYING;
           pauseScreenEl.classList.add('hidden');
         }
@@ -2150,9 +2348,13 @@
 
       function startGame() {
         sfx.unlock();
+        neutral = null;
+        if (controlMode === 'tilt') enableTilt();
         clearGroupArray(coins);
         clearGroupArray(sharks);
         clearGroupArray(whales);
+        clearGroupArray(enemies);
+        enemyTimer = 3;
         clearGroupArray(pearls);
         clearGroupArray(torpedoes);
         clearGroupArray(bossProjectiles);
@@ -2770,6 +2972,8 @@
               whales.splice(i, 1);
             }
           }
+
+          updateEnemies(dt);
 
           // Update Boss AI
           if (bossObj) {

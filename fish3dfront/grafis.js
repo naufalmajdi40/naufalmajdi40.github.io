@@ -1,0 +1,487 @@
+/* grafis.js — muat TEPAT SETELAH three.min.js (r128), sebelum script game */
+(() => {
+  'use strict';
+  const T = window.THREE;
+  let level = window.matchMedia('(pointer: coarse)').matches ? 'low' : 'mid';
+  const readLevel = () => { try { level = localStorage.getItem('makan_ikan_grafik') || level; } catch (e) { } return level; };
+
+  /* 1. ATMOSPHERIC SCATTERING (air): merah diserap lebih cepat daripada hijau & biru */
+  T.ShaderChunk.fog_fragment = T.ShaderChunk.fog_fragment.replace(
+    'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
+    `vec3 trans = pow(vec3(max(1.0 - fogFactor, 0.0001)), vec3(2.3, 1.05, 0.75));
+     gl_FragColor.rgb = gl_FragColor.rgb * trans + fogColor * (1.0 - trans);`
+  );
+
+  // Hamburan cahaya matahari (fase Henyey-Greenstein)
+  function makeHalo() {
+    return new T.Mesh(new T.SphereGeometry(90, 32, 20), new T.ShaderMaterial({
+      side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `
+        uniform float uTime; varying vec3 vD;
+        void main(){
+          vec3 d = normalize(vD), s = normalize(vec3(0.55, 0.62, -0.25));
+          float mu = dot(d, s), g = 0.72;
+          float hg = (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*mu, 1.5);
+          float shaft = 0.82 + 0.18 * sin(atan(d.z, d.x) * 23.0 + uTime * 0.6) * sin(d.x * 17.0 - uTime * 0.4);
+          float up = smoothstep(-0.25, 0.6, d.y);
+          gl_FragColor = vec4(vec3(0.20, 0.55, 0.60) * hg * shaft * up * 0.16, 1.0);
+        }`
+    }));
+  }
+
+  /* 2. TEKSTUR PBR PROSEDURAL (normal + roughness, bisa diulang tanpa sambungan) */
+  function makePBR(size = 256) {
+    const rnd = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const noise = (u, v, f) => {
+      const x = u * f, y = v * f, xi = Math.floor(x), yi = Math.floor(y);
+      const a = x - xi, b = y - yi, sx = a * a * (3 - 2 * a), sy = b * b * (3 - 2 * b);
+      const h = (i, j) => rnd(i % f, j % f);
+      const top = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * sx;
+      const bot = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * sx;
+      return top + (bot - top) * sy;
+    };
+    const height = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const u = x / size, v = y / size;
+      height[y * size + x] = noise(u, v, 8) * 0.55 + noise(u, v, 24) * 0.3 + noise(u, v, 64) * 0.15;
+    }
+    const at = (x, y) => height[((y + size) % size) * size + ((x + size) % size)];
+    const nrm = new Uint8Array(size * size * 4), rough = new Uint8Array(size * size * 4);
+    const n = new T.Vector3();
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      n.set((at(x - 1, y) - at(x + 1, y)) * 5, (at(x, y - 1) - at(x, y + 1)) * 5, 1).normalize();
+      nrm.set([(n.x * 0.5 + 0.5) * 255, (n.y * 0.5 + 0.5) * 255, (n.z * 0.5 + 0.5) * 255, 255], i);
+      const r = 255 * (1 - at(x, y) * 0.45);
+      rough.set([r, r, r, 255], i);
+    }
+    return [nrm, rough].map((data) => {
+      const t = new T.DataTexture(data, size, size, T.RGBAFormat);
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.magFilter = T.LinearFilter;
+      t.minFilter = T.LinearMipmapLinearFilter;
+      t.generateMipmaps = true;
+      t.repeat.set(3, 3);
+      t.needsUpdate = true;
+      return t;
+    });
+  }
+
+  function applyPBR(scene, normal, rough) {
+    scene.traverse((o) => {
+      const m = o.material;
+      if (!o.isMesh || !m || !m.isMeshStandardMaterial) return;
+      m.normalMap = normal;
+      m.normalScale = new T.Vector2(0.7, 0.7);
+      m.roughnessMap = rough;
+      m.bumpMap = null;
+      m.envMapIntensity = 0.35;
+      m.needsUpdate = true;
+    });
+  }
+
+  // Lingkungan pantulan: terang di atas, gelap di bawah
+  function makeEnv(renderer) {
+    const env = new T.Scene();
+    env.add(new T.Mesh(new T.SphereGeometry(10, 32, 16), new T.ShaderMaterial({
+      side: T.BackSide,
+      vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'varying vec3 vD; void main(){ float h = normalize(vD).y; vec3 c = mix(vec3(0.005,0.02,0.04), vec3(0.03,0.2,0.3), smoothstep(-0.6,0.1,h)); gl_FragColor = vec4(mix(c, vec3(0.5,0.9,1.0), smoothstep(0.4,1.0,h)), 1.0); }'
+    })));
+    const gen = new T.PMREMGenerator(renderer);
+    const tex = gen.fromScene(env, 0.04).texture;
+    gen.dispose();
+    return tex;
+  }
+
+  /* 3. GEOMETRI PROSEDURAL: spons tabung & pilar batu */
+  function displace(geo, fn) {
+    const p = geo.attributes.position, v = new T.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); fn(v); p.setXYZ(i, v.x, v.y, v.z); }
+    geo.computeVertexNormals();
+    return geo;
+  }
+  const std = (hex, roughness) => new T.MeshStandardMaterial({
+    color: new T.Color(hex).convertSRGBToLinear(), emissive: new T.Color(hex).convertSRGBToLinear().multiplyScalar(0.12),
+    roughness, side: T.DoubleSide
+  });
+
+  function makeSponges() {
+    const g = new T.Group();
+    const material = std([0xd9772f, 0x8e4fb0, 0xc94f6d][Math.floor(Math.random() * 3)], 0.8);
+    for (let k = 0; k < 5; k++) {
+      const h = 1 + Math.random() * 2.2, r = 0.18 + Math.random() * 0.2, seed = Math.random() * 6;
+      const geo = displace(new T.CylinderGeometry(r * 1.35, r * 0.7, h, 28, 16, true), (v) => {
+        const a = Math.atan2(v.z, v.x), s = 1 + Math.sin(a * 9 + seed) * 0.09 + Math.sin(v.y * 7 + seed) * 0.07;
+        v.x = v.x * s + Math.sin(v.y * 1.6 + seed) * 0.12;
+        v.z *= s;
+      });
+      const tube = new T.Mesh(geo, material);
+      tube.position.set((Math.random() - 0.5) * 1.6, h / 2, (Math.random() - 0.5) * 1.2);
+      g.add(tube);
+    }
+    return g;
+  }
+
+  function makePillar() {
+    const h = 2.5 + Math.random() * 3, seed = Math.random() * 9;
+    const geo = displace(new T.SphereGeometry(1, 48, 40), (v) => {
+      const k = 1 + Math.sin(v.x * 4 + seed) * Math.sin(v.y * 5) * 0.18 + Math.sin(v.z * 9 + v.y * 11 + seed) * 0.08;
+      v.multiplyScalar(k);
+      v.y *= h;
+    });
+    const m = new T.Mesh(geo, std(0x4d6660, 0.92));
+    const g = new T.Group();
+    m.position.y = h * 0.6;
+    g.add(m);
+    return g;
+  }
+
+  function makeReef(scene) {
+    const list = [];
+    for (let i = 0; i < 16; i++) {
+      const o = i % 3 === 0 ? makePillar() : makeSponges();
+      o.position.set(-30 + i * 3.8, -7.9, 0);
+      o.userData.z = -9 - Math.random() * 6;
+      o.traverse((c) => { if (c.isMesh) c.castShadow = c.receiveShadow = true; });
+      scene.add(o);
+      list.push(o);
+    }
+    return list;
+  }
+
+  /* 4. PARTIKEL GPU: semua gerak dihitung di vertex shader */
+  function makeParticles(count, wake) {
+    const geo = new T.BufferGeometry(), seed = new Float32Array(count * 4);
+    for (let i = 0; i < seed.length; i++) seed[i] = Math.random();
+    geo.setAttribute('position', new T.BufferAttribute(new Float32Array(count * 3), 3));
+    geo.setAttribute('seed', new T.BufferAttribute(seed, 4));
+    const pts = new T.Points(geo, new T.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uPlayer: { value: new T.Vector3() }, uScale: { value: 400 } },
+      defines: wake ? { WAKE: '' } : {},
+      vertexShader: `
+        attribute vec4 seed; uniform float uTime, uScale; uniform vec3 uPlayer; varying float vA;
+        void main(){
+          #ifdef WAKE
+            float age = fract(uTime * (0.6 + seed.w * 0.7) + seed.x);
+            vec3 p = uPlayer + vec3(-0.9 - age * 5.0, (seed.y - 0.5) * age * 1.6 + age * age, (seed.z - 0.5) * age * 1.6);
+            p.y += sin(age * 14.0 + seed.w * 6.28) * 0.12;
+            float size = 0.05 + seed.w * 0.11;
+            vA = (1.0 - age) * 0.7;
+          #else
+            vec3 p = (seed.xyz - 0.5) * vec3(56.0, 18.0, 28.0);
+            p.x = mod(p.x - uTime * (0.6 + seed.w * 1.4) + 28.0, 56.0) - 28.0;
+            p.y += sin(uTime * 0.7 + seed.w * 30.0) * 0.5;
+            p.z += cos(uTime * 0.5 + seed.x * 40.0) * 0.5;
+            vec3 d = p - uPlayer;
+            float push = exp(-dot(d, d) * 0.22);
+            p += normalize(d + 0.001) * push * 1.4 + vec3(0.0, -d.z, d.y) * push * 0.6;
+            float size = 0.03 + seed.w * seed.w * 0.09;
+            vA = 0.25 + 0.35 * sin(uTime * 2.0 + seed.y * 50.0) * sin(uTime + seed.z * 20.0) + push * 0.5;
+          #endif
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = min(size * uScale / -mv.z, 40.0);
+          vA *= smoothstep(1.0, 4.0, -mv.z) * exp(mv.z * 0.025);
+        }`,
+      fragmentShader: `
+        varying float vA;
+        void main(){
+          float r = length(gl_PointCoord - 0.5) * 2.0;
+          if (r > 1.0) discard;
+          #ifdef WAKE
+            float a = smoothstep(0.45, 0.85, r) * (1.0 - smoothstep(0.85, 1.0, r)) + 0.08;
+          #else
+            float a = 1.0 - r;
+          #endif
+          gl_FragColor = vec4(0.6, 0.93, 1.0, a * max(vA, 0.0));
+        }`
+    }));
+    pts.frustumCulled = false;
+    return pts;
+  }
+
+  /* 5. IKAN REALISTIK: sisik, kilap basah, iridesensi, sirip tembus cahaya */
+  function fishShader(shader) {
+    shader.vertexShader = 'varying vec3 vFN; varying vec3 vFV; varying vec2 vFU;\n' + shader.vertexShader.replace(
+      '#include <project_vertex>',
+      '#include <project_vertex>\n vFN = normalize(normalMatrix * normal); vFV = -mvPosition.xyz; vFU = uv;'
+    );
+    shader.fragmentShader = 'varying vec3 vFN; varying vec3 vFV; varying vec2 vFU;\n' + shader.fragmentShader.replace(
+      '#include <fog_fragment>',
+      `{
+        vec3 N = normalize(vFN) * (gl_FrontFacing ? 1.0 : -1.0), V = normalize(vFV);
+        vec3 L = normalize((viewMatrix * vec4(0.3, 1.0, 0.45, 0.0)).xyz);
+        float shine = 1.0, fres = pow(1.0 - abs(dot(N, V)), 3.0);
+        float diff = dot(N, L) * 0.5 + 0.5;
+        gl_FragColor.rgb *= mix(0.62, 1.18, diff * diff);
+        #ifdef SCALES
+          vec2 s = vFU * vec2(48.0, 56.0);
+          s.x += mod(floor(s.y), 2.0) * 0.5;
+          vec2 f = fract(s) - 0.5;
+          float mask = (1.0 - smoothstep(0.72, 0.8, vFU.x)) * (1.0 - smoothstep(14.0, 28.0, length(vFV)));
+          float edge = smoothstep(0.36, 0.6, length(f + vec2(0.18, 0.0)));
+          gl_FragColor.rgb *= 1.0 - edge * 0.24 * mask;
+          float glit = fract(sin(dot(floor(s), vec2(12.9, 78.2))) * 43758.5);
+          shine = mix(1.0, 0.4 + glit * 1.4, mask) * (1.0 - edge * 0.5 * mask);
+        #endif
+        float spec = pow(max(dot(N, normalize(L + V)), 0.0), 48.0);
+        vec3 iris = 0.5 + 0.5 * cos(6.283 * (dot(N, V) * 1.4 + vec3(0.0, 0.33, 0.67)));
+        gl_FragColor.rgb += vec3(0.55, 0.7, 0.75) * spec * shine + iris * (spec * 0.25 + fres * 0.05) + vec3(0.02, 0.13, 0.2) * fres;
+        #ifdef FIN
+          gl_FragColor.rgb *= 1.0 + 0.45 * pow(max(dot(-V, L), 0.0), 2.0);
+          gl_FragColor.a *= mix(0.78, 1.0, fres);
+        #endif
+      }
+      #include <fog_fragment>`
+    );
+  }
+
+  const seen = new WeakSet();
+  function upgradeFish(scene) {
+    scene.children.forEach((root) => {
+      const u = root.userData;
+      if (seen.has(root) || (!u.bodyGroup && u.school === undefined)) return;
+      seen.add(root);
+      const body = (u.bodyGroup || root).children[0];
+      root.traverse((o) => {
+        const m = o.material;
+        if (!o.isMesh || !m.isMeshBasicMaterial || !m.vertexColors || m.userData.fish) return;
+        m.userData.fish = true;
+        if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+        const licin = ['shark', 'megalodon', 'whale', 'orca'].includes(u.type); // kulit tanpa sisik
+        m.defines = o === body && !licin ? { SCALES: '' } : (m.transparent ? { FIN: '' } : {});
+        m.onBeforeCompile = fishShader;
+        m.needsUpdate = true;
+      });
+    });
+  }
+
+  /* 6. PROCEDURAL INSTANCING: lamun bergoyang & kerikil, masing-masing 1 draw call */
+  function makeField(scene, geo, count, sway, colorA, colorB) {
+    const mat = new T.ShaderMaterial({
+      side: T.DoubleSide,
+      uniforms: {
+        uTime: { value: 0 }, uScroll: { value: 0 }, uSway: { value: sway },
+        uA: { value: new T.Color(colorA) }, uB: { value: new T.Color(colorB) },
+        uFog: { value: scene.fog.color }
+      },
+      vertexShader: `
+        uniform float uTime, uScroll, uSway; varying float vH, vR, vD;
+        void main(){
+          vec3 o = instanceMatrix[3].xyz;
+          vec4 p = instanceMatrix * vec4(position, 1.0);
+          p.x += mod(o.x - uScroll + 30.0, 60.0) - 30.0 - o.x;
+          vH = clamp(position.y, 0.0, 1.0);
+          vR = fract(sin(dot(o.xz, vec2(12.9, 78.2))) * 43758.5);
+          p.x += sin(uTime * 1.6 + o.x * 0.7 + o.z) * vH * vH * uSway;
+          vec4 mv = modelViewMatrix * p;
+          vD = -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        uniform vec3 uA, uB, uFog; varying float vH, vR, vD;
+        void main(){
+          vec3 c = mix(uA, uB, vR) * (0.5 + 0.8 * vH);
+          gl_FragColor = vec4(mix(c, uFog, 1.0 - exp(-vD * vD * 0.0005)), 1.0);
+        }`
+    });
+    const mesh = new T.InstancedMesh(geo, mat, count), d = new T.Object3D();
+    for (let i = 0; i < count; i++) {
+      // Berkelompok, agar tidak tersebar rata
+      const cx = (i % 70) * 7.31 % 60 - 30, cz = (i % 70) * 5.17 % 32 - 19;
+      d.position.set(cx + (Math.random() - 0.5) * 3, -8, cz + (Math.random() - 0.5) * 3);
+      d.rotation.y = Math.random() * 6.28;
+      d.scale.setScalar(0.45 + Math.random() * 0.9);
+      d.updateMatrix();
+      mesh.setMatrixAt(i, d.matrix);
+    }
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return mesh;
+  }
+  function makeFields(scene) {
+    const blade = new T.PlaneGeometry(0.11, 1.3, 1, 6).translate(0, 0.65, 0);
+    const p = blade.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - p.getY(i) / 1.4));
+    const pebble = new T.SphereGeometry(0.2, 8, 6).scale(1.3, 0.7, 1);
+    return [
+      makeField(scene, blade, 1600, 0.35, '#1f6b45', '#7a9a2c'),
+      makeField(scene, pebble, 500, 0, '#5d5a52', '#8b6f66')
+    ];
+  }
+
+  /* 7. BLOOM, VOLUMETRIC LIGHT & COLOR GRADING (post-processing) */
+  function makePost(renderer, render) {
+    const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new T.Scene();
+    const quad = new T.Mesh(new T.PlaneGeometry(2, 2));
+    scene.add(quad);
+    const pass = (uniforms, frag) => new T.ShaderMaterial({
+      depthTest: false, depthWrite: false, uniforms,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'varying vec2 vUv;\n' + frag
+    });
+    const tex = () => ({ value: null });
+
+    const bright = pass({ tSrc: tex() }, `
+      uniform sampler2D tSrc;
+      void main(){
+        vec3 c = texture2D(tSrc, vUv).rgb;
+        float l = max(c.r, max(c.g, c.b));
+        gl_FragColor = vec4(c * smoothstep(0.68, 0.98, l), 1.0);
+      }`);
+    const blur = pass({ tSrc: tex(), uStep: { value: new T.Vector2() } }, `
+      uniform sampler2D tSrc; uniform vec2 uStep;
+      void main(){
+        vec3 c = texture2D(tSrc, vUv).rgb * 0.227;
+        c += (texture2D(tSrc, vUv + uStep * 1.385).rgb + texture2D(tSrc, vUv - uStep * 1.385).rgb) * 0.316;
+        c += (texture2D(tSrc, vUv + uStep * 3.231).rgb + texture2D(tSrc, vUv - uStep * 3.231).rgb) * 0.070;
+        gl_FragColor = vec4(c, 1.0);
+      }`);
+    const rays = pass({ tSrc: tex(), uSun: { value: new T.Vector2() }, uTime: { value: 0 } }, `
+      uniform sampler2D tSrc; uniform vec2 uSun; uniform float uTime;
+      void main(){
+        vec2 uv = vUv, step = (uSun - vUv) / 36.0;
+        float light = 0.0, w = 1.0;
+        for (int i = 0; i < 36; i++) {
+          uv += step;
+          vec3 c = texture2D(tSrc, clamp(uv, 0.0, 1.0)).rgb;
+          light += smoothstep(0.3, 0.85, dot(c, vec3(0.3, 0.6, 0.1))) * w;
+          w *= 0.95;
+        }
+        vec2 d = vUv - uSun;
+        float a = atan(d.y, d.x);
+        float shaft = 0.6 + 0.4 * sin(a * 31.0 + uTime * 0.7) * sin(a * 17.0 - uTime * 0.5);
+        gl_FragColor = vec4(vec3(0.45, 0.8, 0.85) * light / 18.0 * shaft, 1.0);
+      }`);
+    const final = pass({ tSrc: tex(), tBloom: tex(), tRays: tex(), uFx: { value: 1 } }, `
+      uniform sampler2D tSrc, tBloom, tRays; uniform float uFx;
+      void main(){
+        vec3 c = texture2D(tSrc, vUv).rgb;
+        vec3 glow = (texture2D(tBloom, vUv).rgb * 0.8 + texture2D(tRays, vUv).rgb * 0.3) * uFx;
+        c = 1.0 - (1.0 - c) * (1.0 - clamp(glow, 0.0, 1.0));
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(vec3(l), c, 1.12);
+        c = (c - 0.5) * 1.07 + 0.5;
+        c += mix(vec3(-0.015, 0.012, 0.03), vec3(0.035, 0.012, -0.025), smoothstep(0.2, 0.8, l));
+        c *= 1.0 - 0.28 * smoothstep(0.35, 0.85, length(vUv - 0.5));
+        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9, 78.2))) * 43758.5) - 0.5) / 255.0;
+        gl_FragColor = vec4(c, 1.0);
+      }`);
+
+    const Main = renderer.capabilities.isWebGL2 ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget;
+    const main = new Main(1, 1);
+    main.texture.encoding = T.sRGBEncoding; // warna sama seperti render langsung ke layar
+    const a = new T.WebGLRenderTarget(1, 1), b = new T.WebGLRenderTarget(1, 1), r = new T.WebGLRenderTarget(1, 1);
+    const size = new T.Vector2(), sun = new T.Vector3();
+    let w = 0, h = 0;
+
+    const run = (material, target) => {
+      quad.material = material;
+      renderer.setRenderTarget(target);
+      render(scene, cam);
+    };
+
+    return (world, camera, level, time) => {
+      renderer.getDrawingBufferSize(size);
+      if (size.x !== w || size.y !== h) {
+        w = size.x; h = size.y;
+        main.setSize(w, h);
+        [a, b, r].forEach((t) => t.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2)));
+      }
+      renderer.setRenderTarget(main);
+      render(world, camera);
+
+      const fxOn = level !== 'low';
+      if (fxOn) {
+        bright.uniforms.tSrc.value = main.texture;
+        run(bright, a);
+        blur.uniforms.tSrc.value = a.texture;
+        blur.uniforms.uStep.value.set(1 / a.width, 0);
+        run(blur, b);
+        blur.uniforms.tSrc.value = b.texture;
+        blur.uniforms.uStep.value.set(0, 1 / a.height);
+        run(blur, a);
+
+        sun.set(0.55, 0.62, -0.25).multiplyScalar(50).add(camera.position).project(camera);
+        const front = sun.z < 1;
+        rays.uniforms.uSun.value.set(
+          front ? T.MathUtils.clamp(sun.x * 0.5 + 0.5, -0.3, 1.3) : 0.6,
+          front ? T.MathUtils.clamp(sun.y * 0.5 + 0.5, 0.7, 1.3) : 1.15
+        );
+        rays.uniforms.uTime.value = time;
+        rays.uniforms.tSrc.value = main.texture;
+        run(rays, r);
+      }
+      final.uniforms.tSrc.value = main.texture;
+      final.uniforms.tBloom.value = a.texture;
+      final.uniforms.tRays.value = r.texture;
+      final.uniforms.uFx.value = fxOn ? 1 : 0;
+      run(final, null);
+    };
+  }
+
+  /* Penyambung ke game: bungkus renderer tanpa mengubah kode game */
+  const Base = T.WebGLRenderer;
+  T.WebGLRenderer = function (opts) {
+    const renderer = new Base(opts);
+    const render = renderer.render.bind(renderer);
+    const size = new T.Vector2();
+    let fx = null;
+
+    renderer.render = (scene, camera) => {
+      if (!scene.fog) return render(scene, camera); // lewati render lingkungan PMREM
+      if (!fx) {
+        fx = {};
+        const [normal, rough] = makePBR();
+        fx.reef = makeReef(scene);
+        applyPBR(scene, normal, rough);
+        scene.environment = makeEnv(renderer);
+        fx.halo = makeHalo();
+        fx.motes = makeParticles(12000, false);
+        fx.wake = makeParticles(400, true);
+        scene.add(fx.halo, fx.motes, fx.wake);
+        fx.fields = makeFields(scene);
+        fx.post = makePost(renderer, render);
+        fx.scroll = 0;
+        fx.last = performance.now();
+      }
+      const now = performance.now(), dt = Math.min(0.05, (now - fx.last) / 1000);
+      fx.last = now;
+      const time = now / 1000, q = readLevel();
+      const playing = camera.position.x < -8;
+      const player = scene.children.find((o) => o.userData.shield);
+
+      fx.reef.forEach((o, i) => {
+        o.position.x -= (playing ? 1.4 : 0.4) * dt;
+        if (o.position.x < -30) o.position.x += 61;
+        o.position.z = playing && i % 2 ? -o.userData.z : o.userData.z;
+        o.visible = q !== 'low' || i % 2 === 0;
+      });
+
+      fx.halo.position.copy(camera.position);
+      fx.halo.material.uniforms.uTime.value = time;
+      fx.motes.geometry.setDrawRange(0, q === 'low' ? 2000 : q === 'mid' ? 5000 : 12000);
+      renderer.getDrawingBufferSize(size);
+      [fx.motes, fx.wake].forEach((p) => {
+        const u = p.material.uniforms;
+        u.uTime.value = time;
+        u.uScale.value = size.y;
+        if (player) u.uPlayer.value.copy(player.position);
+      });
+      fx.wake.visible = !!player && player.visible && playing;
+      fx.scroll += (playing ? 2.4 : 0.8) * dt;
+      fx.fields.forEach((f) => {
+        f.material.uniforms.uTime.value = time;
+        f.material.uniforms.uScroll.value = fx.scroll;
+        f.count = q === 'low' ? f.instanceMatrix.count >> 2 : f.instanceMatrix.count;
+      });
+      upgradeFish(scene);
+      fx.post(scene, camera, q, time);
+    };
+    return renderer;
+  };
+})();
