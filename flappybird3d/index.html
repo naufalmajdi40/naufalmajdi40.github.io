@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flappy Bird 3D — Realistic Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background: #87ceeb;
+    }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .score-shadow {
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.45);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 2.4s ease-in-out infinite;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <!-- Canvas 3D Three.js -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Tombol Mute Audio -->
+  <button id="mute-btn" title="Mute / Unmute Suara"
+    class="fixed top-4 right-4 z-30 glass rounded-full p-3 text-white hover:bg-white/25 active:scale-95 transition cursor-pointer">
+    <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+    </svg>
+    <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+      <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6" />
+    </svg>
+  </button>
+
+  <!-- Skor Aktif di Tengah Atas -->
+  <div id="hud-score" class="fixed top-6 left-1/2 -translate-x-1/2 z-20 pointer-events-none text-center hidden">
+    <div id="score-value" class="text-6xl sm:text-7xl font-black text-white score-shadow tracking-tight leading-none transition-transform duration-100">0</div>
+    <div class="text-xs font-semibold uppercase tracking-widest text-white/85 score-shadow mt-1">
+      Best: <span id="hud-best">0</span>
+    </div>
+  </div>
+
+  <!-- Overlay Layar Awal -->
+  <div id="start-overlay" class="fixed inset-0 z-20 flex flex-col items-center justify-between py-12 px-4 pointer-events-none">
+    <div class="text-center mt-4 animate-float">
+      <div class="inline-block px-3 py-1 rounded-full glass text-xs font-bold uppercase tracking-widest text-amber-100 mb-3">
+        3D Realistic Edition
+      </div>
+      <h1 class="text-5xl sm:text-6xl font-black text-white score-shadow tracking-tight">
+        Flappy Bird <span class="text-amber-300">3D</span>
+      </h1>
+    </div>
+
+    <div class="glass rounded-3xl px-7 py-5 text-center max-w-sm w-full pointer-events-auto pop-in">
+      <p class="text-white font-semibold text-base sm:text-lg mb-3">
+        Klik, Tap, atau tekan <kbd class="px-2 py-0.5 rounded-md bg-white/25 text-xs font-bold">SPACE</kbd> untuk terbang
+      </p>
+      <div class="flex items-center justify-center gap-4 text-xs text-white/90 font-medium mb-4">
+        <span>⬆️ <strong>Space / Up / X</strong>: Terbang</span>
+        <span>⬇️ <strong>Down</strong>: Menukik</span>
+      </div>
+      <button id="start-btn"
+        class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-900 font-extrabold text-base shadow-lg hover:brightness-110 active:scale-95 transition cursor-pointer">
+        MULAI TERBANG
+      </button>
+    </div>
+  </div>
+
+  <!-- Overlay Game Over -->
+  <div id="gameover-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/25 backdrop-blur-[2px] hidden">
+    <div class="glass rounded-3xl p-7 max-w-sm w-full text-center pop-in">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-red-500/85 text-white text-2xl font-black shadow-lg mb-3">
+        ✕
+      </div>
+      <h2 class="text-3xl font-black text-white score-shadow mb-1">Game Over</h2>
+      <p id="new-record-badge" class="hidden inline-block px-3 py-0.5 rounded-full bg-amber-400 text-slate-900 text-xs font-extrabold uppercase tracking-wider mb-3">
+        Rekor Baru!
+      </p>
+
+      <div class="grid grid-cols-2 gap-3 my-5">
+        <div class="rounded-2xl bg-white/15 border border-white/25 py-3 px-2">
+          <div class="text-xs font-semibold uppercase tracking-wider text-white/80">Skor</div>
+          <div id="final-score" class="text-3xl font-black text-white mt-0.5">0</div>
+        </div>
+        <div class="rounded-2xl bg-white/15 border border-white/25 py-3 px-2">
+          <div class="text-xs font-semibold uppercase tracking-wider text-amber-200">Terbaik</div>
+          <div id="final-best" class="text-3xl font-black text-amber-300 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <button id="restart-btn"
+        class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-green-500 text-slate-900 font-extrabold text-base shadow-lg hover:brightness-110 active:scale-95 transition cursor-pointer">
+        MAIN LAGI
+      </button>
+      <p class="text-xs text-white/80 mt-3">Atau tekan <strong>Space / Klik</strong> untuk mengulang</p>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO API — Efek Suara Sintetis (tanpa file eksternal)
+    // =========================================================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+      playFlap() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      }
+      playPoint() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, now);
+        osc.frequency.setValueAtTime(880, now + 0.07);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+      playHit() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(170, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+      playDie() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.4);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.43);
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    // =========================================================================
+    // 2. TEKSTUR PROSEDURAL (CanvasTexture untuk Realisme tanpa URL Eksternal)
+    // =========================================================================
+    function createPipeTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+
+      // Gradien hijau metalik
+      const grad = ctx.createLinearGradient(0, 0, 256, 0);
+      grad.addColorStop(0.0, '#14532d');
+      grad.addColorStop(0.18, '#22c55e');
+      grad.addColorStop(0.35, '#86efac');
+      grad.addColorStop(0.55, '#16a34a');
+      grad.addColorStop(0.85, '#15803d');
+      grad.addColorStop(1.0, '#0f3f21');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Goresan halus & noise metalik
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, Math.random() * 4 + 1, Math.random() * 2 + 1);
+      }
+
+      // Garis halus vertikal
+      for (let i = 0; i < 40; i++) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.beginPath();
+        const x = Math.random() * 256;
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 256);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createGrassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#3f8f29';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Bercak rumput alami
+      for (let i = 0; i < 4000; i++) {
+        const shade = Math.random();
+        ctx.fillStyle = shade < 0.35 ? '#2f6f1d' : shade < 0.7 ? '#4ea632' : '#73bf3c';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, Math.random() * 6 + 2, Math.random() * 6 + 2);
+      }
+      // Garis tanah halus
+      for (let i = 0; i < 120; i++) {
+        ctx.fillStyle = 'rgba(92, 64, 51, 0.16)';
+        ctx.beginPath();
+        ctx.arc(Math.random() * 512, Math.random() * 512, Math.random() * 14 + 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(16, 4);
+      return tex;
+    }
+
+    function createSkyTexture() {
+      const c = document.createElement('canvas');
+      c.width = 32;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0.0, '#1d4ed8');   // Biru langit atas
+      grad.addColorStop(0.4, '#38bdf8');   // Biru cerah
+      grad.addColorStop(0.68, '#bae6fd');  // Horizon lembut
+      grad.addColorStop(0.82, '#fef08a');  // Hangat golden hour
+      grad.addColorStop(1.0, '#fdba74');   // Oranye tipis bawah
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 32, 512);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // =========================================================================
+    // 3. SETUP THREE.JS SCENE, CAMERA, RENDERER & LIGHTING
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xbde7fc, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(-2.5, 1.5, 15.5);
+    camera.lookAt(2, 0.5, 0);
+
+    // Sky Dome
+    const skyGeo = new THREE.SphereGeometry(120, 32, 24);
+    const skyMat = new THREE.MeshBasicMaterial({ map: createSkyTexture(), side: THREE.BackSide, fog: false });
+    const skyDome = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(skyDome);
+
+    // Matahari bercahaya
+    const sunMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(4.5, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfff5c0, fog: false })
+    );
+    sunMesh.position.set(28, 22, -60);
+    scene.add(sunMesh);
+
+    // Pencahayaan Realistis
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, 0.85);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff1cc, 1.35);
+    dirLight.position.set(16, 26, 14);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 75;
+    const d = 24;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    // Rim light halus dari belakang
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+    rimLight.position.set(-14, 10, -16);
+    scene.add(rimLight);
+
+    // =========================================================================
+    // 4. TANAH, POHON & AWAN
+    // =========================================================================
+    const GROUND_Y = -6.8;
+    const grassTex = createGrassTexture();
+    const groundGeo = new THREE.PlaneGeometry(180, 70);
+    const groundMat = new THREE.MeshStandardMaterial({
+      map: grassTex,
+      roughness: 0.92,
+      metalness: 0.04
+    });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = GROUND_Y;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Pohon-pohon & semak di latar belakang
+    const sceneryGroup = new THREE.Group();
+    scene.add(sceneryGroup);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.95 });
+    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.85 });
+    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x43a047, roughness: 0.8 });
+
+    function spawnTree(x) {
+      const tree = new THREE.Group();
+      const z = -6 - Math.random() * 18;
+      const scale = 0.75 + Math.random() * 0.9;
+
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.8, 8), trunkMat);
+      trunk.position.y = 0.9;
+      trunk.castShadow = true;
+      trunk.receiveShadow = true;
+      tree.add(trunk);
+
+      const foliage = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(1.15, 1),
+        Math.random() > 0.5 ? leafMat1 : leafMat2
+      );
+      foliage.position.y = 2.3;
+      foliage.castShadow = true;
+      foliage.receiveShadow = true;
+      tree.add(foliage);
+
+      tree.position.set(x, GROUND_Y, z);
+      tree.scale.setScalar(scale);
+      sceneryGroup.add(tree);
+    }
+    for (let i = -24; i <= 40; i += 4.5) {
+      spawnTree(i + (Math.random() - 0.5) * 2);
+    }
+
+    // Awan 3D lembut
+    const clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.95,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.92
+    });
+    function createCloud(x, y, z, scale) {
+      const group = new THREE.Group();
+      const puffs = 3 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < puffs; i++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(1 + Math.random() * 0.65, 12, 12), cloudMat);
+        puff.position.set((i - puffs / 2) * 1.1, (Math.random() - 0.5) * 0.45, (Math.random() - 0.5) * 0.5);
+        puff.scale.set(1.2, 0.78, 0.9);
+        group.add(puff);
+      }
+      group.position.set(x, y, z);
+      group.scale.setScalar(scale);
+      scene.add(group);
+      clouds.push({ group, speed: 0.6 + Math.random() * 0.6 });
+    }
+    for (let i = 0; i < 12; i++) {
+      createCloud(
+        -25 + Math.random() * 65,
+        5 + Math.random() * 11,
+        -12 - Math.random() * 28,
+        0.9 + Math.random() * 0.9
+      );
+    }
+
+    // =========================================================================
+    // 5. MODEL BURUNG 3D REALISTIS
+    // =========================================================================
+    const birdGroup = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42, metalness: 0.08 });
+    const bellyMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.65 });
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
+    const beakMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35, metalness: 0.05 });
+    const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 });
+    const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.3 });
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
+
+    // Badan montok
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 24), bodyMat);
+    body.scale.set(1.18, 0.96, 0.92);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    birdGroup.add(body);
+
+    // Perut terang
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 16), bellyMat);
+    belly.position.set(0.08, -0.2, 0);
+    belly.scale.set(1.05, 0.72, 0.8);
+    birdGroup.add(belly);
+
+    // Mata kiri & kanan
+    [-1, 1].forEach(side => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 16), eyeWhiteMat);
+      eye.position.set(0.38, 0.2, side * 0.34);
+      birdGroup.add(eye);
+
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), pupilMat);
+      pupil.position.set(0.51, 0.21, side * 0.38);
+      birdGroup.add(pupil);
+    });
+
+    // Paruh atas & bawah
+    const beakTop = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 14), beakMat);
+    beakTop.rotation.z = -Math.PI / 2;
+    beakTop.position.set(0.82, 0.02, 0);
+    beakTop.castShadow = true;
+    birdGroup.add(beakTop);
+
+    const beakBottom = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.32, 12), beakMat);
+    beakBottom.rotation.z = -Math.PI / 2;
+    beakBottom.position.set(0.74, -0.1, 0);
+    birdGroup.add(beakBottom);
+
+    // Ekor
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.45), tailMat);
+    tail.position.set(-0.78, 0.08, 0);
+    tail.rotation.z = 0.25;
+    tail.castShadow = true;
+    birdGroup.add(tail);
+
+    // Sayap kiri & kanan (pivot di bahu)
+    const leftWingPivot = new THREE.Group();
+    leftWingPivot.position.set(-0.02, 0.06, 0.46);
+    const leftWing = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), wingMat);
+    leftWing.scale.set(1.1, 0.28, 1.35);
+    leftWing.position.set(-0.06, 0, 0.26);
+    leftWing.castShadow = true;
+    leftWingPivot.add(leftWing);
+    birdGroup.add(leftWingPivot);
+
+    const rightWingPivot = new THREE.Group();
+    rightWingPivot.position.set(-0.02, 0.06, -0.46);
+    const rightWing = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), wingMat);
+    rightWing.scale.set(1.1, 0.28, 1.35);
+    rightWing.position.set(-0.06, 0, -0.26);
+    rightWing.castShadow = true;
+    rightWingPivot.add(rightWing);
+    birdGroup.add(rightWingPivot);
+
+    birdGroup.position.set(-2.5, 1.0, 0);
+    scene.add(birdGroup);
+
+    // =========================================================================
+    // 6. PIPA 3D & SISTEM PARTIKEL
+    // =========================================================================
+    const pipeTex = createPipeTexture();
+    const pipeMat = new THREE.MeshStandardMaterial({
+      map: pipeTex,
+      roughness: 0.32,
+      metalness: 0.38
+    });
+    const pipeRimMat = new THREE.MeshStandardMaterial({
+      map: pipeTex,
+      roughness: 0.25,
+      metalness: 0.48
+    });
+
+    const PIPE_RADIUS = 1.15;
+    const PIPE_RIM_RADIUS = 1.38;
+    const PIPE_RIM_HEIGHT = 0.65;
+    const PIPE_HEIGHT = 18;
+    const PIPE_GAP = 4.6;
+    const PIPE_SPAWN_X = 24;
+    const BIRD_RADIUS = 0.52;
+
+    let pipes = [];
+    let particles = [];
+
+    function createPipeMesh() {
+      const group = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(PIPE_RADIUS, PIPE_RADIUS, PIPE_HEIGHT, 24), pipeMat);
+      shaft.castShadow = true;
+      shaft.receiveShadow = true;
+      group.add(shaft);
+
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(PIPE_RIM_RADIUS, PIPE_RIM_RADIUS, PIPE_RIM_HEIGHT, 24), pipeRimMat);
+      rim.castShadow = true;
+      rim.receiveShadow = true;
+      group.add(rim);
+      return { group, rim };
+    }
+
+    function spawnPipePair() {
+      const gapCenterY = -1.6 + Math.random() * 5.2;
+
+      const top = createPipeMesh();
+      top.rim.position.y = -PIPE_HEIGHT / 2 + PIPE_RIM_HEIGHT / 2;
+      top.group.position.set(PIPE_SPAWN_X, gapCenterY + PIPE_GAP / 2 + PIPE_HEIGHT / 2, 0);
+      scene.add(top.group);
+
+      const bottom = createPipeMesh();
+      bottom.rim.position.y = PIPE_HEIGHT / 2 - PIPE_RIM_HEIGHT / 2;
+      bottom.group.position.set(PIPE_SPAWN_X, gapCenterY - PIPE_GAP / 2 - PIPE_HEIGHT / 2, 0);
+      scene.add(bottom.group);
+
+      pipes.push({
+        topGroup: top.group,
+        bottomGroup: bottom.group,
+        x: PIPE_SPAWN_X,
+        gapCenterY,
+        passed: false
+      });
+    }
+
+    function spawnExplosion(pos, color = 0xfacc15, count = 24) {
+      const geo = new THREE.SphereGeometry(0.11, 8, 8);
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: i % 3 === 0 ? 0xffffff : i % 2 === 0 ? color : 0xf97316,
+          transparent: true,
+          opacity: 1
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(pos);
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2.5 + Math.random() * 6.5;
+        scene.add(mesh);
+        particles.push({
+          mesh,
+          vel: new THREE.Vector3(Math.cos(angle) * speed, Math.sin(angle) * speed + 2, (Math.random() - 0.5) * 4),
+          life: 0.7 + Math.random() * 0.4,
+          maxLife: 1.0
+        });
+      }
+    }
+
+    // =========================================================================
+    // 7. STATE GAME, KONTROL & LOGIKA
+    // =========================================================================
+    const HIGH_SCORE_KEY = 'flappyBirdScore';
+    let gameState = 'start'; // 'start' | 'playing' | 'gameover'
+    let velocityY = 0;
+    const GRAVITY = -26.5;
+    const JUMP_VELOCITY = 9.4;
+    const DIVE_VELOCITY = -11.5;
+    const PIPE_SPEED = 7.6;
+    const CEILING_Y = 9.5;
+
+    let score = 0;
+    let highScore = parseInt(localStorage.getItem(HIGH_SCORE_KEY) || '0', 10) || 0;
+    let pipeTimer = 0;
+    let wingPhase = 0;
+    let flapBoost = 0;
+    let shakeTime = 0;
+
+    // Elemen UI
+    const startOverlay = document.getElementById('start-overlay');
+    const gameoverOverlay = document.getElementById('gameover-overlay');
+    const hudScore = document.getElementById('hud-score');
+    const scoreValueEl = document.getElementById('score-value');
+    const hudBestEl = document.getElementById('hud-best');
+    const finalScoreEl = document.getElementById('final-score');
+    const finalBestEl = document.getElementById('final-best');
+    const newRecordBadge = document.getElementById('new-record-badge');
+    const muteBtn = document.getElementById('mute-btn');
+    const iconSoundOn = document.getElementById('icon-sound-on');
+    const iconSoundOff = document.getElementById('icon-sound-off');
+
+    hudBestEl.textContent = highScore;
+
+    function resetGame() {
+      pipes.forEach(p => {
+        scene.remove(p.topGroup);
+        scene.remove(p.bottomGroup);
+      });
+      pipes = [];
+      birdGroup.position.set(-2.5, 1.0, 0);
+      birdGroup.rotation.set(0, 0, 0);
+      velocityY = 0;
+      score = 0;
+      pipeTimer = 0.5;
+      scoreValueEl.textContent = '0';
+      gameoverOverlay.classList.add('hidden');
+      startOverlay.classList.add('hidden');
+      hudScore.classList.remove('hidden');
+      gameState = 'playing';
+      flap();
+    }
+
+    function flap() {
+      velocityY = JUMP_VELOCITY;
+      flapBoost = 1.0;
+      sfx.playFlap();
+    }
+
+    function triggerAction() {
+      if (gameState === 'start') {
+        resetGame();
+      } else if (gameState === 'playing') {
+        flap();
+      } else if (gameState === 'gameover') {
+        resetGame();
+      }
+    }
+
+    function triggerGameOver(hitGround = false) {
+      if (gameState === 'gameover') return;
+      gameState = 'gameover';
+      shakeTime = 0.35;
+      if (hitGround) sfx.playDie();
+      else sfx.playHit();
+      spawnExplosion(birdGroup.position, 0xfacc15, 28);
+
+      let isNewRecord = false;
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+        isNewRecord = true;
+      }
+      hudBestEl.textContent = highScore;
+      finalScoreEl.textContent = score;
+      finalBestEl.textContent = highScore;
+      newRecordBadge.classList.toggle('hidden', !isNewRecord);
+      hudScore.classList.add('hidden');
+      gameoverOverlay.classList.remove('hidden');
+    }
+
+    // Event Listener Kontrol
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyX') {
+        e.preventDefault();
+        triggerAction();
+      } else if (e.code === 'ArrowDown' && gameState === 'playing') {
+        e.preventDefault();
+        velocityY = DIVE_VELOCITY;
+      }
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      triggerAction();
+    });
+
+    document.getElementById('start-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetGame();
+    });
+
+    document.getElementById('restart-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetGame();
+    });
+
+    muteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const muted = sfx.toggleMute();
+      iconSoundOn.classList.toggle('hidden', muted);
+      iconSoundOff.classList.toggle('hidden', !muted);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 8. LOOP ANIMASI UTAMA (60 FPS)
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function checkPipeCollision(pipe) {
+      const bx = birdGroup.position.x;
+      const by = birdGroup.position.y;
+      const dx = Math.abs(bx - pipe.x);
+      if (dx < PIPE_RADIUS + BIRD_RADIUS * 0.85) {
+        const topLimit = pipe.gapCenterY + PIPE_GAP / 2 - BIRD_RADIUS * 0.72;
+        const bottomLimit = pipe.gapCenterY - PIPE_GAP / 2 + BIRD_RADIUS * 0.72;
+        if (by > topLimit || by < bottomLimit) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // Gerakan rumput & pohon (paralaks realistis)
+      const worldSpeed = gameState === 'gameover' ? 0 : PIPE_SPEED;
+      grassTex.offset.x += (worldSpeed * dt) / 14;
+
+      sceneryGroup.children.forEach(tree => {
+        tree.position.x -= worldSpeed * dt * 0.55;
+        if (tree.position.x < -30) {
+          tree.position.x = 38 + Math.random() * 8;
+        }
+      });
+
+      // Gerakan awan
+      clouds.forEach(c => {
+        c.group.position.x -= (worldSpeed * 0.14 + c.speed) * dt;
+        if (c.group.position.x < -36) {
+          c.group.position.x = 42 + Math.random() * 12;
+        }
+      });
+
+      // Animasi kepak sayap
+      const flapSpeed = gameState === 'playing' ? 14 + flapBoost * 18 : 7;
+      wingPhase += dt * flapSpeed;
+      flapBoost = Math.max(0, flapBoost - dt * 3);
+      const wingAngle = Math.sin(wingPhase) * 0.75;
+      leftWingPivot.rotation.x = wingAngle;
+      rightWingPivot.rotation.x = -wingAngle;
+
+      if (gameState === 'start') {
+        // Mengambang lembut di layar awal
+        birdGroup.position.y = 1.0 + Math.sin(performance.now() * 0.0032) * 0.45;
+        birdGroup.rotation.z = Math.sin(performance.now() * 0.0032) * 0.1;
+      } else if (gameState === 'playing') {
+        // Fisika burung
+        velocityY += GRAVITY * dt;
+        birdGroup.position.y += velocityY * dt;
+
+        // Batas atas
+        if (birdGroup.position.y > CEILING_Y) {
+          birdGroup.position.y = CEILING_Y;
+          velocityY = 0;
+        }
+
+        // Rotasi pitch burung mengikuti kecepatan vertikal
+        const targetPitch = THREE.MathUtils.clamp(velocityY * 0.075, -0.95, 0.55);
+        birdGroup.rotation.z = THREE.MathUtils.lerp(birdGroup.rotation.z, targetPitch, 10 * dt);
+
+        // Cek jatuh ke tanah
+        if (birdGroup.position.y - BIRD_RADIUS <= GROUND_Y) {
+          birdGroup.position.y = GROUND_Y + BIRD_RADIUS;
+          triggerGameOver(true);
+        }
+
+        // Spawn pipa berkala
+        pipeTimer -= dt;
+        if (pipeTimer <= 0) {
+          spawnPipePair();
+          pipeTimer = 1.65;
+        }
+
+        // Update pipa & cek skor/tabrakan
+        for (let i = pipes.length - 1; i >= 0; i--) {
+          const p = pipes[i];
+          p.x -= PIPE_SPEED * dt;
+          p.topGroup.position.x = p.x;
+          p.bottomGroup.position.x = p.x;
+
+          if (!p.passed && birdGroup.position.x > p.x + PIPE_RADIUS) {
+            p.passed = true;
+            score += 1;
+            scoreValueEl.textContent = score;
+            scoreValueEl.style.transform = 'scale(1.22)';
+            setTimeout(() => (scoreValueEl.style.transform = 'scale(1)'), 110);
+            sfx.playPoint();
+          }
+
+          if (checkPipeCollision(p)) {
+            triggerGameOver(false);
+          }
+
+          if (p.x < -28) {
+            scene.remove(p.topGroup);
+            scene.remove(p.bottomGroup);
+            pipes.splice(i, 1);
+          }
+        }
+      } else if (gameState === 'gameover') {
+        // Burung jatuh ke tanah setelah tabrakan
+        if (birdGroup.position.y - BIRD_RADIUS > GROUND_Y) {
+          velocityY += GRAVITY * dt;
+          birdGroup.position.y = Math.max(GROUND_Y + BIRD_RADIUS, birdGroup.position.y + velocityY * dt);
+          birdGroup.rotation.z = THREE.MathUtils.lerp(birdGroup.rotation.z, -1.35, 8 * dt);
+        }
+      }
+
+      // Update partikel
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt;
+        pt.vel.y += GRAVITY * 0.45 * dt;
+        pt.mesh.position.addScaledVector(pt.vel, dt);
+        pt.mesh.material.opacity = Math.max(0, pt.life / pt.maxLife);
+        if (pt.life <= 0) {
+          scene.remove(pt.mesh);
+          pt.mesh.material.dispose();
+          particles.splice(i, 1);
+        }
+      }
+
+      // Kamera mengikuti Y burung dengan halus + efek guncangan saat tabrakan
+      const targetCamY = THREE.MathUtils.clamp(birdGroup.position.y * 0.25 + 1.2, 0.2, 3.2);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetCamY, 3 * dt);
+      if (shakeTime > 0) {
+        shakeTime -= dt;
+        camera.position.x = -2.5 + (Math.random() - 0.5) * 0.5;
+        camera.position.y += (Math.random() - 0.5) * 0.45;
+      } else {
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, -2.5, 8 * dt);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      animate();
+    };
+  </script>
+</body>
+</html>

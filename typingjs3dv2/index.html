@@ -75,13 +75,59 @@
       opacity: 1;
     }
 
-    /* Glassmorphism panels */
+    /* Glassmorphism panels (adapts automatically per quality preset) */
     .glass-panel {
       background: rgba(4, 26, 44, 0.64);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(56, 189, 248, 0.25);
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Disable heavy backdrop blur on Low preset for integrated GPUs */
+    body.quality-low .glass-panel {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: rgba(4, 26, 44, 0.9);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    body.quality-medium .glass-panel {
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    /* Segmented Quality Selector Buttons */
+    .quality-btn {
+      transition: all 0.16s ease;
+      border: 1px solid transparent;
+      color: rgba(203, 213, 225, 0.8);
+    }
+
+    .quality-btn:hover {
+      color: #ffffff;
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .quality-btn.active-low {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.65);
+      color: #fde68a;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.25);
+    }
+
+    .quality-btn.active-medium {
+      background: rgba(14, 165, 233, 0.24);
+      border-color: rgba(56, 189, 248, 0.7);
+      color: #bae6fd;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.28);
+    }
+
+    .quality-btn.active-ultra {
+      background: rgba(16, 185, 129, 0.24);
+      border-color: rgba(52, 211, 153, 0.75);
+      color: #a7f3d0;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.32);
     }
 
     /* Shark Floating Typing Badges */
@@ -247,7 +293,7 @@
       </div>
     </div>
 
-    <!-- Top-Right: Level, Combo, Mute, Pause -->
+    <!-- Top-Right: Level, Combo, FPS, Quality Toggle, Mute, Pause -->
     <div class="flex flex-wrap items-center justify-end gap-2 pointer-events-auto">
       <div id="hud-level-pill" class="glass-panel rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-cyan-200 hidden">
         Junior
@@ -255,6 +301,21 @@
       <div id="hud-combo-pill" class="glass-panel rounded-full px-3.5 py-1.5 text-xs font-bold font-mono-code text-emerald-300 hidden">
         0x Combo
       </div>
+      <div id="hud-fps-pill" class="glass-panel rounded-full px-3 py-1.5 text-[11px] font-bold font-mono-code text-emerald-300 tracking-wide" title="Frame per detik saat ini">
+        -- FPS
+      </div>
+      <button
+        id="btn-quality"
+        type="button"
+        title="Ganti Preset Kualitas Grafis (Low / Medium / Ultra)"
+        class="glass-panel rounded-full px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan-200 hover:bg-cyan-500/20 active:scale-95 transition"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 3.9 4.3.6-3.1 3 .7 4.3L12 12.8 8.2 14.8l.7-4.3-3.1-3 4.3-.6L12 3z"></path>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 19h14"></path>
+        </svg>
+        <span id="hud-quality-label">MED</span>
+      </button>
       <button id="btn-mute" type="button" title="Toggle Audio" class="glass-panel rounded-full p-2.5 text-cyan-100 hover:bg-cyan-500/20 active:scale-95 transition">
         <svg id="icon-audio-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
@@ -314,8 +375,8 @@
   </div>
 
   <!-- Start Screen Overlay -->
-  <div id="start-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/30 backdrop-blur-[1.5px]">
-    <div class="glass-panel rounded-3xl p-6 sm:p-8 w-full max-w-md text-center border border-cyan-300/35">
+  <div id="start-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/30">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 w-full max-w-md text-center border border-cyan-300/35 max-h-[92vh] overflow-y-auto">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/35 text-cyan-200 text-xs font-bold uppercase tracking-widest mb-4">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
         PBR • POM • Triplanar • Boids
@@ -327,7 +388,7 @@
         Ketik sintaks JavaScript di atas hiu, lalu tekan <kbd class="px-1.5 py-0.5 rounded bg-slate-900/80 border border-cyan-400/40 font-mono-code text-xs text-cyan-200">Enter</kbd> untuk menembakkan laser plasma!
       </p>
 
-      <div class="mt-6 text-left">
+      <div class="mt-5 text-left">
         <label for="level" class="block text-xs uppercase tracking-wider text-cyan-300 font-bold mb-2">
           Pilih Level Kesulitan
         </label>
@@ -342,6 +403,20 @@
           <option value="8">Expert (Ekstrem)</option>
           <option value="10">God (Sangat Cepat)</option>
         </select>
+      </div>
+
+      <!-- Preset Kualitas Grafis (Start Screen) -->
+      <div class="mt-4 text-left">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs uppercase tracking-wider text-cyan-300 font-bold">Kualitas Grafis</span>
+          <span id="start-quality-badge" class="text-[11px] font-mono-code font-bold text-cyan-200">Medium</span>
+        </div>
+        <div id="start-quality-group" class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950/65 border border-cyan-400/25">
+          <button type="button" data-quality="low" class="quality-btn rounded-lg py-2 text-xs font-bold uppercase tracking-wider">Low</button>
+          <button type="button" data-quality="medium" class="quality-btn rounded-lg py-2 text-xs font-bold uppercase tracking-wider">Medium</button>
+          <button type="button" data-quality="ultra" class="quality-btn rounded-lg py-2 text-xs font-bold uppercase tracking-wider">Ultra</button>
+        </div>
+        <p id="start-quality-desc" class="mt-1.5 text-[11px] font-mono-code text-slate-300/85 text-center"></p>
       </div>
 
       <button
@@ -361,11 +436,23 @@
   </div>
 
   <!-- Pause Overlay -->
-  <div id="pause-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm hidden">
+  <div id="pause-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/55 hidden">
     <div class="glass-panel rounded-3xl p-7 w-full max-w-sm text-center">
       <h2 class="text-2xl font-black tracking-wide text-cyan-200">PAUSED</h2>
       <p class="mt-2 text-sm text-slate-300">Tekan Escape atau klik tombol di bawah untuk melanjutkan.</p>
-      <div class="mt-6 flex flex-col gap-3">
+
+      <!-- Preset Kualitas Grafis (Pause Menu) -->
+      <div class="mt-5 text-left">
+        <div class="text-[11px] uppercase tracking-wider text-cyan-300 font-bold mb-1.5">Kualitas Grafis</div>
+        <div id="pause-quality-group" class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950/65 border border-cyan-400/25">
+          <button type="button" data-quality="low" class="quality-btn rounded-lg py-1.5 text-xs font-bold uppercase tracking-wider">Low</button>
+          <button type="button" data-quality="medium" class="quality-btn rounded-lg py-1.5 text-xs font-bold uppercase tracking-wider">Medium</button>
+          <button type="button" data-quality="ultra" class="quality-btn rounded-lg py-1.5 text-xs font-bold uppercase tracking-wider">Ultra</button>
+        </div>
+        <p id="pause-quality-desc" class="mt-1.5 text-[10px] font-mono-code text-slate-300/80 text-center"></p>
+      </div>
+
+      <div class="mt-5 flex flex-col gap-3">
         <button id="btn-resume" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-extrabold hover:brightness-110 active:scale-95 transition">
           LANJUTKAN
         </button>
@@ -377,7 +464,7 @@
   </div>
 
   <!-- Game Over Modal -->
-  <div id="gameover-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-md hidden">
+  <div id="gameover-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 hidden">
     <div class="glass-panel rounded-3xl p-6 sm:p-8 w-full max-w-md text-center border border-rose-400/40">
       <div class="inline-flex items-center px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 text-xs font-bold uppercase tracking-widest mb-3">
         Game Over
@@ -432,7 +519,7 @@
 
   <script>
     /* =====================================================================
-     * 1. CORE SYNTAX POOL & LEVEL CONFIGURATION
+     * 1. CORE SYNTAX POOL, LEVEL CONFIG & GRAPHICS QUALITY PRESETS
      * ===================================================================== */
     const SYNTACS = [
       'let a', 'const b', 'class person {}', 'setTimeout()', 'setInterval()',
@@ -458,6 +545,108 @@
       6:  { name: 'Senior', speed: 13.8, spawnInterval: 2.5, maxSharks: 7 },
       8:  { name: 'Expert', speed: 17.5, spawnInterval: 1.9, maxSharks: 8 },
       10: { name: 'God',    speed: 22.0, spawnInterval: 1.4, maxSharks: 10 }
+    };
+
+    const QUALITY_ORDER = ['low', 'medium', 'ultra'];
+    const QUALITY_KEY = 'sharkTypingQuality';
+
+    const QUALITY_PRESETS = {
+      low: {
+        id: 'low',
+        label: 'Low',
+        shortLabel: 'LOW',
+        hudTextClass: 'text-amber-300',
+        pixelRatio: () => 1.0,
+        pomEnabled: 0.0,
+        pomLayersMin: 0.0,
+        pomLayersMax: 0.0,
+        pomSelfShadow: 0.0,
+        pomDepthScale: 0.0,
+        causticsMode: 0.0,
+        triplanarNormal: 0.0,
+        fusilierCount: 10,
+        anthiasCount: 6,
+        mantaCount: 1,
+        godRaysCount: 0,
+        bubblesCount: 90,
+        sharkShadowMax: 0,
+        burstCount: 12,
+        clearcoat: 0.0,
+        clearcoatRoughness: 0.5,
+        useEnvMap: false,
+        envMapIntensity: 0.0,
+        hemiIntensity: 1.55,
+        sunIntensity: 1.95,
+        normalScale: 0.55,
+        anisotropy: 1,
+        turretMetalness: 0.35,
+        turretRoughness: 0.45,
+        desc: '1.0x • POM Off • 16 Boids • 90 Gelembung • No Blur'
+      },
+      medium: {
+        id: 'medium',
+        label: 'Medium',
+        shortLabel: 'MED',
+        hudTextClass: 'text-cyan-300',
+        pixelRatio: () => Math.min(window.devicePixelRatio || 1, 1.5),
+        pomEnabled: 1.0,
+        pomLayersMin: 5.0,
+        pomLayersMax: 10.0,
+        pomSelfShadow: 0.0,
+        pomDepthScale: 0.065,
+        causticsMode: 1.0,
+        triplanarNormal: 1.0,
+        fusilierCount: 24,
+        anthiasCount: 16,
+        mantaCount: 2,
+        godRaysCount: 6,
+        bubblesCount: 220,
+        sharkShadowMax: 5,
+        burstCount: 22,
+        clearcoat: 0.5,
+        clearcoatRoughness: 0.3,
+        useEnvMap: true,
+        envMapIntensity: 1.05,
+        hemiIntensity: 1.15,
+        sunIntensity: 1.75,
+        normalScale: 0.95,
+        anisotropy: 2,
+        turretMetalness: 0.85,
+        turretRoughness: 0.28,
+        desc: '≤1.5x • POM 5-10 Layer • 40 Boids • 6 God Rays'
+      },
+      ultra: {
+        id: 'ultra',
+        label: 'Ultra',
+        shortLabel: 'ULTRA',
+        hudTextClass: 'text-emerald-300',
+        pixelRatio: () => Math.min(window.devicePixelRatio || 1, 2.0),
+        pomEnabled: 1.0,
+        pomLayersMin: 10.0,
+        pomLayersMax: 24.0,
+        pomSelfShadow: 1.0,
+        pomDepthScale: 0.095,
+        causticsMode: 2.0,
+        triplanarNormal: 1.0,
+        fusilierCount: 42,
+        anthiasCount: 32,
+        mantaCount: 3,
+        godRaysCount: 10,
+        bubblesCount: 360,
+        sharkShadowMax: 10,
+        burstCount: 34,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.18,
+        useEnvMap: true,
+        envMapIntensity: 1.45,
+        hemiIntensity: 1.15,
+        sunIntensity: 1.9,
+        normalScale: 1.25,
+        anisotropy: 8,
+        turretMetalness: 0.92,
+        turretRoughness: 0.2,
+        desc: '≤2.0x • POM 10-24 Layer + Shadow • 74 Boids • 10 God Rays'
+      }
     };
 
     const HIGHSCORE_KEY = 'highScoreTyping';
@@ -632,14 +821,13 @@
     const sound = new SoundEngine();
 
     /* =====================================================================
-     * 3. PROCEDURAL PBR TEXTURES & HEIGHT/NORMAL UTILITIES (Zero Assets)
+     * 3. PROCEDURAL PBR TEXTURES & HEIGHT/NORMAL UTILITIES
      * ===================================================================== */
     function hash2D(x, y, seed = 0) {
       let n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
       return n - Math.floor(n);
     }
 
-    // Tileable periodic value noise
     function periodicNoise(x, y, period, seed) {
       const xi = Math.floor(x);
       const yi = Math.floor(y);
@@ -729,15 +917,12 @@
 
       const heightData = new Float32Array(size * size);
 
-      // u: 0 = dorsal ridge, 0.25 = left flank, 0.50 = belly, 0.75 = right flank, 1 = dorsal ridge
-      // v: 0 = snout tip, 1 = caudal tail tip
       for (let y = 0; y < size; y++) {
         const v = y / size;
         for (let x = 0; x < size; x++) {
           const u = x / size;
-          const flankDist = Math.abs(Math.sin(u * Math.PI)); // 0 at top, 1 at belly
+          const flankDist = Math.abs(Math.sin(u * Math.PI));
 
-          // Countershading curve with organic mottling along the boundary
           const mottle = fbmPeriodic(u, v, 8, 4, 11) - 0.5;
           const stripeNoise = fbmPeriodic(u, v * 2.2, 6, 3, 27);
           const ridgeWave = Math.sin(v * Math.PI * 14 + mottle * 3.0) * 0.5 + 0.5;
@@ -745,34 +930,29 @@
           const edge = 0.56 + mottle * 0.16;
           const bellyBlend = Math.min(1, Math.max(0, (flankDist - (edge - 0.08)) / 0.16));
 
-          // Dorsal slate steel-blue (#223e54) -> Belly pearl silver (#d9e4ee)
           let r = 30 * (1 - bellyBlend) + 216 * bellyBlend;
           let g = 58 * (1 - bellyBlend) + 228 * bellyBlend;
           let b = 82 * (1 - bellyBlend) + 239 * bellyBlend;
 
-          // Subtle tiger-shark dorsal vertical markings
           const stripeMask = (1 - bellyBlend) * Math.max(0, 1 - Math.abs(v - 0.5) * 1.9);
           const darkBand = stripeMask * ridgeWave * 0.24 * stripeNoise;
           r -= darkBand * 48;
           g -= darkBand * 42;
           b -= darkBand * 36;
 
-          // Micro dermal denticles (diamond scale shimmer)
           const dent1 = Math.sin((u * 140 + v * 140) * Math.PI);
           const dent2 = Math.sin((u * 140 - v * 140) * Math.PI);
           const denticle = (dent1 * dent2 * 0.5 + 0.5) * 0.18 + mottle * 0.15;
 
-          // Subtle lateral line along mid flank
           const latDist = Math.min(Math.abs(u - 0.23), Math.abs(u - 0.77));
           const latLine = Math.exp(-latDist * latDist * 6500) * (v > 0.18 && v < 0.85 ? 1 : 0);
           r -= latLine * 22;
           g -= latLine * 16;
           b -= latLine * 10;
 
-          // 5 Slanted gill slits on each side (v ≈ 0.21..0.32, mid flanks)
           let gill = 0;
           if (u > 0.14 && u < 0.42 || u > 0.58 && u < 0.86) {
-            const symU = u < 0.5 ? u : 1 - u; // 0.14..0.42
+            const symU = u < 0.5 ? u : 1 - u;
             if (symU > 0.20 && symU < 0.37) {
               for (let k = 0; k < 5; k++) {
                 const gv = 0.22 + k * 0.022 + (symU - 0.28) * 0.04;
@@ -787,7 +967,6 @@
           g *= (1 - gill * 0.78);
           b *= (1 - gill * 0.74);
 
-          // Tiny healed battle scratches for realistic predatory texture
           const scratch = Math.max(0, Math.sin((u * 9 + v * 21 + mottle * 2.5) * Math.PI * 2) - 0.992) * 32;
           if (scratch > 0 && bellyBlend < 0.4 && v > 0.15 && v < 0.7) {
             r += scratch * 26;
@@ -801,7 +980,6 @@
           aImg.data[idx + 2] = Math.max(0, Math.min(255, b));
           aImg.data[idx + 3] = 255;
 
-          // Roughness: slick wet back (~0.24), slightly rougher belly (~0.46), deep dark gills (~0.75)
           const rough = Math.min(0.95, Math.max(0.18,
             0.25 + bellyBlend * 0.19 + (1 - denticle) * 0.09 + gill * 0.45
           ));
@@ -823,7 +1001,7 @@
       albedoTex.encoding = THREE.sRGBEncoding;
       albedoTex.wrapS = THREE.RepeatWrapping;
       albedoTex.wrapT = THREE.ClampToEdgeWrapping;
-      albedoTex.anisotropy = 4;
+      albedoTex.anisotropy = 2;
 
       const roughTex = new THREE.CanvasTexture(roughC);
       roughTex.wrapS = THREE.RepeatWrapping;
@@ -852,7 +1030,6 @@
 
       const heightData = new Float32Array(size * size);
 
-      // Scatter small smooth river/coral pebbles in heightfield
       const pebbles = [];
       for (let i = 0; i < 65; i++) {
         pebbles.push({
@@ -868,7 +1045,6 @@
         for (let x = 0; x < size; x++) {
           const u = x / size;
           const warp = fbmPeriodic(u, v, 4, 3, 5) * 0.65;
-          // Crisp asymmetric sand ripples sculpted by current
           const ripplePhase = (u * 5.0 + v * 2.0 + warp) * Math.PI * 2;
           const ripple = Math.pow(0.5 + 0.5 * Math.sin(ripplePhase + 0.35 * Math.sin(ripplePhase)), 1.35);
           const fine = fbmPeriodic(u, v, 16, 3, 91);
@@ -897,7 +1073,6 @@
           const h = Math.min(1, Math.max(0, ripple * 0.62 + fine * 0.22 + pebbleH + grain));
           heightData[y * size + x] = h;
 
-          // Rich underwater teal-beige sand color with darker troughs and bright crests
           const r = (24 + h * 46 + pebbleTint * 35 + fine * 14);
           const g = (64 + h * 78 + pebbleTint * 28 + fine * 16);
           const b = (78 + h * 72 + pebbleTint * 18 + fine * 10);
@@ -922,6 +1097,7 @@
 
       const albedoTex = new THREE.CanvasTexture(albedoC);
       albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping;
+      albedoTex.anisotropy = 2;
       const heightTex = new THREE.CanvasTexture(heightC);
       heightTex.wrapS = heightTex.wrapT = THREE.RepeatWrapping;
       const normalTex = new THREE.CanvasTexture(normalC);
@@ -950,7 +1126,6 @@
           const h = Math.min(1, Math.max(0, n1 * 0.58 + strata * 0.25 - cracks * 0.35 + 0.15));
           heightData[y * size + x] = h;
 
-          // Deep volcanic basalt + teal algae moss veins
           const moss = Math.max(0, n2 - 0.58) * 1.8;
           const r = 18 + h * 42 + moss * 6;
           const g = 34 + h * 54 + moss * 44;
@@ -968,6 +1143,7 @@
 
       const albedoTex = new THREE.CanvasTexture(albedoC);
       albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping;
+      albedoTex.anisotropy = 2;
       const normalTex = new THREE.CanvasTexture(normalC);
       normalTex.wrapS = normalTex.wrapT = THREE.RepeatWrapping;
       return { albedoTex, normalTex };
@@ -990,13 +1166,14 @@
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     container.appendChild(renderer.domElement);
 
-    // Build Procedural Underwater Environment Map (PMREM) so PBR skin & metal gleam realistically
+    const maxDeviceAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+
     function buildUnderwaterEnvironment() {
       const pmrem = new THREE.PMREMGenerator(renderer);
       const envScene = new THREE.Scene();
@@ -1022,10 +1199,8 @@
               vec3 col = y > 0.0
                 ? mix(mid, zenith, pow(y, 1.6))
                 : mix(mid, abyss, pow(-y, 0.8));
-              // Snell's window sun disc above
               float sunSpot = pow(max(dot(vDir, normalize(vec3(0.32, 0.88, -0.35))), 0.0), 18.0);
               col += vec3(0.9, 1.2, 1.25) * sunSpot * 1.4;
-              // Soft sandy bounce light underneath
               float bounce = pow(max(-y, 0.0), 2.5) * 0.16;
               col += vec3(0.08, 0.26, 0.24) * bounce;
               gl_FragColor = vec4(col, 1.0);
@@ -1041,9 +1216,10 @@
       envSphere.material.dispose();
       return rt.texture;
     }
-    scene.environment = buildUnderwaterEnvironment();
 
-    // Multi-point underwater lighting rig
+    const underwaterEnvTex = buildUnderwaterEnvironment();
+    scene.environment = underwaterEnvTex;
+
     const hemiLight = new THREE.HemisphereLight(0x88f2ff, 0x0e383c, 1.15);
     scene.add(hemiLight);
 
@@ -1051,22 +1227,18 @@
     sunLight.position.copy(SUN_DIR).multiplyScalar(60);
     scene.add(sunLight);
 
-    // Crisp aqua-cyan rim light separating shark silhouettes from the abyss
     const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.15);
     rimLight.position.set(-22, 10, -58);
     scene.add(rimLight);
 
-    // Subtle warm-teal sand bounce from below so shark bellies show sculpted PBR shading
     const bounceLight = new THREE.DirectionalLight(0x2dd4bf, 0.42);
     bounceLight.position.set(4, -20, 6);
     scene.add(bounceLight);
 
-    // Soft cockpit front fill
     const frontFill = new THREE.PointLight(0x38bdf8, 0.9, 34);
     frontFill.position.set(0, 3.8, 14);
     scene.add(frontFill);
 
-    // Dynamic laser/explosion flash point light
     const flashLight = new THREE.PointLight(0x34d399, 0, 48, 1.5);
     flashLight.position.set(0, 2, 6);
     scene.add(flashLight);
@@ -1103,7 +1275,6 @@
           vec3 col = h > 0.0
             ? mix(midColor, topColor, pow(h, 0.65))
             : mix(midColor, bottomColor, pow(-h, 0.75));
-          // Glowing underwater sun halo scattering
           float sunGlow = pow(max(dot(dir, uSunDir), 0.0), 7.0);
           col += vec3(0.18, 0.62, 0.78) * sunGlow * 0.65;
           gl_FragColor = vec4(col, 1.0);
@@ -1125,7 +1296,6 @@
     for (let i = 0; i < floorPos.count; i++) {
       const x = floorPos.getX(i);
       const z = floorPos.getZ(i);
-      // Slight central valley + gentle sandy dunes
       const valley = Math.min(3.5, (x * x) * 0.0028);
       const dune =
         Math.sin(x * 0.11) * 0.72 +
@@ -1170,7 +1340,12 @@
         uSunDir: { value: SUN_DIR },
         uFogColor: { value: new THREE.Color(FOG_COLOR_HEX) },
         uFogDensity: { value: FOG_DENSITY },
-        uDepthScale: { value: 0.085 },
+        uDepthScale: { value: 0.065 },
+        uPomEnabled: { value: 1.0 },
+        uPomLayersMin: { value: 5.0 },
+        uPomLayersMax: { value: 10.0 },
+        uPomSelfShadow: { value: 0.0 },
+        uCausticsMode: { value: 1.0 },
         uTiling: { value: 18.0 },
         uSharkPos: { value: sharkShadowUniforms },
         uSharkCount: { value: 0 },
@@ -1211,6 +1386,11 @@
         uniform vec3 uFogColor;
         uniform float uFogDensity;
         uniform float uDepthScale;
+        uniform float uPomEnabled;
+        uniform float uPomLayersMin;
+        uniform float uPomLayersMax;
+        uniform float uPomSelfShadow;
+        uniform float uCausticsMode;
         uniform float uTiling;
         uniform vec3 uSharkPos[10];
         uniform int uSharkCount;
@@ -1225,33 +1405,31 @@
 
         ${CAUSTIC_GLSL}
 
-        // Steep Parallax Occlusion Mapping + linear interpolation refinement
-        vec2 parallaxOcclusion(vec2 uv, vec3 viewDirTS, float scale) {
-          float layers = mix(20.0, 8.0, clamp(abs(viewDirTS.z), 0.0, 1.0));
-          float layerDepth = 1.0 / layers;
+        vec2 parallaxOcclusion(vec2 uv, vec3 viewDirTS, float scale, float minLayers, float maxLayers) {
+          float layers = mix(maxLayers, minLayers, clamp(abs(viewDirTS.z), 0.0, 1.0));
+          float layerDepth = 1.0 / max(layers, 1.0);
           float currentLayerDepth = 0.0;
           vec2 p = viewDirTS.xy / max(viewDirTS.z, 0.28) * scale;
-          vec2 deltaUV = p / layers;
+          vec2 deltaUV = p / max(layers, 1.0);
 
           vec2 currUV = uv;
           float currMapDepth = 1.0 - texture2D(uHeightMap, currUV).r;
 
-          for (int i = 0; i < 20; i++) {
-            if (currentLayerDepth >= currMapDepth) break;
+          for (int i = 0; i < 24; i++) {
+            if (float(i) >= layers || currentLayerDepth >= currMapDepth) break;
             currUV -= deltaUV;
             currMapDepth = 1.0 - texture2D(uHeightMap, currUV).r;
             currentLayerDepth += layerDepth;
           }
 
-          // Linear interpolation between previous step and current intersection
           vec2 prevUV = currUV + deltaUV;
           float afterDepth  = currMapDepth - currentLayerDepth;
           float beforeDepth = (1.0 - texture2D(uHeightMap, prevUV).r) - currentLayerDepth + layerDepth;
-          float weight = clamp(afterDepth / max(afterDepth - beforeDepth, 0.0001), 0.0, 1.0);
+          float denom = afterDepth - beforeDepth;
+          float weight = abs(denom) > 0.0001 ? clamp(afterDepth / denom, 0.0, 1.0) : 0.0;
           return mix(currUV, prevUV, weight);
         }
 
-        // Fast POM self-shadow march toward the sun
         float pomSelfShadow(vec2 uv, vec3 lightDirTS, float scale) {
           float initialDepth = 1.0 - texture2D(uHeightMap, uv).r;
           float stepCount = 5.0;
@@ -1273,21 +1451,22 @@
 
         void main() {
           float dist = length(cameraPosition - vWorldPos);
-          // Fade POM displacement cleanly toward the far horizon to avoid aliasing
           float distFade = smoothstep(125.0, 18.0, dist);
           float effScale = uDepthScale * distFade;
 
           vec3 viewDirTS = normalize(vViewDirTS);
           vec2 tiledUV = vUv * uTiling;
-          vec2 pomUV = effScale > 0.002 ? parallaxOcclusion(tiledUV, viewDirTS, effScale) : tiledUV;
+          vec2 pomUV = (uPomEnabled > 0.5 && effScale > 0.002)
+            ? parallaxOcclusion(tiledUV, viewDirTS, effScale, uPomLayersMin, uPomLayersMax)
+            : tiledUV;
 
           vec3 albedo = texture2D(uAlbedoMap, pomUV).rgb;
           vec3 tsNormal = normalize(texture2D(uNormalMap, pomUV).xyz * 2.0 - 1.0);
 
-          // Self-shadowing in ripple troughs
-          float selfShadow = effScale > 0.004 ? pomSelfShadow(pomUV, normalize(vSunDirTS), effScale) : 1.0;
+          float selfShadow = (uPomSelfShadow > 0.5 && uPomEnabled > 0.5 && effScale > 0.004)
+            ? pomSelfShadow(pomUV, normalize(vSunDirTS), effScale)
+            : 1.0;
 
-          // Subtle soft contact/drop shadows under swimming sharks
           float sharkShadow = 1.0;
           for (int i = 0; i < 10; i++) {
             if (i >= uSharkCount) break;
@@ -1300,23 +1479,27 @@
             sharkShadow *= (1.0 - ell * 0.42 * hFade);
           }
 
-          // Reconstruct world-space lighting in tangent space
           vec3 L = normalize(vSunDirTS);
           vec3 H = normalize(L + viewDirTS);
           float diff = max(dot(tsNormal, L), 0.0);
           float spec = pow(max(dot(tsNormal, H), 0.0), 42.0) * 0.28;
 
-          // Underwater animated caustics projected across the sand ripples
-          float caust1 = causticPattern(vWorldPos.xz * 0.14 + tsNormal.xy * 0.35, uTime * 0.8);
-          float caust2 = causticPattern(vWorldPos.xz * 0.22 - vec2(uTime * 0.05, 0.0), uTime * 1.05 + 2.1);
-          float caust = (caust1 * 0.65 + caust2 * 0.35) * smoothstep(115.0, 15.0, dist);
+          float caust = 0.0;
+          if (uCausticsMode > 0.5) {
+            float cFade = smoothstep(115.0, 15.0, dist);
+            float c1 = causticPattern(vWorldPos.xz * 0.14 + tsNormal.xy * 0.35, uTime * 0.8);
+            if (uCausticsMode > 1.5) {
+              float c2 = causticPattern(vWorldPos.xz * 0.22 - vec2(uTime * 0.05, 0.0), uTime * 1.05 + 2.1);
+              caust = (c1 * 0.65 + c2 * 0.35) * cFade;
+            } else {
+              caust = c1 * 0.85 * cFade;
+            }
+          }
 
-          // Ambient + sun + caustic shimmer
           vec3 col = albedo * (vec3(0.18, 0.34, 0.42) + vec3(0.62, 0.92, 0.98) * diff * selfShadow * 1.05);
           col += vec3(0.45, 0.95, 1.0) * caust * (0.45 + 0.55 * diff) * 0.52 * sharkShadow;
           col += vec3(0.55, 0.94, 1.0) * spec * selfShadow;
 
-          // Subtle luminous depth lane guide lines embedded smoothly into sand
           float laneGrid = 0.0;
           for (int k = -2; k <= 2; k++) {
             float lx = float(k) * 6.5;
@@ -1325,7 +1508,6 @@
           float laneRange = smoothstep(5.0, -4.0, vWorldPos.z) * smoothstep(-120.0, -85.0, vWorldPos.z);
           col += vec3(0.08, 0.72, 0.96) * clamp(laneGrid, 0.0, 1.0) * laneRange * 0.22;
 
-          // Dynamic laser explosion pool of light
           if (uFlashIntensity > 0.01) {
             float fDist = length(vWorldPos - uFlashPos);
             float fAtten = uFlashIntensity / (1.0 + fDist * fDist * 0.025);
@@ -1334,7 +1516,6 @@
 
           col *= sharkShadow;
 
-          // Exponential squared fog matching Three.js FogExp2
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
           col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
@@ -1360,6 +1541,8 @@
         uFogColor: { value: new THREE.Color(FOG_COLOR_HEX) },
         uFogDensity: { value: FOG_DENSITY },
         uScale: { value: 0.22 },
+        uTriplanarNormal: { value: 1.0 },
+        uCausticsMode: { value: 1.0 },
         uFlashPos: { value: new THREE.Vector3(0, 0, 0) },
         uFlashIntensity: { value: 0 }
       },
@@ -1382,6 +1565,8 @@
         uniform vec3 uFogColor;
         uniform float uFogDensity;
         uniform float uScale;
+        uniform float uTriplanarNormal;
+        uniform float uCausticsMode;
         uniform vec3 uFlashPos;
         uniform float uFlashIntensity;
 
@@ -1392,7 +1577,6 @@
 
         void main() {
           vec3 N = normalize(vWorldNormal);
-          // Triplanar blending weights (sharpness = 4.5 avoids muddy overlap)
           vec3 blend = pow(abs(N), vec3(4.5));
           blend /= (blend.x + blend.y + blend.z + 0.0001);
 
@@ -1404,29 +1588,34 @@
           vec3 colY = texture2D(uRockAlbedo, uvY).rgb;
           vec3 colZ = texture2D(uRockAlbedo, uvZ).rgb;
 
-          // Upward-facing flat ledges naturally accumulate ocean sand
           float sandMask = smoothstep(0.45, 0.85, N.y);
           vec3 sandY = texture2D(uSandAlbedo, uvY * 1.15).rgb;
           colY = mix(colY, sandY, sandMask * 0.72);
 
           vec3 albedo = colX * blend.x + colY * blend.y + colZ * blend.z;
 
-          // World-space Whiteout Triplanar Normal Perturbation
-          vec3 tX = texture2D(uRockNormal, uvX).xyz * 2.0 - 1.0;
-          vec3 tY = texture2D(uRockNormal, uvY).xyz * 2.0 - 1.0;
-          vec3 tZ = texture2D(uRockNormal, uvZ).xyz * 2.0 - 1.0;
+          vec3 worldN = N;
+          if (uTriplanarNormal > 0.5) {
+            vec3 tX = texture2D(uRockNormal, uvX).xyz * 2.0 - 1.0;
+            vec3 tY = texture2D(uRockNormal, uvY).xyz * 2.0 - 1.0;
+            vec3 tZ = texture2D(uRockNormal, uvZ).xyz * 2.0 - 1.0;
 
-          vec3 nX = vec3(N.x, tX.y + N.y, tX.x + N.z);
-          vec3 nY = vec3(tY.x + N.x, N.y, tY.y + N.z);
-          vec3 nZ = vec3(tZ.x + N.x, tZ.y + N.y, N.z);
-          vec3 worldN = normalize(nX * blend.x + nY * blend.y + nZ * blend.z);
+            vec3 nX = vec3(N.x, tX.y + N.y, tX.x + N.z);
+            vec3 nY = vec3(tY.x + N.x, N.y, tY.y + N.z);
+            vec3 nZ = vec3(tZ.x + N.x, tZ.y + N.y, N.z);
+            worldN = normalize(nX * blend.x + nY * blend.y + nZ * blend.z);
+          }
 
           vec3 V = normalize(cameraPosition - vWorldPos);
           float diff = max(dot(worldN, uSunDir), 0.0);
           float rim = pow(1.0 - max(dot(worldN, V), 0.0), 3.0);
 
-          // Caustics dancing across upward rock ledges
-          float caust = causticPattern(vWorldPos.xz * 0.16, uTime * 0.85) * max(worldN.y, 0.0);
+          float caust = 0.0;
+          if (uCausticsMode > 1.5) {
+            caust = causticPattern(vWorldPos.xz * 0.16, uTime * 0.85) * max(worldN.y, 0.0);
+          } else if (uCausticsMode > 0.5) {
+            caust = causticPattern(vWorldPos.xz * 0.16, uTime * 0.75) * max(worldN.y, 0.0) * 0.65;
+          }
 
           vec3 col = albedo * (vec3(0.16, 0.30, 0.40) + vec3(0.68, 0.94, 1.0) * diff * 1.1);
           col += vec3(0.32, 0.88, 1.0) * caust * 0.45;
@@ -1446,7 +1635,6 @@
       `
     });
 
-    // Organic displaced rock geometry helper (works flawlessly with Triplanar Mapping!)
     function makeDisplacedRockGeo(radius, detail, seed) {
       const g = new THREE.IcosahedronGeometry(radius, detail);
       const pos = g.attributes.position;
@@ -1465,7 +1653,6 @@
       return g;
     }
 
-    // Trench canyon boulders lining both sides
     for (let i = 0; i < 28; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const rad = 2.6 + Math.random() * 5.2;
@@ -1481,7 +1668,6 @@
       scene.add(rock);
     }
 
-    // Dramatic background rocky reef arch framing the deep trench
     const archGeo = new THREE.TorusGeometry(28, 4.2, 16, 48, Math.PI * 1.08);
     const archPos = archGeo.attributes.position;
     for (let i = 0; i < archPos.count; i++) {
@@ -1506,7 +1692,8 @@
       side: THREE.DoubleSide,
       uniforms: {
         uTime: { value: 0 },
-        uSunDir: { value: SUN_DIR }
+        uSunDir: { value: SUN_DIR },
+        uCausticsMode: { value: 1.0 }
       },
       vertexShader: `
         varying vec2 vUv;
@@ -1526,11 +1713,12 @@
         varying vec3 vWorldPos;
         uniform float uTime;
         uniform vec3 uSunDir;
+        uniform float uCausticsMode;
         ${CAUSTIC_GLSL}
         void main() {
           vec3 dir = normalize(vWorldPos - cameraPosition);
           float snell = smoothstep(0.18, 0.72, dir.y);
-          float c = causticPattern(vWorldPos.xz * 0.08, uTime * 0.65);
+          float c = uCausticsMode > 0.5 ? causticPattern(vWorldPos.xz * 0.08, uTime * 0.65) : 0.0;
           float sunHalo = pow(max(dot(dir, uSunDir), 0.0), 5.0);
           vec3 col = mix(vec3(0.08, 0.42, 0.62), vec3(0.62, 0.96, 1.0), snell);
           col += vec3(0.75, 0.98, 1.0) * (c * 0.45 + sunHalo * 0.7);
@@ -1545,7 +1733,7 @@
     oceanSurface.position.set(0, 29, -55);
     scene.add(oceanSurface);
 
-    // Volumetric soft-edge animated god rays (custom shader eliminates hard cylinder edges!)
+    // Volumetric soft-edge animated god rays (max 10, toggled dynamically by preset)
     const godRays = [];
     for (let i = 0; i < 10; i++) {
       const rayGeo = new THREE.CylinderGeometry(1.6, 8.2, 54, 16, 1, true);
@@ -1579,11 +1767,8 @@
           uniform float uPhase;
           uniform float uIntensity;
           void main() {
-            // Soft Fresnel edge fade so cylinder silhouettes disappear completely
             float fresnel = pow(abs(dot(vNormalV, vViewDir)), 1.75);
-            // Smooth vertical attenuation from Snell's window down to seafloor
             float vFade = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.65, vUv.y);
-            // Drifting vertical streak shimmer
             float streak = 0.68 + 0.32 * sin(vUv.x * 18.0 + uTime * 0.55 + uPhase);
             float pulse = 0.8 + 0.2 * sin(uTime * 0.7 + uPhase * 2.0);
             float alpha = fresnel * vFade * streak * pulse * uIntensity;
@@ -1599,18 +1784,20 @@
       godRays.push(ray);
     }
 
-    // Floating bubble/plankton particles
-    const bubbleCount = 260;
+    // Floating bubble/plankton particles (max 360, controlled via setDrawRange)
+    const MAX_BUBBLES = 360;
+    let activeBubbleCount = 220;
     const bubbleGeo = new THREE.BufferGeometry();
-    const bubblePositions = new Float32Array(bubbleCount * 3);
-    const bubbleSpeeds = new Float32Array(bubbleCount);
-    for (let i = 0; i < bubbleCount; i++) {
+    const bubblePositions = new Float32Array(MAX_BUBBLES * 3);
+    const bubbleSpeeds = new Float32Array(MAX_BUBBLES);
+    for (let i = 0; i < MAX_BUBBLES; i++) {
       bubblePositions[i * 3]     = (Math.random() - 0.5) * 62;
       bubblePositions[i * 3 + 1] = -10 + Math.random() * 38;
       bubblePositions[i * 3 + 2] = 10 - Math.random() * 130;
       bubbleSpeeds[i] = 1.0 + Math.random() * 2.6;
     }
     bubbleGeo.setAttribute('position', new THREE.BufferAttribute(bubblePositions, 3));
+    bubbleGeo.setDrawRange(0, activeBubbleCount);
     const bubbleMat = new THREE.PointsMaterial({
       color: 0xbff6ff,
       size: 0.34,
@@ -1649,22 +1836,18 @@
     barrierGroup.add(sonarRing);
     scene.add(barrierGroup);
 
-    // Cockpit Plasma Turret (PBR brushed metal + cyan plasma coils)
+    // Cockpit Plasma Turret
     const turretGroup = new THREE.Group();
     turretGroup.position.set(0, -1.65, 9.2);
 
-    const turretBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.55, 0.72, 0.45, 20),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.88, roughness: 0.28 })
-    );
+    const turretBaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.28 });
+    const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 0.45, 20), turretBaseMat);
     turretGroup.add(turretBase);
 
     const turretBarrelGroup = new THREE.Group();
     turretBarrelGroup.position.set(0, 0.22, 0);
-    const barrelMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.11, 0.16, 2.2, 16),
-      new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.92, roughness: 0.2 })
-    );
+    const barrelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.9, roughness: 0.22 });
+    const barrelMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 2.2, 16), barrelMat);
     barrelMesh.rotation.x = Math.PI / 2;
     barrelMesh.position.set(0, 0, -0.95);
     turretBarrelGroup.add(barrelMesh);
@@ -1683,7 +1866,7 @@
     /* =====================================================================
      * 8. PROCEDURAL SKELETAL SHARK BUILDER (SkinnedMesh + Bone Chain + PBR)
      * ===================================================================== */
-    const BONE_Z = [2.2, 0.8, -0.6, -1.8, -2.8, -3.7]; // 6 spine bones (indices 0..5)
+    const BONE_Z = [2.2, 0.8, -0.6, -1.8, -2.8, -3.7];
 
     function computeSpineWeights(z) {
       if (z >= BONE_Z[0]) return [0, 0, 0, 0, 1, 0, 0, 0];
@@ -1700,8 +1883,8 @@
     function createSkinnedSharkGeometry() {
       const posArr = [];
       const uvArr = [];
-      const idxArr = []; // skinIndex (4 per vertex)
-      const wgtArr = []; // skinWeight (4 per vertex)
+      const idxArr = [];
+      const wgtArr = [];
 
       const pushVertex = (x, y, z, u, v, sk) => {
         posArr.push(x, y, z);
@@ -1728,7 +1911,6 @@
         }
       };
 
-      // --- A. Continuous Lofted Shark Torso (facing +Z toward camera) ---
       const stations = [
         { z:  3.62, rx: 0.03, ryTop: 0.03, ryBot: 0.02, yOff: -0.04 },
         { z:  3.32, rx: 0.36, ryTop: 0.22, ryBot: 0.14, yOff: -0.02 },
@@ -1775,11 +1957,10 @@
         }
       }
 
-      // --- B. Hydrofoil Fin Builder Helper ---
       function addAirfoilFin(rootPts, tipPts, maxThick, sideNormal, uConst, skinFn) {
         const sideN = sideNormal.clone().normalize();
         const cols = rootPts.length;
-        const rows = 4; // span subdivisions from root (0) to tip (1)
+        const rows = 4;
 
         const buildSide = (sign) => {
           const grid = [];
@@ -1787,7 +1968,7 @@
             const t = j / (rows - 1);
             const row = [];
             for (let i = 0; i < cols; i++) {
-              const s = i / (cols - 1); // 0=leading edge, 1=trailing edge
+              const s = i / (cols - 1);
               const bx = rootPts[i].x * (1 - t) + tipPts[i].x * t;
               const by = rootPts[i].y * (1 - t) + tipPts[i].y * t;
               const bz = rootPts[i].z * (1 - t) + tipPts[i].z * t;
@@ -1816,7 +1997,6 @@
         buildSide(-1);
       }
 
-      // 1st Dorsal Fin (iconic swept Great White dorsal fin)
       addAirfoilFin(
         [{ x: 0, y: 0.72, z: 0.72 }, { x: 0, y: 0.74, z: 0.16 }, { x: 0, y: 0.55, z: -0.62 }],
         [{ x: 0, y: 2.08, z: -0.35 }, { x: 0, y: 2.16, z: -0.62 }, { x: 0, y: 1.98, z: -0.92 }],
@@ -1824,8 +2004,6 @@
         new THREE.Vector3(1, 0, 0),
         0.04
       );
-
-      // 2nd Dorsal Fin
       addAirfoilFin(
         [{ x: 0, y: 0.30, z: -1.68 }, { x: 0, y: 0.28, z: -1.96 }, { x: 0, y: 0.22, z: -2.22 }],
         [{ x: 0, y: 0.68, z: -2.06 }, { x: 0, y: 0.70, z: -2.18 }, { x: 0, y: 0.60, z: -2.30 }],
@@ -1833,8 +2011,6 @@
         new THREE.Vector3(1, 0, 0),
         0.05
       );
-
-      // Anal Fin
       addAirfoilFin(
         [{ x: 0, y: -0.24, z: -1.75 }, { x: 0, y: -0.22, z: -2.02 }, { x: 0, y: -0.18, z: -2.24 }],
         [{ x: 0, y: -0.56, z: -2.12 }, { x: 0, y: -0.57, z: -2.22 }, { x: 0, y: -0.49, z: -2.32 }],
@@ -1842,8 +2018,6 @@
         new THREE.Vector3(1, 0, 0),
         0.48
       );
-
-      // Left Pectoral Fin (bone 6 articulated!)
       addAirfoilFin(
         [{ x: 0.72, y: -0.36, z: 1.38 }, { x: 0.75, y: -0.38, z: 0.76 }, { x: 0.68, y: -0.36, z: 0.14 }],
         [{ x: 2.52, y: -0.78, z: 0.16 }, { x: 2.58, y: -0.80, z: -0.22 }, { x: 2.38, y: -0.76, z: -0.44 }],
@@ -1852,8 +2026,6 @@
         0.12,
         (x, y, z, t) => [1, 6, 0, 0, 1 - t * 0.85, t * 0.85, 0, 0]
       );
-
-      // Right Pectoral Fin (bone 7 articulated!)
       addAirfoilFin(
         [{ x: -0.72, y: -0.36, z: 1.38 }, { x: -0.75, y: -0.38, z: 0.76 }, { x: -0.68, y: -0.36, z: 0.14 }],
         [{ x: -2.52, y: -0.78, z: 0.16 }, { x: -2.58, y: -0.80, z: -0.22 }, { x: -2.38, y: -0.76, z: -0.44 }],
@@ -1862,8 +2034,6 @@
         0.12,
         (x, y, z, t) => [1, 7, 0, 0, 1 - t * 0.85, t * 0.85, 0, 0]
       );
-
-      // Paired Pelvic Fins
       addAirfoilFin(
         [{ x: 0.42, y: -0.42, z: -0.78 }, { x: 0.40, y: -0.40, z: -1.16 }, { x: 0.34, y: -0.34, z: -1.46 }],
         [{ x: 0.96, y: -0.68, z: -1.28 }, { x: 0.98, y: -0.69, z: -1.48 }, { x: 0.88, y: -0.64, z: -1.62 }],
@@ -1878,8 +2048,6 @@
         new THREE.Vector3(0, 1, 0),
         0.38
       );
-
-      // Crescent Heterocercal Caudal (Tail) Fin — Upper Lobe
       addAirfoilFin(
         [{ x: 0, y: 0.14, z: -2.86 }, { x: 0, y: 0.08, z: -3.14 }, { x: 0, y: 0.02, z: -3.48 }],
         [{ x: 0, y: 1.88, z: -4.45 }, { x: 0, y: 1.94, z: -4.64 }, { x: 0, y: 1.72, z: -4.72 }],
@@ -1887,7 +2055,6 @@
         new THREE.Vector3(1, 0, 0),
         0.05
       );
-      // Crescent Caudal Fin — Lower Lobe
       addAirfoilFin(
         [{ x: 0, y: -0.10, z: -2.86 }, { x: 0, y: -0.06, z: -3.14 }, { x: 0, y: -0.02, z: -3.48 }],
         [{ x: 0, y: -1.26, z: -4.10 }, { x: 0, y: -1.32, z: -4.28 }, { x: 0, y: -1.14, z: -4.34 }],
@@ -1918,25 +2085,24 @@
     const baseSharkPBRMat = new THREE.MeshPhysicalMaterial({
       map: sharkTex.albedoTex,
       normalMap: sharkTex.normalTex,
-      normalScale: new THREE.Vector2(1.15, 1.15),
+      normalScale: new THREE.Vector2(0.95, 0.95),
       roughnessMap: sharkTex.roughTex,
-      roughness: 0.85,        // multiplied by roughnessMap (~0.21..0.46)
+      roughness: 0.85,
       metalness: 0.08,
-      clearcoat: 0.78,        // glossy wet underwater sheen!
-      clearcoatRoughness: 0.22,
-      envMapIntensity: 1.35,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.3,
+      envMapIntensity: 1.05,
       emissive: 0x000000,
       emissiveIntensity: 0,
-      skinning: true          // REQUIRED in Three.js r128 for SkinnedMesh!
+      skinning: true
     });
 
     function createSharkMesh() {
       const root = new THREE.Group();
       const skinMat = baseSharkPBRMat.clone();
 
-      // Build Skeleton Bone Hierarchy (6 spine bones + 2 pectoral fin bones)
       const bones = [];
-      const b0 = new THREE.Bone(); // Head / root bone at z=2.2
+      const b0 = new THREE.Bone();
       b0.position.set(0, 0, BONE_Z[0]);
       bones.push(b0);
 
@@ -1950,22 +2116,21 @@
       const bLeftPec = new THREE.Bone();
       bLeftPec.position.set(0.76, -0.35, 0.2);
       bones[1].add(bLeftPec);
-      bones.push(bLeftPec); // index 6
+      bones.push(bLeftPec);
 
       const bRightPec = new THREE.Bone();
       bRightPec.position.set(-0.76, -0.35, 0.2);
       bones[1].add(bRightPec);
-      bones.push(bRightPec); // index 7
+      bones.push(bRightPec);
 
       const mesh = new THREE.SkinnedMesh(sharedSharkGeo, skinMat);
-      mesh.frustumCulled = false; // prevent popping during bone swing
+      mesh.frustumCulled = false;
       mesh.add(b0);
       const skeleton = new THREE.Skeleton(bones);
       mesh.updateMatrixWorld(true);
       mesh.bind(skeleton);
       root.add(mesh);
 
-      // Eyes + glint + jaws + teeth parented directly to head bone (b0) so they follow skeletal motion!
       const leftEye = new THREE.Mesh(sharedEyeGeo, sharedEyeMat);
       leftEye.position.set(0.60, 0.16, 0.34);
       b0.add(leftEye);
@@ -1982,7 +2147,6 @@
       rightGlint.position.set(-0.65, 0.19, 0.40);
       b0.add(rightGlint);
 
-      // Ventral jaws + subtle ivory teeth
       const mouth = new THREE.Mesh(sharedMouthGeo, sharedMouthMat);
       mouth.position.set(0, -0.22, 0.62);
       b0.add(mouth);
@@ -1997,14 +2161,12 @@
       return { root, bones, skinMat };
     }
 
-    // Apply phase-lagged S-wave traveling sinusoidal skeletal animation
     const SPINE_AMP = [0.035, 0.08, 0.15, 0.24, 0.34, 0.44];
     function updateSharkSkeleton(shark, t, speedFactor = 1.0) {
       const phase = t * (6.2 + speedFactor * 1.6) + shark.phase;
       for (let i = 0; i < 6; i++) {
         shark.bones[i].rotation.y = Math.sin(phase - i * 0.62) * SPINE_AMP[i];
       }
-      // Subtle banking roll across spine + gentle pectoral fin feathering
       shark.bones[0].rotation.z = Math.sin(t * 1.6 + shark.phase) * 0.06;
       const pecFlap = Math.sin(t * 2.5 + shark.phase) * 0.14;
       shark.bones[6].rotation.z = pecFlap;
@@ -2022,7 +2184,6 @@
         uvs.push(a[3], a[4], b[3], b[4], c[3], c[4]);
       };
 
-      // Sleek diamond torpedo fish facing +Z
       const nose  = [0, 0,  bodyLen * 0.52, 0.5, 0.0];
       const tailJ = [0, 0, -bodyLen * 0.36, 0.5, 0.72];
       const top   = [0,  bodyH, bodyLen * 0.08, 0.0, 0.38];
@@ -2030,26 +2191,22 @@
       const left  = [ bodyW, 0, bodyLen * 0.08, 0.25, 0.38];
       const right = [-bodyW, 0, bodyLen * 0.08, 0.75, 0.38];
 
-      // Forward cone (4 faces)
       pushTri(nose, left, top);
       pushTri(nose, bot, left);
       pushTri(nose, top, right);
       pushTri(nose, right, bot);
 
-      // Rear taper (4 faces)
       pushTri(top, left, tailJ);
       pushTri(left, bot, tailJ);
       pushTri(right, top, tailJ);
       pushTri(bot, right, tailJ);
 
-      // Dorsal fin
       const dFront = [0, bodyH * 0.92, bodyLen * 0.12, 0.05, 0.35];
       const dTip   = [0, bodyH * 1.65, -bodyLen * 0.16, 0.02, 0.55];
       const dBack  = [0, bodyH * 0.22, -bodyLen * 0.28, 0.05, 0.65];
       pushTri(dFront, dTip, dBack);
       pushTri(dFront, dBack, dTip);
 
-      // Forked caudal tail fin
       const tTop = [0,  tailSpan, -bodyLen * 0.72, 0.5, 1.0];
       const tMid = [0,  0,        -bodyLen * 0.52, 0.5, 0.88];
       const tBot = [0, -tailSpan, -bodyLen * 0.72, 0.5, 1.0];
@@ -2085,7 +2242,6 @@
           void main() {
             vUv = uv;
             vec3 p = position;
-            // Smooth swimming tail wave along local Z (head stays calm, tail whips!)
             float tailFlex = clamp((0.25 - p.z) * 1.15, 0.0, 1.2);
             p.x += sin(uTime * 11.5 + aPhase - p.z * 5.2) * 0.14 * tailFlex * tailFlex;
 
@@ -2111,7 +2267,6 @@
             vec3 V = normalize(cameraPosition - vWorldPos);
             float counter = smoothstep(0.0, 1.0, abs(vUv.x - 0.5) * 2.0);
             vec3 base = mix(uDorsal, uBelly, counter);
-            // Bright iridescent stripe along tail & mid-body
             float tailGlow = smoothstep(0.62, 0.95, vUv.y);
             base = mix(base, uAccent, tailGlow * 0.85);
 
@@ -2128,22 +2283,23 @@
       });
     }
 
-    // Craig Reynolds Boids Flocking Manager
     class BoidSchool {
-      constructor({ count, geo, mat, maxSpeed, minSpeed, neighborDist, sepDist, homeCenter }) {
-        this.count = count;
+      constructor({ maxCount, initialCount, geo, mat, maxSpeed, minSpeed, neighborDist, sepDist, homeCenter }) {
+        this.maxCount = maxCount;
+        this.activeCount = Math.min(maxCount, initialCount);
         this.maxSpeed = maxSpeed;
         this.minSpeed = minSpeed;
         this.neighborDist = neighborDist;
         this.sepDist = sepDist;
         this.homeCenter = homeCenter.clone();
 
-        this.mesh = new THREE.InstancedMesh(geo, mat, count);
+        this.mesh = new THREE.InstancedMesh(geo, mat, maxCount);
+        this.mesh.count = this.activeCount;
         this.mesh.frustumCulled = false;
 
-        const phases = new Float32Array(count);
+        const phases = new Float32Array(maxCount);
         this.boids = [];
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < maxCount; i++) {
           const pos = new THREE.Vector3(
             homeCenter.x + (Math.random() - 0.5) * 14,
             homeCenter.y + (Math.random() - 0.5) * 7,
@@ -2173,13 +2329,34 @@
         this._ali = new THREE.Vector3();
         this._coh = new THREE.Vector3();
         this._lookTarget = new THREE.Vector3();
+        this.syncMatrices();
+      }
+
+      setActiveCount(n) {
+        this.activeCount = Math.max(0, Math.min(this.maxCount, n));
+        this.mesh.count = this.activeCount;
+        this.syncMatrices();
+      }
+
+      syncMatrices() {
+        for (let i = 0; i < this.activeCount; i++) {
+          const b = this.boids[i];
+          this._dummy.position.copy(b.pos);
+          this._lookTarget.copy(b.pos).add(b.vel);
+          this._dummy.lookAt(this._lookTarget);
+          this._dummy.scale.setScalar(b.scale);
+          this._dummy.updateMatrix();
+          this.mesh.setMatrixAt(i, this._dummy.matrix);
+        }
+        this.mesh.instanceMatrix.needsUpdate = true;
       }
 
       update(dt, predators) {
         const ndSq = this.neighborDist * this.neighborDist;
         const sdSq = this.sepDist * this.sepDist;
+        const count = this.activeCount;
 
-        for (let i = 0; i < this.count; i++) {
+        for (let i = 0; i < count; i++) {
           const b = this.boids[i];
           b.acc.set(0, 0, 0);
 
@@ -2189,7 +2366,7 @@
           let sepCount = 0;
           let neighCount = 0;
 
-          for (let j = 0; j < this.count; j++) {
+          for (let j = 0; j < count; j++) {
             if (i === j) continue;
             const o = this.boids[j];
             const dSq = b.pos.distanceToSquared(o.pos);
@@ -2205,21 +2382,17 @@
             }
           }
 
-          // Rule 1: Separation
           if (sepCount > 0) {
             this._sep.divideScalar(sepCount).setLength(this.maxSpeed).sub(b.vel);
             b.acc.addScaledVector(this._sep, 2.35);
           }
-          // Rule 2: Alignment
           if (neighCount > 0) {
             this._ali.divideScalar(neighCount).setLength(this.maxSpeed).sub(b.vel);
             b.acc.addScaledVector(this._ali, 1.35);
-            // Rule 3: Cohesion
             this._coh.divideScalar(neighCount).sub(b.pos).setLength(this.maxSpeed).sub(b.vel);
             b.acc.addScaledVector(this._coh, 0.95);
           }
 
-          // Predator Avoidance: flash-scatter gracefully away from approaching sharks!
           for (let p = 0; p < predators.length; p++) {
             const pPos = predators[p].root.position;
             const d = b.pos.distanceTo(pPos);
@@ -2230,7 +2403,6 @@
             }
           }
 
-          // Gentle homing boundary so schools stay in visible underwater corridor
           if (b.pos.x < -24) b.acc.x += (-24 - b.pos.x) * 2.2;
           if (b.pos.x >  24) b.acc.x -= (b.pos.x - 24) * 2.2;
           if (b.pos.y < -6.5) b.acc.y += (-6.5 - b.pos.y) * 2.8;
@@ -2238,25 +2410,21 @@
           if (b.pos.z < -78) b.acc.z += (-78 - b.pos.z) * 1.8;
           if (b.pos.z >  -6) b.acc.z -= (b.pos.z + 6) * 2.2;
 
-          // Keep fish slightly clear of dead-center camera lens so text labels stay readable
           if (b.pos.z > -18 && Math.abs(b.pos.x) < 4.5 && Math.abs(b.pos.y - 1.5) < 4.0) {
             b.acc.x += (b.pos.x >= 0 ? 1 : -1) * 6.5;
           }
 
-          // Soft drift around home anchor
           this._tmp.subVectors(this.homeCenter, b.pos);
           if (this._tmp.length() > 26) {
             b.acc.addScaledVector(this._tmp.normalize(), 1.6);
           }
 
-          // Integrate velocity & position
           b.vel.addScaledVector(b.acc, dt);
           const spd = b.vel.length();
           if (spd > this.maxSpeed) b.vel.setLength(this.maxSpeed);
           else if (spd < this.minSpeed) b.vel.setLength(this.minSpeed);
           b.pos.addScaledVector(b.vel, dt);
 
-          // Update instance transform aligned with velocity (+Z forward)
           this._dummy.position.copy(b.pos);
           this._lookTarget.copy(b.pos).add(b.vel);
           this._dummy.lookAt(this._lookTarget);
@@ -2271,32 +2439,32 @@
     const fusilierMat = createInstancedFishMaterial('#0284c7', '#e0f2fe', '#facc15');
     const anthiasMat  = createInstancedFishMaterial('#ea580c', '#fef3c7', '#fb7185');
 
-    const boidSchools = [
-      // School 1: Blue-Gold Fusiliers weaving through the trench
-      new BoidSchool({
-        count: 34,
-        geo: createFishGeometry(1.15, 0.28, 0.16, 0.34),
-        mat: fusilierMat,
-        maxSpeed: 8.4,
-        minSpeed: 4.2,
-        neighborDist: 7.5,
-        sepDist: 2.3,
-        homeCenter: new THREE.Vector3(-9, 3.5, -36)
-      }),
-      // School 2: Warm Tangerine Anthias darting near sunlit canyon ledges
-      new BoidSchool({
-        count: 26,
-        geo: createFishGeometry(0.88, 0.24, 0.14, 0.28),
-        mat: anthiasMat,
-        maxSpeed: 7.2,
-        minSpeed: 3.4,
-        neighborDist: 6.2,
-        sepDist: 1.9,
-        homeCenter: new THREE.Vector3(11, 2.0, -28)
-      })
-    ];
+    const fusilierSchool = new BoidSchool({
+      maxCount: 42,
+      initialCount: 24,
+      geo: createFishGeometry(1.15, 0.28, 0.16, 0.34),
+      mat: fusilierMat,
+      maxSpeed: 8.4,
+      minSpeed: 4.2,
+      neighborDist: 7.5,
+      sepDist: 2.3,
+      homeCenter: new THREE.Vector3(-9, 3.5, -36)
+    });
 
-    // Graceful Gliding Manta Rays high in Snell's window light
+    const anthiasSchool = new BoidSchool({
+      maxCount: 32,
+      initialCount: 16,
+      geo: createFishGeometry(0.88, 0.24, 0.14, 0.28),
+      mat: anthiasMat,
+      maxSpeed: 7.2,
+      minSpeed: 3.4,
+      neighborDist: 6.2,
+      sepDist: 1.9,
+      homeCenter: new THREE.Vector3(11, 2.0, -28)
+    });
+
+    const boidSchools = [fusilierSchool, anthiasSchool];
+
     function createMantaRay() {
       const group = new THREE.Group();
       const mat = new THREE.MeshPhysicalMaterial({
@@ -2304,7 +2472,7 @@
         roughness: 0.38,
         metalness: 0.12,
         clearcoat: 0.5,
-        envMapIntensity: 1.15,
+        envMapIntensity: 1.05,
         side: THREE.DoubleSide
       });
 
@@ -2334,7 +2502,17 @@
       tail.position.set(0, -0.02, -2.55);
       group.add(tail);
 
-      return { group, leftWing, rightWing, phase: Math.random() * Math.PI * 2, radiusX: 16 + Math.random() * 14, baseZ: -38 - Math.random() * 34, baseY: 11.5 + Math.random() * 5.5, speed: 0.16 + Math.random() * 0.12 };
+      return {
+        group,
+        mat,
+        leftWing,
+        rightWing,
+        phase: Math.random() * Math.PI * 2,
+        radiusX: 16 + Math.random() * 14,
+        baseZ: -38 - Math.random() * 34,
+        baseY: 11.5 + Math.random() * 5.5,
+        speed: 0.16 + Math.random() * 0.12
+      };
     }
 
     const mantaRays = [createMantaRay(), createMantaRay(), createMantaRay()];
@@ -2368,7 +2546,6 @@
 
       lasers.push({ mesh: beam, life: 0.22, maxLife: 0.22 });
 
-      // Trigger dynamic underwater explosion lighting!
       flashLight.position.copy(targetPos);
       flashLightIntensity = 9.0;
       pomFloorMat.uniforms.uFlashPos.value.copy(targetPos);
@@ -2392,7 +2569,7 @@
     }
 
     function spawnBurstParticles(pos) {
-      const count = 26;
+      const count = QUALITY_PRESETS[currentQuality].burstCount;
       const geo = new THREE.BufferGeometry();
       const positions = new Float32Array(count * 3);
       const velocities = [];
@@ -2437,13 +2614,20 @@
     }
 
     /* =====================================================================
-     * 11. GAME STATE, HUD & EVENT HANDLERS
+     * 11. GAME STATE, QUALITY PRESET ENGINE & EVENT HANDLERS
      * ===================================================================== */
     const hudScore = document.getElementById('hud-score');
     const hudHighScore = document.getElementById('hud-highscore');
     const hudHearts = document.getElementById('hud-hearts');
     const hudLevelPill = document.getElementById('hud-level-pill');
     const hudComboPill = document.getElementById('hud-combo-pill');
+    const hudFpsPill = document.getElementById('hud-fps-pill');
+    const hudQualityLabel = document.getElementById('hud-quality-label');
+    const btnQuality = document.getElementById('btn-quality');
+    const startQualityBadge = document.getElementById('start-quality-badge');
+    const startQualityDesc = document.getElementById('start-quality-desc');
+    const pauseQualityDesc = document.getElementById('pause-quality-desc');
+    const qualityButtons = document.querySelectorAll('.quality-btn[data-quality]');
     const startHighScore = document.getElementById('start-highscore');
     const typeDataEl = document.getElementById('typeData');
     const inputBox = document.getElementById('inputBox');
@@ -2454,6 +2638,9 @@
     const gameOverOverlay = document.getElementById('gameover-overlay');
     const damageVignette = document.getElementById('damage-vignette');
     const btnPause = document.getElementById('btn-pause');
+
+    const savedQuality = localStorage.getItem(QUALITY_KEY);
+    let currentQuality = QUALITY_PRESETS[savedQuality] ? savedQuality : 'medium';
 
     let state = 'menu';
     let sharks = [];
@@ -2474,8 +2661,123 @@
     let elapsedTotal = 0;
     let lastTime = performance.now();
 
+    let fpsFrames = 0;
+    let fpsAccum = 0;
+
     hudHighScore.textContent = highScore;
     startHighScore.textContent = highScore;
+
+    function applyQualityPreset(presetId, force = false) {
+      const p = QUALITY_PRESETS[presetId] || QUALITY_PRESETS.medium;
+      const prevEnvEnabled = Boolean(scene.environment);
+      const prevClearcoatEnabled = baseSharkPBRMat.clearcoat > 0;
+      const nextEnvEnabled = p.useEnvMap;
+      const nextClearcoatEnabled = p.clearcoat > 0;
+      const recompilePBR = force || (prevEnvEnabled !== nextEnvEnabled) || (prevClearcoatEnabled !== nextClearcoatEnabled);
+
+      currentQuality = p.id;
+      localStorage.setItem(QUALITY_KEY, p.id);
+
+      // 1. Body class controls CSS glassmorphism blur
+      document.body.classList.remove('quality-low', 'quality-medium', 'quality-ultra');
+      document.body.classList.add(`quality-${p.id}`);
+
+      // 2. Renderer pixel ratio & canvas resize
+      renderer.setPixelRatio(p.pixelRatio());
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      // 3. Texture anisotropy
+      const effAniso = Math.min(p.anisotropy, maxDeviceAniso);
+      [sharkTex.albedoTex, sandTex.albedoTex, rockTex.albedoTex].forEach((tex) => {
+        if (tex.anisotropy !== effAniso) {
+          tex.anisotropy = effAniso;
+          tex.needsUpdate = true;
+        }
+      });
+
+      // 4. Environment map & light balancing
+      scene.environment = p.useEnvMap ? underwaterEnvTex : null;
+      hemiLight.intensity = p.hemiIntensity;
+      sunLight.intensity = p.sunIntensity;
+
+      // 5. POM seafloor & caustics uniforms
+      pomFloorMat.uniforms.uPomEnabled.value = p.pomEnabled;
+      pomFloorMat.uniforms.uPomLayersMin.value = p.pomLayersMin;
+      pomFloorMat.uniforms.uPomLayersMax.value = p.pomLayersMax;
+      pomFloorMat.uniforms.uPomSelfShadow.value = p.pomSelfShadow;
+      pomFloorMat.uniforms.uDepthScale.value = p.pomDepthScale;
+      pomFloorMat.uniforms.uCausticsMode.value = p.causticsMode;
+
+      // 6. Triplanar rocks & ocean surface uniforms
+      triplanarRockMat.uniforms.uTriplanarNormal.value = p.triplanarNormal;
+      triplanarRockMat.uniforms.uCausticsMode.value = p.causticsMode;
+      surfaceMat.uniforms.uCausticsMode.value = p.causticsMode;
+
+      // 7. Volumetric god rays & bubble draw range
+      for (let i = 0; i < godRays.length; i++) {
+        godRays[i].visible = i < p.godRaysCount;
+      }
+      activeBubbleCount = p.bubblesCount;
+      bubbleGeo.setDrawRange(0, activeBubbleCount);
+
+      // 8. Boids active instance count & manta rays visibility
+      fusilierSchool.setActiveCount(p.fusilierCount);
+      anthiasSchool.setActiveCount(p.anthiasCount);
+      for (let i = 0; i < mantaRays.length; i++) {
+        const m = mantaRays[i];
+        m.group.visible = i < p.mantaCount;
+        m.mat.clearcoat = p.clearcoat;
+        m.mat.envMapIntensity = p.envMapIntensity;
+        if (recompilePBR) m.mat.needsUpdate = true;
+      }
+
+      // 9. Shark PBR base + active shark materials
+      baseSharkPBRMat.clearcoat = p.clearcoat;
+      baseSharkPBRMat.clearcoatRoughness = p.clearcoatRoughness;
+      baseSharkPBRMat.envMapIntensity = p.envMapIntensity;
+      baseSharkPBRMat.normalScale.set(p.normalScale, p.normalScale);
+      if (recompilePBR) baseSharkPBRMat.needsUpdate = true;
+
+      const allSharks = bgSharks.concat(sharks);
+      for (const s of allSharks) {
+        s.skinMat.clearcoat = p.clearcoat;
+        s.skinMat.clearcoatRoughness = p.clearcoatRoughness;
+        s.skinMat.envMapIntensity = p.envMapIntensity;
+        s.skinMat.normalScale.set(p.normalScale, p.normalScale);
+        if (recompilePBR) s.skinMat.needsUpdate = true;
+      }
+
+      // 10. Cockpit turret metallic tuning (prevents dark metal when envMap is off on Low)
+      turretBaseMat.metalness = p.turretMetalness;
+      turretBaseMat.roughness = p.turretRoughness;
+      barrelMat.metalness = p.turretMetalness;
+      barrelMat.roughness = p.turretRoughness;
+      if (recompilePBR) {
+        turretBaseMat.needsUpdate = true;
+        barrelMat.needsUpdate = true;
+        sharedEyeMat.needsUpdate = true;
+        sharedMouthMat.needsUpdate = true;
+        sharedToothMat.needsUpdate = true;
+      }
+
+      // 11. Sync HUD, Start & Pause UI controls
+      hudQualityLabel.textContent = p.shortLabel;
+      btnQuality.classList.remove('text-amber-300', 'text-cyan-300', 'text-emerald-300');
+      btnQuality.classList.add(p.hudTextClass);
+
+      startQualityBadge.textContent = p.label;
+      startQualityBadge.classList.remove('text-amber-300', 'text-cyan-200', 'text-emerald-300');
+      startQualityBadge.classList.add(p.id === 'low' ? 'text-amber-300' : p.id === 'ultra' ? 'text-emerald-300' : 'text-cyan-200');
+      startQualityDesc.textContent = p.desc;
+      pauseQualityDesc.textContent = p.desc;
+
+      qualityButtons.forEach((btn) => {
+        btn.classList.remove('active-low', 'active-medium', 'active-ultra');
+        if (btn.dataset.quality === p.id) {
+          btn.classList.add(`active-${p.id}`);
+        }
+      });
+    }
 
     function renderHearts() {
       hudHearts.innerHTML = '';
@@ -2744,6 +3046,23 @@
       }
     }
 
+    // Quality toggle event listeners
+    btnQuality.addEventListener('click', () => {
+      const idx = QUALITY_ORDER.indexOf(currentQuality);
+      const next = QUALITY_ORDER[(idx + 1) % QUALITY_ORDER.length];
+      applyQualityPreset(next);
+      btnQuality.blur();
+      if (state === 'playing') inputBox.focus();
+    });
+
+    qualityButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyQualityPreset(btn.dataset.quality);
+        btn.blur();
+        if (state === 'playing') inputBox.focus();
+      });
+    });
+
     document.getElementById('start').addEventListener('click', startGame);
     document.getElementById('restart').addEventListener('click', startGame);
     document.getElementById('btn-pause-restart').addEventListener('click', startGame);
@@ -2783,6 +3102,7 @@
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(QUALITY_PRESETS[currentQuality].pixelRatio());
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
@@ -2798,8 +3118,26 @@
 
       const rawDt = (now - lastTime) / 1000;
       lastTime = now;
+
+      // Live FPS counter updated every 0.5s
+      if (rawDt > 0 && rawDt < 0.5) {
+        fpsFrames++;
+        fpsAccum += rawDt;
+        if (fpsAccum >= 0.5) {
+          const fps = Math.round(fpsFrames / fpsAccum);
+          hudFpsPill.textContent = `${fps} FPS`;
+          hudFpsPill.classList.remove('text-emerald-300', 'text-amber-300', 'text-rose-300');
+          if (fps >= 50) hudFpsPill.classList.add('text-emerald-300');
+          else if (fps >= 30) hudFpsPill.classList.add('text-amber-300');
+          else hudFpsPill.classList.add('text-rose-300');
+          fpsFrames = 0;
+          fpsAccum = 0;
+        }
+      }
+
       const dt = Math.min(Math.max(rawDt, 0), 0.05);
       elapsedTotal += dt;
+      const preset = QUALITY_PRESETS[currentQuality];
 
       // Update animated shader uniforms
       pomFloorMat.uniforms.uTime.value = elapsedTotal;
@@ -2808,11 +3146,10 @@
       fusilierMat.uniforms.uTime.value = elapsedTotal;
       anthiasMat.uniforms.uTime.value = elapsedTotal;
 
-      for (const ray of godRays) {
-        ray.material.uniforms.uTime.value = elapsedTotal;
+      for (let i = 0; i < preset.godRaysCount; i++) {
+        godRays[i].material.uniforms.uTime.value = elapsedTotal;
       }
 
-      // Decay dynamic laser explosion flash light smoothly
       if (flashLightIntensity > 0.01) {
         flashLightIntensity *= Math.pow(0.015, dt);
         flashLight.intensity = flashLightIntensity;
@@ -2824,11 +3161,13 @@
         triplanarRockMat.uniforms.uFlashIntensity.value = 0;
       }
 
-      // Rising ambient bubbles
+      // Rising ambient bubbles (only active draw range updated)
       const bPos = bubbleGeo.attributes.position.array;
-      for (let i = 0; i < bubbleCount; i++) {
+      for (let i = 0; i < activeBubbleCount; i++) {
         bPos[i * 3 + 1] += bubbleSpeeds[i] * dt;
-        bPos[i * 3] += Math.sin(elapsedTotal * 0.8 + i) * 0.008;
+        if (preset.id !== 'low') {
+          bPos[i * 3] += Math.sin(elapsedTotal * 0.8 + i) * 0.008;
+        }
         if (bPos[i * 3 + 1] > 28) bPos[i * 3 + 1] = -10;
       }
       bubbleGeo.attributes.position.needsUpdate = true;
@@ -2836,7 +3175,6 @@
       sonarRing.rotation.z = elapsedTotal * 0.25;
       barrierMat.opacity = 0.4 + Math.sin(elapsedTotal * 3.0) * 0.14;
 
-      // Camera sway + screen shake
       let sx = 0, sy = 0;
       if (shakeIntensity > 0.005) {
         sx = (Math.random() - 0.5) * shakeIntensity;
@@ -2848,8 +3186,9 @@
       camera.position.x = Math.sin(elapsedTotal * 0.45) * 0.28 + sx;
       camera.position.y = 2.2 + Math.cos(elapsedTotal * 0.35) * 0.18 + sy;
 
-      // Update Manta Rays gracefully gliding overhead
-      for (const m of mantaRays) {
+      // Update visible Manta Rays
+      for (let i = 0; i < preset.mantaCount; i++) {
+        const m = mantaRays[i];
         const ang = elapsedTotal * m.speed + m.phase;
         const nx = Math.sin(ang) * m.radiusX;
         const nz = m.baseZ + Math.cos(ang) * 10;
@@ -2863,7 +3202,6 @@
         m.rightWing.rotation.z = -flap;
       }
 
-      // Menu background sharks
       if (state === 'menu') {
         for (const s of bgSharks) {
           s.root.position.z += s.speed * dt;
@@ -2875,7 +3213,6 @@
         }
       }
 
-      // Update Boids schools (react dynamically to active or menu sharks!)
       const activePredators = state === 'menu' ? bgSharks : sharks;
       if (state !== 'paused') {
         for (const school of boidSchools) {
@@ -2883,18 +3220,17 @@
         }
       }
 
-      // Pass shark positions to POM seafloor shader for soft drop shadows
-      const shadowList = activePredators.slice(0, MAX_SHARK_SHADOWS);
-      pomFloorMat.uniforms.uSharkCount.value = shadowList.length;
+      // Dynamic shark drop shadow positions capped by preset.sharkShadowMax
+      const shadowLimit = Math.min(activePredators.length, preset.sharkShadowMax);
+      pomFloorMat.uniforms.uSharkCount.value = shadowLimit;
       for (let i = 0; i < MAX_SHARK_SHADOWS; i++) {
-        if (i < shadowList.length) {
-          pomFloorMat.uniforms.uSharkPos.value[i].copy(shadowList[i].root.position);
+        if (i < shadowLimit) {
+          pomFloorMat.uniforms.uSharkPos.value[i].copy(activePredators[i].root.position);
         } else {
           pomFloorMat.uniforms.uSharkPos.value[i].set(0, 9999, 0);
         }
       }
 
-      // Active gameplay update
       if (state === 'playing') {
         playTimeSec += dt;
         const cfg = LEVEL_CONFIG[currentLevelVal] || LEVEL_CONFIG[2];
@@ -2912,7 +3248,6 @@
           const s = sharks[i];
           s.root.position.z += s.speed * dt;
 
-          // Skeletal S-wave swimming animation
           updateSharkSkeleton(s, elapsedTotal, s.speed / 12);
           s.root.position.x = s.baseX + Math.sin(elapsedTotal * 1.1 + s.phase) * 0.55;
           s.root.position.y = s.baseY + Math.cos(elapsedTotal * 1.5 + s.phase) * 0.38;
@@ -2957,7 +3292,6 @@
 
           typeDataEl.textContent = closestShark ? closestShark.text : '...';
 
-          // Track cockpit turret smoothly in yaw AND pitch
           const aimTarget = lockedShark || closestShark;
           if (aimTarget) {
             const aw = aimTarget.root.position;
@@ -2971,7 +3305,6 @@
             turretBarrelGroup.rotation.x = THREE.MathUtils.lerp(turretBarrelGroup.rotation.x, targetPitch, Math.min(1, dt * 9));
           }
 
-          // Project 3D positions to 2D floating badges
           for (const s of sharks) {
             const worldPos = s.root.position.clone();
             worldPos.y += 2.35;
@@ -3012,7 +3345,6 @@
         }
       }
 
-      // Update laser beams
       for (let i = lasers.length - 1; i >= 0; i--) {
         const l = lasers[i];
         l.life -= dt;
@@ -3026,7 +3358,6 @@
         }
       }
 
-      // Update shockwaves
       for (let i = shockwaves.length - 1; i >= 0; i--) {
         const sw = shockwaves[i];
         sw.life -= dt;
@@ -3042,7 +3373,6 @@
         }
       }
 
-      // Update burst particles
       for (let i = bursts.length - 1; i >= 0; i--) {
         const b = bursts[i];
         b.life -= dt;
@@ -3068,6 +3398,7 @@
 
     window.onload = function () {
       initBgSharks();
+      applyQualityPreset(currentQuality, true);
       lastTime = performance.now();
       requestAnimationFrame(animate);
     };

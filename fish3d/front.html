@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flappy Bird 3D - Behind View & Full Environment</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      overflow: hidden;
+      background: #87ceeb;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px;
+    }
+
+    .hud-top {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .score-box {
+      text-align: center;
+      background: rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      padding: 10px 22px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .score-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      opacity: 0.85;
+    }
+
+    #score {
+      font-size: 42px;
+      font-weight: 800;
+      line-height: 1.05;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.2s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(0, 0, 0, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .panel {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 22px;
+      padding: 28px 32px;
+      text-align: center;
+      max-width: 440px;
+      width: 92%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+    }
+
+    .panel h1 {
+      font-size: 30px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      opacity: 0.85;
+      margin-bottom: 18px;
+    }
+
+    .bird-selector {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 14px 0 20px;
+    }
+
+    .bird-option {
+      background: rgba(255, 255, 255, 0.1);
+      border: 2px solid transparent;
+      border-radius: 14px;
+      padding: 10px 6px;
+      color: #fff;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .bird-option:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: translateY(-2px);
+    }
+
+    .bird-option.active {
+      border-color: #fbbf24;
+      background: rgba(251, 191, 36, 0.22);
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.35);
+    }
+
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.7);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 8px 16px;
+      min-width: 110px;
+    }
+
+    .stat-pill .val {
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .badge-new {
+      display: inline-block;
+      background: #f59e0b;
+      color: #111827;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 99px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border: none;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 13px 32px;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.45);
+      transition: transform 0.15s, filter 0.2s;
+      width: 100%;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+
+    .btn-link {
+      margin-top: 12px;
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 12px;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .btn-link:hover {
+      color: #fff;
+    }
+
+    .controls-hint {
+      font-size: 12px;
+      background: rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(6px);
+      padding: 8px 16px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div class="hud-top">
+      <div class="score-box">
+        <div class="score-label">Score</div>
+        <div id="score">0</div>
+      </div>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <div class="score-box" style="padding: 8px 16px;">
+          <div class="score-label">Best</div>
+          <div id="hudBest" style="font-size: 22px; font-weight: 800;">0</div>
+        </div>
+        <button id="muteBtn" class="icon-btn" title="Mute/Unmute">🔊</button>
+      </div>
+    </div>
+
+    <!-- Menu Awal -->
+    <div id="startPanel" class="panel">
+      <h1>Flappy Bird 3D</h1>
+      <p class="subtitle">Mode Kamera Belakang &amp; Full Environment 3D</p>
+
+      <div class="bird-selector" id="startBirdSelector"></div>
+
+      <button id="startBtn" class="btn-primary">Mulai Bermain</button>
+      <button id="resetBestBtn" class="btn-link">Reset High Score</button>
+    </div>
+
+    <!-- Game Over -->
+    <div id="gameOverPanel" class="panel hidden">
+      <h1>Game Over</h1>
+      <p class="subtitle">Tabrakan terjadi! Coba lagi atau ganti burung.</p>
+
+      <div class="stats-row">
+        <div class="stat-pill">
+          <div class="score-label">Score</div>
+          <div class="val" id="finalScore">0</div>
+        </div>
+        <div class="stat-pill">
+          <div class="score-label">High Score <span id="newBadge" class="badge-new hidden">NEW!</span></div>
+          <div class="val" id="finalBest">0</div>
+        </div>
+      </div>
+
+      <div class="bird-selector" id="endBirdSelector"></div>
+
+      <button id="restartBtn" class="btn-primary">Main Lagi</button>
+    </div>
+
+    <div class="controls-hint">
+      <b>Space / ↑ / X / Klik</b>: Terbang &nbsp;|&nbsp; <b>↓</b>: Menukik
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // =============================================
+    // KONFIGURASI KARAKTER BURUNG
+    // =============================================
+    const BIRD_SKINS = [
+      {
+        id: 'classic',
+        name: 'Classic',
+        swatch: 'linear-gradient(135deg, #facc15, #f59e0b)',
+        body: 0xfacc15,
+        belly: 0xfef3c7,
+        wing: 0xffffff,
+        beak: 0xf97316,
+        emissive: 0x000000
+      },
+      {
+        id: 'phoenix',
+        name: 'Phoenix',
+        swatch: 'linear-gradient(135deg, #ef4444, #f97316)',
+        body: 0xdc2626,
+        belly: 0xfb923c,
+        wing: 0xfbbf24,
+        beak: 0xfef08a,
+        emissive: 0x330800
+      },
+      {
+        id: 'ice',
+        name: 'Ice',
+        swatch: 'linear-gradient(135deg, #38bdf8, #e0f2fe)',
+        body: 0x0ea5e9,
+        belly: 0xe0f2fe,
+        wing: 0xbae6fd,
+        beak: 0x94a3b8,
+        emissive: 0x001a2c
+      },
+      {
+        id: 'cyber',
+        name: 'Cyber',
+        swatch: 'linear-gradient(135deg, #6366f1, #22d3ee)',
+        body: 0x1e1b4b,
+        belly: 0x22d3ee,
+        wing: 0xa855f7,
+        beak: 0x38bdf8,
+        emissive: 0x0f172a
+      }
+    ];
+
+    const STORAGE_KEY_SCORE = 'flappyBird3DHighScore';
+    const STORAGE_KEY_SKIN = 'flappyBird3DSkin';
+
+    let highScore = parseInt(localStorage.getItem(STORAGE_KEY_SCORE) || '0', 10);
+    let selectedSkinId = localStorage.getItem(STORAGE_KEY_SKIN) || 'classic';
+
+    // =============================================
+    // WEB AUDIO API (Efek Suara Sintetis)
+    // =============================================
+    let audioCtx = null;
+    let isMuted = false;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, endFreq, duration, type = 'sine', vol = 0.15) {
+      if (isMuted || !audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(endFreq, 20), audioCtx.currentTime + duration);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    const sfx = {
+      wing: () => playTone(320, 580, 0.11, 'triangle', 0.12),
+      point: () => {
+        playTone(660, 880, 0.08, 'sine', 0.14);
+        setTimeout(() => playTone(880, 1180, 0.12, 'sine', 0.14), 70);
+      },
+      hit: () => playTone(160, 45, 0.25, 'sawtooth', 0.2),
+      die: () => playTone(260, 55, 0.4, 'square', 0.12)
+    };
+
+    // =============================================
+    // SETUP THREE.JS SCENE (TAMPAK BELAKANG)
+    // =============================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x6eb8f5);
+    scene.fog = new THREE.FogExp2(0x9ed3f7, 0.013);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 250);
+    // Posisi awal di belakang burung (-X) menghadap ke depan (+X)
+    camera.position.set(-9.5, 2.0, 0);
+    camera.lookAt(8, 0.5, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    // Pencahayaan Realistis
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x365314, 0.95);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.4);
+    sunLight.position.set(22, 28, 16);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 90;
+    sunLight.shadow.camera.left = -30;
+    sunLight.shadow.camera.right = 30;
+    sunLight.shadow.camera.top = 25;
+    sunLight.shadow.camera.bottom = -25;
+    scene.add(sunLight);
+
+    // Matahari di cakrawala depan
+    const sunMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(5.5, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfff7ed })
+    );
+    sunMesh.position.set(110, 26, -12);
+    scene.add(sunMesh);
+
+    // =============================================
+    // FULL ENVIRONMENT (TANAH, GUNUNG, POHON, AWAN)
+    // =============================================
+    const GROUND_Y = -7.2;
+
+    function createGrassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#3f8a36';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#52a346' : '#2f7028';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 6, 12);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(24, 18);
+      return tex;
+    }
+
+    const groundTex = createGrassTexture();
+    const ground = new THREE.Mesh(
+      new THREE.BoxGeometry(220, 2, 160),
+      new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.92 })
+    );
+    ground.position.set(30, GROUND_Y - 1, 0);
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Jalur tengah tipis agar arah terbang terlihat jelas
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0x5c9e47, roughness: 0.95 });
+    const path = new THREE.Mesh(new THREE.BoxGeometry(220, 0.1, 6.5), pathMat);
+    path.position.set(30, GROUND_Y + 0.02, 0);
+    path.receiveShadow = true;
+    scene.add(path);
+
+    // Pegunungan di sisi kiri & kanan
+    const mountains = [];
+    const mountainMat = new THREE.MeshStandardMaterial({ color: 0x4b6b53, roughness: 0.95, flatShading: true });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.8 });
+
+    for (let i = 0; i < 16; i++) {
+      const mGroup = new THREE.Group();
+      const side = i % 2 === 0 ? -1 : 1;
+      const height = 14 + Math.random() * 16;
+      const radius = 9 + Math.random() * 7;
+
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 6), mountainMat);
+      cone.position.y = height / 2;
+      mGroup.add(cone);
+
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.34, height * 0.34, 6), snowMat);
+      cap.position.y = height * 0.84;
+      mGroup.add(cap);
+
+      mGroup.position.set(i * 11 - 20, GROUND_Y, side * (30 + Math.random() * 18));
+      scene.add(mGroup);
+      mountains.push(mGroup);
+    }
+
+    // Hutan pohon pinus 3D di kedua sisi lintasan
+    const trees = [];
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+    const foliageMat1 = new THREE.MeshStandardMaterial({ color: 0x1e5631, roughness: 0.85, flatShading: true });
+    const foliageMat2 = new THREE.MeshStandardMaterial({ color: 0x2d7a46, roughness: 0.85, flatShading: true });
+
+    function createTree() {
+      const tGroup = new THREE.Group();
+      const scale = 0.8 + Math.random() * 0.7;
+
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 2.2, 7), trunkMat);
+      trunk.position.y = 1.1;
+      trunk.castShadow = true;
+      tGroup.add(trunk);
+
+      const f1 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.2, 7), foliageMat1);
+      f1.position.y = 3.2;
+      f1.castShadow = true;
+      tGroup.add(f1);
+
+      const f2 = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.6, 7), foliageMat2);
+      f2.position.y = 5.0;
+      f2.castShadow = true;
+      tGroup.add(f2);
+
+      tGroup.scale.setScalar(scale);
+      return tGroup;
+    }
+
+    for (let i = 0; i < 40; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const tree = createTree();
+      tree.position.set(Math.random() * 120 - 15, GROUND_Y, side * (6.5 + Math.random() * 18));
+      scene.add(tree);
+      trees.push(tree);
+    }
+
+    // Awan volumetrik
+    const clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
+    for (let i = 0; i < 18; i++) {
+      const group = new THREE.Group();
+      const puffs = 3 + Math.floor(Math.random() * 3);
+      for (let p = 0; p < puffs; p++) {
+        const puff = new THREE.Mesh(
+          new THREE.SphereGeometry(1.2 + Math.random() * 1.1, 12, 12),
+          cloudMat
+        );
+        puff.position.set((p - 1.5) * 1.5, Math.random() * 0.5, (Math.random() - 0.5) * 1.0);
+        puff.scale.y = 0.65;
+        group.add(puff);
+      }
+      group.position.set(
+        Math.random() * 120 - 10,
+        8 + Math.random() * 12,
+        (Math.random() - 0.5) * 55
+      );
+      scene.add(group);
+      clouds.push(group);
+    }
+
+    // Tekstur Pipa Metalik
+    function createPipeMaterial() {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 128, 0);
+      g.addColorStop(0, '#14532d');
+      g.addColorStop(0.3, '#22c55e');
+      g.addColorStop(0.55, '#4ade80');
+      g.addColorStop(1, '#14532d');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      const tex = new THREE.CanvasTexture(c);
+      return new THREE.MeshStandardMaterial({
+        map: tex,
+        metalness: 0.35,
+        roughness: 0.35
+      });
+    }
+    const pipeMaterial = createPipeMaterial();
+
+    // =============================================
+    // MODEL BURUNG 3D
+    // =============================================
+    const birdGroup = new THREE.Group();
+    const birdParts = {};
+
+    function buildBird(skinId) {
+      while (birdGroup.children.length > 0) {
+        birdGroup.remove(birdGroup.children[0]);
+      }
+      const skin = BIRD_SKINS.find(s => s.id === skinId) || BIRD_SKINS[0];
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: skin.body,
+        emissive: skin.emissive,
+        roughness: 0.35,
+        metalness: skin.id === 'cyber' ? 0.6 : 0.1
+      });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: skin.belly, roughness: 0.5 });
+      const wingMat = new THREE.MeshStandardMaterial({ color: skin.wing, roughness: 0.4 });
+      const beakMat = new THREE.MeshStandardMaterial({ color: skin.beak, roughness: 0.3 });
+      const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1 });
+      const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
+
+      // Badan
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 24), bodyMat);
+      body.scale.set(1.18, 0.96, 0.96);
+      body.castShadow = true;
+      birdGroup.add(body);
+
+      // Perut
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 20), bellyMat);
+      belly.position.set(0.08, -0.2, 0);
+      belly.scale.set(1.0, 0.85, 0.9);
+      birdGroup.add(belly);
+
+      // Mata
+      [-1, 1].forEach(side => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), eyeWhiteMat);
+        eye.position.set(0.38, 0.22, side * 0.34);
+        birdGroup.add(eye);
+
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), pupilMat);
+        pupil.position.set(0.51, 0.22, side * 0.39);
+        birdGroup.add(pupil);
+      });
+
+      // Paruh
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 16), beakMat);
+      beak.rotation.z = -Math.PI / 2;
+      beak.position.set(0.82, 0.02, 0);
+      beak.castShadow = true;
+      birdGroup.add(beak);
+
+      // Ekor
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.42), wingMat);
+      tail.position.set(-0.72, 0.05, 0);
+      tail.rotation.z = 0.2;
+      tail.castShadow = true;
+      birdGroup.add(tail);
+
+      // Sayap Kiri & Kanan
+      const leftWing = new THREE.Group();
+      const leftWingMesh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.72), wingMat);
+      leftWingMesh.position.set(-0.08, 0, -0.36);
+      leftWingMesh.castShadow = true;
+      leftWing.add(leftWingMesh);
+      leftWing.position.set(0, 0.05, -0.45);
+      birdGroup.add(leftWing);
+
+      const rightWing = new THREE.Group();
+      const rightWingMesh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.72), wingMat);
+      rightWingMesh.position.set(-0.08, 0, 0.36);
+      rightWingMesh.castShadow = true;
+      rightWing.add(rightWingMesh);
+      rightWing.position.set(0, 0.05, 0.45);
+      birdGroup.add(rightWing);
+
+      birdParts.leftWing = leftWing;
+      birdParts.rightWing = rightWing;
+    }
+
+    birdGroup.position.set(-2.5, 0.5, 0);
+    scene.add(birdGroup);
+    buildBird(selectedSkinId);
+
+    // =============================================
+    // PARTIKEL LEDAKAN
+    // =============================================
+    const particles = [];
+    function spawnExplosion(pos) {
+      const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+      for (let i = 0; i < 24; i++) {
+        const mat = new THREE.MeshStandardMaterial({
+          color: i % 2 === 0 ? 0xfbbf24 : 0xef4444
+        });
+        const p = new THREE.Mesh(geo, mat);
+        p.position.copy(pos);
+        p.userData.vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 9,
+          Math.random() * 8,
+          (Math.random() - 0.5) * 9
+        );
+        p.userData.life = 1.0;
+        scene.add(p);
+        particles.push(p);
+      }
+    }
+
+    // =============================================
+    // PIPA 3D
+    // =============================================
+    let pipes = [];
+    const PIPE_RADIUS = 1.15;
+    const PIPE_HEIGHT = 18;
+    const GAP_SIZE = 4.4;
+
+    function createPipePair(xPos) {
+      const group = new THREE.Group();
+      const centerGapY = (Math.random() - 0.5) * 5.2 + 0.5;
+
+      const buildPipeMesh = (isTop) => {
+        const pGroup = new THREE.Group();
+        const cyl = new THREE.Mesh(
+          new THREE.CylinderGeometry(PIPE_RADIUS, PIPE_RADIUS, PIPE_HEIGHT, 24),
+          pipeMaterial
+        );
+        cyl.castShadow = true;
+        cyl.receiveShadow = true;
+        pGroup.add(cyl);
+
+        const rim = new THREE.Mesh(
+          new THREE.CylinderGeometry(PIPE_RADIUS * 1.18, PIPE_RADIUS * 1.18, 0.7, 24),
+          pipeMaterial
+        );
+        rim.position.y = isTop ? -PIPE_HEIGHT / 2 + 0.3 : PIPE_HEIGHT / 2 - 0.3;
+        rim.castShadow = true;
+        pGroup.add(rim);
+        return pGroup;
+      };
+
+      const topPipe = buildPipeMesh(true);
+      topPipe.position.y = centerGapY + GAP_SIZE / 2 + PIPE_HEIGHT / 2;
+      group.add(topPipe);
+
+      const bottomPipe = buildPipeMesh(false);
+      bottomPipe.position.y = centerGapY - GAP_SIZE / 2 - PIPE_HEIGHT / 2;
+      group.add(bottomPipe);
+
+      group.position.x = xPos;
+      group.userData = { centerGapY, passed: false };
+      scene.add(group);
+      pipes.push(group);
+    }
+
+    // =============================================
+    // STATE GAME & UI
+    // =============================================
+    let state = 'menu'; // 'menu' | 'playing' | 'gameover'
+    let velocityY = 0;
+    let score = 0;
+    let spawnTimer = 0;
+    let flapTime = 0;
+    const GRAVITY = -22;
+    const JUMP_FORCE = 8.4;
+    const PIPE_SPEED = 7.6;
+
+    const scoreEl = document.getElementById('score');
+    const hudBestEl = document.getElementById('hudBest');
+    const startPanel = document.getElementById('startPanel');
+    const gameOverPanel = document.getElementById('gameOverPanel');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalBestEl = document.getElementById('finalBest');
+    const newBadge = document.getElementById('newBadge');
+    const muteBtn = document.getElementById('muteBtn');
+
+    hudBestEl.textContent = highScore;
+
+    function renderBirdSelectors() {
+      ['startBirdSelector', 'endBirdSelector'].forEach(containerId => {
+        const el = document.getElementById(containerId);
+        el.innerHTML = '';
+        BIRD_SKINS.forEach(skin => {
+          const btn = document.createElement('button');
+          btn.className = 'bird-option' + (skin.id === selectedSkinId ? ' active' : '');
+          btn.innerHTML = `<div class="swatch" style="background:${skin.swatch}"></div><span>${skin.name}</span>`;
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            selectedSkinId = skin.id;
+            localStorage.setItem(STORAGE_KEY_SKIN, selectedSkinId);
+            buildBird(selectedSkinId);
+            renderBirdSelectors();
+          };
+          el.appendChild(btn);
+        });
+      });
+    }
+    renderBirdSelectors();
+
+    function startGame() {
+      initAudio();
+      state = 'playing';
+      score = 0;
+      velocityY = JUMP_FORCE * 0.7;
+      spawnTimer = 0;
+      scoreEl.textContent = '0';
+      birdGroup.position.set(-2.5, 0.5, 0);
+      birdGroup.rotation.set(0, 0, 0);
+
+      pipes.forEach(p => scene.remove(p));
+      pipes = [];
+      createPipePair(22);
+
+      startPanel.classList.add('hidden');
+      gameOverPanel.classList.add('hidden');
+      sfx.wing();
+    }
+
+    function triggerGameOver() {
+      if (state === 'gameover') return;
+      state = 'gameover';
+      sfx.hit();
+      setTimeout(() => sfx.die(), 120);
+      spawnExplosion(birdGroup.position);
+
+      let isNewRecord = false;
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem(STORAGE_KEY_SCORE, String(highScore));
+        isNewRecord = true;
+      }
+
+      hudBestEl.textContent = highScore;
+      finalScoreEl.textContent = score;
+      finalBestEl.textContent = highScore;
+      newBadge.classList.toggle('hidden', !isNewRecord);
+      gameOverPanel.classList.remove('hidden');
+    }
+
+    function flap() {
+      if (state !== 'playing') return;
+      initAudio();
+      velocityY = JUMP_FORCE;
+      sfx.wing();
+    }
+
+    // Event Listeners
+    document.getElementById('startBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      startGame();
+    });
+    document.getElementById('restartBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      startGame();
+    });
+    document.getElementById('resetBestBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      highScore = 0;
+      localStorage.setItem(STORAGE_KEY_SCORE, '0');
+      hudBestEl.textContent = '0';
+    });
+    muteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      isMuted = !isMuted;
+      muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyX') {
+        e.preventDefault();
+        if (state === 'menu' || state === 'gameover') {
+          startGame();
+        } else {
+          flap();
+        }
+      } else if (e.code === 'ArrowDown' && state === 'playing') {
+        velocityY = -11;
+      }
+    });
+
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button') || e.target.closest('.panel')) return;
+      if (state === 'playing') flap();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =============================================
+    // LOOP ANIMASI UTAMA
+    // =============================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      flapTime += dt;
+
+      const worldSpeed = state === 'gameover' ? 0 : PIPE_SPEED;
+
+      // Gerakkan tekstur rumput, awan, pohon, dan gunung
+      if (state !== 'gameover') {
+        groundTex.offset.x += dt * 0.85;
+      }
+
+      clouds.forEach(c => {
+        c.position.x -= dt * 1.4;
+        if (c.position.x < -25) c.position.x = 105;
+      });
+
+      trees.forEach(t => {
+        t.position.x -= worldSpeed * dt;
+        if (t.position.x < -20) {
+          t.position.x = 100 + Math.random() * 15;
+        }
+      });
+
+      mountains.forEach(m => {
+        m.position.x -= worldSpeed * 0.35 * dt;
+        if (m.position.x < -30) {
+          m.position.x = 140 + Math.random() * 15;
+        }
+      });
+
+      if (state === 'menu') {
+        birdGroup.position.y = 0.5 + Math.sin(flapTime * 3) * 0.45;
+        birdGroup.rotation.z = Math.sin(flapTime * 3) * 0.1;
+        if (birdParts.leftWing && birdParts.rightWing) {
+          const flapAngle = Math.sin(flapTime * 11) * 0.55;
+          birdParts.leftWing.rotation.x = flapAngle;
+          birdParts.rightWing.rotation.x = -flapAngle;
+        }
+      } else if (state === 'playing') {
+        velocityY += GRAVITY * dt;
+        birdGroup.position.y += velocityY * dt;
+
+        // Rotasi burung mengikuti kecepatan
+        const targetRot = THREE.MathUtils.clamp(velocityY * 0.075, -0.7, 0.5);
+        birdGroup.rotation.z = THREE.MathUtils.lerp(birdGroup.rotation.z, targetRot, dt * 10);
+
+        if (birdParts.leftWing && birdParts.rightWing) {
+          const flapAngle = Math.sin(flapTime * 16) * 0.65;
+          birdParts.leftWing.rotation.x = flapAngle;
+          birdParts.rightWing.rotation.x = -flapAngle;
+        }
+
+        // Batas atas & bawah
+        if (birdGroup.position.y > 8.5) {
+          birdGroup.position.y = 8.5;
+          velocityY = 0;
+        }
+        if (birdGroup.position.y - 0.55 <= GROUND_Y) {
+          birdGroup.position.y = GROUND_Y + 0.55;
+          triggerGameOver();
+        }
+
+        // Spawn pipa
+        spawnTimer += dt;
+        if (spawnTimer >= 1.7) {
+          spawnTimer = 0;
+          createPipePair(48);
+        }
+
+        // Update pipa & cek tabrakan
+        for (let i = pipes.length - 1; i >= 0; i--) {
+          const p = pipes[i];
+          p.position.x -= PIPE_SPEED * dt;
+
+          if (!p.userData.passed && p.position.x + PIPE_RADIUS < birdGroup.position.x) {
+            p.userData.passed = true;
+            score++;
+            scoreEl.textContent = score;
+            sfx.point();
+          }
+
+          const dx = Math.abs(birdGroup.position.x - p.position.x);
+          if (dx < PIPE_RADIUS + 0.48) {
+            const topLimit = p.userData.centerGapY + GAP_SIZE / 2 - 0.45;
+            const bottomLimit = p.userData.centerGapY - GAP_SIZE / 2 + 0.45;
+            if (birdGroup.position.y > topLimit || birdGroup.position.y < bottomLimit) {
+              triggerGameOver();
+            }
+          }
+
+          if (p.position.x < -18) {
+            scene.remove(p);
+            pipes.splice(i, 1);
+          }
+        }
+      }
+
+      // Update partikel
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.userData.vel.y -= 18 * dt;
+        pt.position.addScaledVector(pt.userData.vel, dt);
+        pt.rotation.x += dt * 6;
+        pt.rotation.y += dt * 6;
+        pt.userData.life -= dt * 1.4;
+        pt.scale.setScalar(Math.max(pt.userData.life, 0.01));
+        if (pt.userData.life <= 0) {
+          scene.remove(pt);
+          particles.splice(i, 1);
+        }
+      }
+
+      // Kamera belakang (chase cam) mengikuti naik-turunnya burung secara mulus
+      const targetCamY = THREE.MathUtils.clamp(birdGroup.position.y + 1.4, GROUND_Y + 2.2, 10);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetCamY, dt * 4.5);
+      camera.lookAt(birdGroup.position.x + 12, birdGroup.position.y, 0);
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
