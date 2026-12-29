@@ -31,71 +31,6 @@
     }));
   }
 
-  /* 2. TEKSTUR PBR PROSEDURAL (normal + roughness, bisa diulang tanpa sambungan) */
-  function makePBR(size = 256) {
-    const rnd = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-    const noise = (u, v, f) => {
-      const x = u * f, y = v * f, xi = Math.floor(x), yi = Math.floor(y);
-      const a = x - xi, b = y - yi, sx = a * a * (3 - 2 * a), sy = b * b * (3 - 2 * b);
-      const h = (i, j) => rnd(i % f, j % f);
-      const top = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * sx;
-      const bot = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * sx;
-      return top + (bot - top) * sy;
-    };
-    const height = new Float32Array(size * size);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const u = x / size, v = y / size;
-      height[y * size + x] = noise(u, v, 8) * 0.55 + noise(u, v, 24) * 0.3 + noise(u, v, 64) * 0.15;
-    }
-    const at = (x, y) => height[((y + size) % size) * size + ((x + size) % size)];
-    const nrm = new Uint8Array(size * size * 4), rough = new Uint8Array(size * size * 4);
-    const n = new T.Vector3();
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4;
-      n.set((at(x - 1, y) - at(x + 1, y)) * 5, (at(x, y - 1) - at(x, y + 1)) * 5, 1).normalize();
-      nrm.set([(n.x * 0.5 + 0.5) * 255, (n.y * 0.5 + 0.5) * 255, (n.z * 0.5 + 0.5) * 255, 255], i);
-      const r = 255 * (1 - at(x, y) * 0.45);
-      rough.set([r, r, r, 255], i);
-    }
-    return [nrm, rough].map((data) => {
-      const t = new T.DataTexture(data, size, size, T.RGBAFormat);
-      t.wrapS = t.wrapT = T.RepeatWrapping;
-      t.magFilter = T.LinearFilter;
-      t.minFilter = T.LinearMipmapLinearFilter;
-      t.generateMipmaps = true;
-      t.repeat.set(3, 3);
-      t.needsUpdate = true;
-      return t;
-    });
-  }
-
-  function applyPBR(scene, normal, rough) {
-    scene.traverse((o) => {
-      const m = o.material;
-      if (!o.isMesh || !m || !m.isMeshStandardMaterial) return;
-      m.normalMap = normal;
-      m.normalScale = new T.Vector2(0.7, 0.7);
-      m.roughnessMap = rough;
-      m.bumpMap = null;
-      m.envMapIntensity = 0.35;
-      m.needsUpdate = true;
-    });
-  }
-
-  // Lingkungan pantulan: terang di atas, gelap di bawah
-  function makeEnv(renderer) {
-    const env = new T.Scene();
-    env.add(new T.Mesh(new T.SphereGeometry(10, 32, 16), new T.ShaderMaterial({
-      side: T.BackSide,
-      vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'varying vec3 vD; void main(){ float h = normalize(vD).y; vec3 c = mix(vec3(0.005,0.02,0.04), vec3(0.03,0.2,0.3), smoothstep(-0.6,0.1,h)); gl_FragColor = vec4(mix(c, vec3(0.5,0.9,1.0), smoothstep(0.4,1.0,h)), 1.0); }'
-    })));
-    const gen = new T.PMREMGenerator(renderer);
-    const tex = gen.fromScene(env, 0.04).texture;
-    gen.dispose();
-    return tex;
-  }
-
   /* 3. GEOMETRI PROSEDURAL: spons tabung & pilar batu */
   function displace(geo, fn) {
     const p = geo.attributes.position, v = new T.Vector3();
@@ -274,7 +209,7 @@
         void main(){
           vec3 o = instanceMatrix[3].xyz;
           vec4 p = instanceMatrix * vec4(position, 1.0);
-          p.x += mod(o.x - uScroll + 30.0, 60.0) - 30.0 - o.x;
+          p.x += mod(o.x - uScroll + 50.0, 100.0) - 50.0 - o.x;
           vH = clamp(position.y, 0.0, 1.0);
           vR = fract(sin(dot(o.xz, vec2(12.9, 78.2))) * 43758.5);
           p.x += sin(uTime * 1.6 + o.x * 0.7 + o.z) * vH * vH * uSway;
@@ -292,7 +227,7 @@
     const mesh = new T.InstancedMesh(geo, mat, count), d = new T.Object3D();
     for (let i = 0; i < count; i++) {
       // Berkelompok, agar tidak tersebar rata
-      const cx = (i % 70) * 7.31 % 60 - 30, cz = (i % 70) * 5.17 % 32 - 19;
+      const cx = (i % 110) * 7.31 % 100 - 50, cz = (i % 110) * 5.17 % 44 - 22;
       d.position.set(cx + (Math.random() - 0.5) * 3, -8, cz + (Math.random() - 0.5) * 3);
       d.rotation.y = Math.random() * 6.28;
       d.scale.setScalar(0.45 + Math.random() * 0.9);
@@ -309,9 +244,47 @@
     for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - p.getY(i) / 1.4));
     const pebble = new T.SphereGeometry(0.2, 8, 6).scale(1.3, 0.7, 1);
     return [
-      makeField(scene, blade, 1600, 0.35, '#1f6b45', '#7a9a2c'),
-      makeField(scene, pebble, 500, 0, '#5d5a52', '#8b6f66')
+      makeField(scene, blade, 2600, 0.35, '#1f6b45', '#7a9a2c'),
+      makeField(scene, pebble, 900, 0, '#5d5a52', '#8b6f66')
     ];
+  }
+
+  /* Dasar laut pasir prosedural (menggantikan bidang lama) */
+  function makeSeabed(scene) {
+    scene.children.forEach((o) => {
+      if (o.isMesh && o.geometry.type === 'PlaneGeometry' && o.position.y < -7) o.visible = false;
+    });
+    const mat = new T.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uScroll: { value: 0 }, uFog: { value: scene.fog.color } },
+      vertexShader: `
+        varying vec3 vW; varying float vD;
+        void main(){
+          vec4 w = modelMatrix * vec4(position, 1.0);
+          vW = w.xyz;
+          vec4 mv = viewMatrix * w;
+          vD = -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        uniform float uTime, uScroll; uniform vec3 uFog; varying vec3 vW; varying float vD;
+        void main(){
+          vec2 q = vec2(vW.x + uScroll, vW.z);
+          float ripple = sin(q.y * 3.2 + sin(q.x * 0.8) * 2.0);
+          float grain = fract(sin(dot(floor(q * 14.0), vec2(12.9, 78.2))) * 43758.5);
+          vec3 c = vec3(0.42, 0.37, 0.27) * (0.88 + ripple * 0.1 + grain * 0.16);
+          vec2 p = q * 0.9 + vec2(sin(q.y * 1.3 + uTime * 0.7), cos(q.x * 1.1 - uTime * 0.6)) * 0.8;
+          float ca = pow(1.0 - abs(sin(p.x + uTime * 0.4) * sin(p.y - uTime * 0.3)), 6.0);
+          c += vec3(0.16, 0.26, 0.24) * ca;
+          gl_FragColor = vec4(mix(c, uFog, 1.0 - exp(-vD * vD * 0.0005)), 1.0);
+        }`
+    });
+    const geo = new T.PlaneGeometry(300, 300, 150, 150).rotateX(-Math.PI / 2);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(p.getX(i) * 0.4) * Math.cos(p.getZ(i) * 0.5) * 0.12);
+    const mesh = new T.Mesh(geo, mat);
+    mesh.position.set(0, -8.02, 0);
+    scene.add(mesh);
+    return mesh;
   }
 
   /* 7. BLOOM, VOLUMETRIC LIGHT & COLOR GRADING (post-processing) */
@@ -436,14 +409,12 @@
       if (!scene.fog) return render(scene, camera); // lewati render lingkungan PMREM
       if (!fx) {
         fx = {};
-        const [normal, rough] = makePBR();
         fx.reef = makeReef(scene);
-        applyPBR(scene, normal, rough);
-        scene.environment = makeEnv(renderer);
         fx.halo = makeHalo();
         fx.motes = makeParticles(12000, false);
         fx.wake = makeParticles(400, true);
         scene.add(fx.halo, fx.motes, fx.wake);
+        fx.bed = makeSeabed(scene);
         fx.fields = makeFields(scene);
         fx.post = makePost(renderer, render);
         fx.scroll = 0;
@@ -479,9 +450,37 @@
         f.material.uniforms.uScroll.value = fx.scroll;
         f.count = q === 'low' ? f.instanceMatrix.count >> 2 : f.instanceMatrix.count;
       });
+      fx.bed.material.uniforms.uTime.value = time;
+      fx.bed.material.uniforms.uScroll.value = fx.scroll;
       upgradeFish(scene);
       fx.post(scene, camera, q, time);
     };
     return renderer;
   };
+})();
+
+/* 8. LAYAR PENUH */
+(() => {
+  const el = document.documentElement;
+  const request = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!request) return; // mis. Safari di iPhone
+  const active = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const enter = () => {
+    if (active()) return;
+    const p = request.call(el);
+    if (p && p.catch) p.catch(() => { });
+  };
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-start, #btn-restart, #btn-resume')) enter();
+  }, true);
+  document.addEventListener('DOMContentLoaded', () => {
+    const b = document.createElement('button');
+    b.textContent = 'Layar penuh';
+    b.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:45;padding:8px 14px;border-radius:10px;border:1px solid rgba(186,230,253,.3);background:rgba(4,22,34,.7);color:#fff;font:600 13px Inter,sans-serif;cursor:pointer';
+    b.onclick = enter;
+    const sync = () => { b.hidden = !!active(); };
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    document.body.appendChild(b);
+  });
 })();
