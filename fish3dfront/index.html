@@ -1,0 +1,2967 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Makan Ikan 3D - Samudra Dalam</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #06283a;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 8px 20px rgba(0, 52, 89, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .btn-toy {
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .btn-toy:hover {
+      transform: translateY(-2px) scale(1.03);
+      filter: brightness(1.05);
+    }
+    .btn-toy:active {
+      transform: translateY(2px) scale(0.96);
+    }
+
+    .speech-bubble {
+      position: fixed;
+      pointer-events: none;
+      z-index: 40;
+      transform: translate(-50%, -50%) scale(0.4);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      border: 3px solid #ffffff;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+      white-space: nowrap;
+      opacity: 0;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.18s ease;
+    }
+    .speech-bubble.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.05) rotate(-4deg);
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    .float-slow {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+
+    /* Tema antarmuka samudra: gelap, tipis, tenang */
+    .glass-pill {
+      background: rgba(4, 22, 34, 0.55);
+      border: 1px solid rgba(186, 230, 253, 0.2);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      border-radius: 12px !important;
+    }
+    #game-container::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse at 50% 40%, transparent 50%, rgba(0, 10, 18, 0.55) 100%);
+    }
+    .btn-toy:hover { transform: none; filter: brightness(1.12); }
+    .btn-toy:active { transform: scale(0.98); }
+    #btn-start, #btn-restart, #btn-resume {
+      background: #e6f4f8; color: #052433; border: 0; border-radius: 10px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35); letter-spacing: 0.06em;
+    }
+    h1 { filter: none !important; text-shadow: 0 4px 28px rgba(0, 0, 0, 0.6); letter-spacing: 0.02em; }
+    h1 span { color: #8fd8e8 !important; }
+    .speech-bubble {
+      background: rgba(4, 22, 34, 0.75); border: 0; border-bottom: 3px solid; border-radius: 6px;
+      font-size: 13px; letter-spacing: 0.18em; transition: opacity 0.2s ease;
+    }
+    .speech-bubble.show { transform: translate(-50%, -50%) scale(1); }
+
+    .glass-pill { backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .opt-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: 440px; }
+    .opt-label { width: 100%; text-align: center; color: #bae6fd; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; }
+    .opt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 12px; border-radius: 10px;
+      background: rgba(4, 22, 34, 0.6); border: 1px solid rgba(186, 230, 253, 0.25); color: #fff; font: 600 13px 'Inter', sans-serif; cursor: pointer; }
+    .opt.on { background: #e6f4f8; color: #052433; }
+    .opt i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+
+    #hit-flash { position: fixed; inset: 0; z-index: 25; pointer-events: none; opacity: 0;
+      background: radial-gradient(ellipse at center, rgba(255,40,30,0) 35%, rgba(190,10,10,0.75) 100%); }
+    #level-banner { position: fixed; left: 0; right: 0; top: 30%; z-index: 30; pointer-events: none; text-align: center; opacity: 0;
+      color: #ffe29a; text-shadow: 0 0 22px rgba(255, 190, 40, 0.9), 0 3px 8px rgba(0,0,0,0.6); }
+    #level-banner small { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.4em; color: #fff; }
+    #level-banner b { font-size: 46px; font-weight: 800; letter-spacing: 0.08em; }
+    #level-banner.show { animation: levelPop 1.8s ease-out forwards; }
+    @keyframes levelPop { 0% { opacity: 0; transform: scale(0.6); } 15% { opacity: 1; transform: scale(1.08); } 75% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translateY(-24px); } }
+    .float-text { position: fixed; z-index: 24; pointer-events: none; font: 800 18px 'Inter', sans-serif; transform: translate(-50%, -50%);
+      text-shadow: 0 2px 5px rgba(0,0,0,0.75); animation: floatUp 0.9s ease-out forwards; }
+    @keyframes floatUp { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -55px; } }
+  </style>
+</head>
+
+<body>
+  <div id="game-container"></div>
+
+  <!-- Speech Bubble Overlay untuk efek HAP / GLUUUP / BURP / MARAH -->
+  <div id="speech-bubble" class="speech-bubble">HAP!</div>
+
+  <div id="hit-flash"></div>
+  <div id="level-banner"><small>NAIK LEVEL</small><b id="level-text">LEVEL 2</b></div>
+
+  <!-- HUD Atas saat Bermain -->
+  <div id="hud" class="hidden fixed inset-x-0 top-0 z-20 p-3 sm:p-4 pointer-events-none">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-start justify-between gap-2">
+      <!-- Kiri: Skor, Terbaik, Kecepatan, Nyawa -->
+      <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+        <div class="glass-pill rounded-2xl px-3.5 py-1.5 text-white flex items-center gap-2">
+          <span class="text-xs uppercase tracking-wider text-yellow-200 font-bold">SKOR</span>
+          <span id="hud-score" class="text-xl sm:text-2xl font-bold leading-none drop-shadow">0</span>
+        </div>
+        <div class="glass-pill rounded-2xl px-3 py-1.5 text-white flex items-center gap-1.5">
+          <span class="text-[11px] uppercase tracking-wider text-amber-200 font-bold">LEVEL</span>
+          <span id="hud-level" class="text-lg font-bold leading-none">1</span>
+        </div>
+        <div class="glass-pill rounded-2xl px-3 py-1.5 text-white flex items-center gap-1.5">
+          <span class="text-[11px] uppercase tracking-wider text-cyan-100 font-bold">TERBAIK</span>
+          <span id="hud-best" class="text-lg font-bold leading-none">0</span>
+        </div>
+        <div class="glass-pill rounded-2xl px-3 py-1.5 text-white flex items-center gap-1.5">
+          <span class="text-[11px] uppercase tracking-wider text-lime-200 font-bold">KECEPATAN</span>
+          <span id="hud-speed" class="text-base sm:text-lg font-bold leading-none">1.0x</span>
+        </div>
+        <div class="glass-pill rounded-2xl px-3 py-1.5 text-white flex items-center gap-1">
+          <span class="text-[11px] uppercase tracking-wider text-pink-200 font-bold mr-1">NYAWA</span>
+          <span id="hud-lives" class="text-lg leading-none tracking-widest">❤️❤️❤️</span>
+        </div>
+      </div>
+
+      <!-- Kanan: Tombol Kamera & Jeda -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-camera" class="btn-toy glass-pill rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white cursor-pointer">
+          KAMERA: <span id="cam-label">JAUH</span>
+        </button>
+        <button id="btn-music" class="btn-toy glass-pill rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white cursor-pointer">MUSIK: NYALA</button>
+        <button id="btn-pause" class="btn-toy glass-pill rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white cursor-pointer">
+          JEDA
+        </button>
+      </div>
+    </div>
+
+    <!-- Boss Health Bar -->
+    <div id="boss-hud" class="hidden max-w-xl mx-auto mt-3 px-2">
+      <div class="glass-pill rounded-2xl px-4 py-2 text-white">
+        <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1">
+          <div class="flex items-center gap-2">
+            <span id="boss-name" class="text-yellow-200 uppercase tracking-wide drop-shadow">Megalodon Purba</span>
+            <span id="boss-enrage-badge" class="hidden bg-rose-500 text-white text-[10px] px-2 py-0.5 rounded-full animate-pulse">MARAH!</span>
+          </div>
+          <span id="boss-hp-text" class="text-cyan-100">120 / 120</span>
+        </div>
+        <div class="w-full h-3.5 bg-slate-900/45 rounded-full overflow-hidden border border-white/40">
+          <div id="boss-hp-fill" class="h-full rounded-full transition-all duration-150" style="width:100%; background: linear-gradient(90deg, #ff4d8d, #ff9e00, #fee440);"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Banner Kemunculan Boss -->
+  <div id="boss-banner" class="hidden fixed inset-x-0 top-28 z-30 pointer-events-none flex justify-center px-4">
+    <div class="glass-pill rounded-3xl px-7 py-3 text-center text-white border-yellow-300/80 shadow-2xl">
+      <div id="boss-banner-sub" class="text-xs uppercase tracking-[0.22em] text-yellow-200 font-bold">GELOMBANG 1</div>
+      <div id="boss-banner-title" class="text-2xl sm:text-3xl font-extrabold drop-shadow">Megalodon Purba Muncul!</div>
+    </div>
+  </div>
+
+  <!-- Indikator Dash di Bawah Kanan -->
+  <div id="dash-widget" class="hidden fixed bottom-4 right-4 z-20 flex flex-col items-end gap-1.5">
+    <button id="btn-dash" class="btn-toy glass-pill rounded-2xl px-4 py-2.5 text-white font-bold text-sm flex items-center gap-2 cursor-pointer">
+      <span>DASH</span>
+      <span class="text-[11px] bg-white/25 px-1.5 py-0.5 rounded-md">SPASI</span>
+    </button>
+    <div class="w-28 h-2.5 bg-slate-900/40 rounded-full overflow-hidden border border-white/50">
+      <div id="dash-bar" class="h-full bg-gradient-to-r from-cyan-300 to-lime-300 transition-all duration-75" style="width: 100%;"></div>
+    </div>
+  </div>
+
+  <!-- Badge Combo -->
+  <div id="combo-badge" class="hidden fixed bottom-5 left-5 z-20 pointer-events-none">
+    <div class="glass-pill rounded-2xl px-4 py-1.5 text-yellow-200 font-extrabold text-lg drop-shadow">
+      COMBO x<span id="combo-val">2</span>!
+    </div>
+  </div>
+
+  <!-- Layar Judul (Start Screen) -->
+  <div id="start-screen" class="fixed inset-0 z-30 flex flex-col items-center justify-center overflow-y-auto p-4 bg-gradient-to-b from-cyan-900/15 via-transparent to-cyan-950/35">
+    <div class="text-center mb-6">
+      <div class="inline-block glass-pill rounded-full px-4 py-1 text-xs sm:text-sm font-bold text-yellow-200 tracking-wider uppercase mb-3">
+        Bertahan Hidup di Samudra
+      </div>
+      <h1 class="text-5xl sm:text-7xl font-extrabold text-white drop-shadow-[0_6px_0_rgba(0,95,135,0.85)] tracking-tight leading-none">
+        MAKAN IKAN <span class="text-yellow-300">3D</span>
+      </h1>
+      <p class="mt-3 text-white/95 font-semibold text-sm sm:text-base drop-shadow max-w-md mx-auto">
+        Kumpulkan koin emas &amp; permata, hindari Hiu Biru &amp; Paus Bungkuk, lalu kalahkan <span class="text-yellow-200 font-bold">Megalodon</span>, <span class="text-cyan-200 font-bold">Orca Raja</span>, dan <span class="text-fuchsia-200 font-bold">Leviathan</span>!
+      </p>
+    </div>
+
+    <div class="flex flex-col items-center gap-3">
+      <div class="opt-row"><span class="opt-label">IKAN</span><button id="fish-clown" class="opt"><i style="background:#e8620e"></i>Ikan Badut</button><button id="fish-bluetang" class="opt"><i style="background:#1860d6"></i>Letter Six Biru</button><button id="fish-yellowtang" class="opt"><i style="background:#fad218"></i>Tang Kuning</button><button id="fish-angel" class="opt"><i style="background:repeating-linear-gradient(#fac81e 0 3px,#1a46a8 3px 6px)"></i>Bidadari</button></div>
+      <div class="opt-row"><span class="opt-label">GRAFIK</span><button id="s-low" class="opt">Rendah</button><button id="s-mid" class="opt">Sedang</button><button id="s-high" class="opt">Tinggi</button></div>
+      <button id="btn-start" class="btn-toy px-10 py-4 rounded-full bg-gradient-to-b from-yellow-300 via-amber-400 to-orange-500 text-slate-900 font-extrabold text-xl sm:text-2xl border-4 border-white shadow-[0_8px_0_rgba(180,83,9,0.9),0_16px_30px_rgba(0,0,0,0.28)] cursor-pointer">
+        ▶ MULAI MAIN
+      </button>
+      <div class="glass-pill rounded-2xl px-4 py-2 text-xs text-white/95 font-semibold flex flex-wrap justify-center gap-x-4 gap-y-1">
+        <span>🖱️ Mouse / Sentuh</span>
+        <span>⌨️ WASD / Panah</span>
+        <span>⚡ Spasi: Dash</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlay Jeda (Pause) -->
+  <div id="pause-screen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/35 backdrop-blur-sm">
+    <div class="glass-pill rounded-3xl p-7 text-center text-white max-w-xs w-full">
+      <h2 class="text-3xl font-extrabold mb-2 drop-shadow">DIJEDA</h2>
+      <p class="text-cyan-100 text-sm mb-6">Ambil napas sejenak di terumbu karang.</p>
+      <div class="flex flex-col gap-3">
+        <button id="btn-resume" class="btn-toy w-full py-3 rounded-2xl bg-gradient-to-b from-emerald-300 to-teal-500 text-slate-900 font-extrabold border-2 border-white cursor-pointer">
+          ▶ LANJUTKAN
+        </button>
+        <div class="opt-row"><span class="opt-label">GRAFIK</span><button id="p-low" class="opt">Rendah</button><button id="p-mid" class="opt">Sedang</button><button id="p-high" class="opt">Tinggi</button></div>
+        <button id="btn-menu-pause" class="opt">Menu / Ganti Ikan</button>
+        <button id="btn-restart-pause" class="btn-toy w-full py-2.5 rounded-2xl bg-white/25 text-white font-bold border-2 border-white/60 cursor-pointer">
+          🔄 ULANGI
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Layar Game Over -->
+  <div id="gameover-screen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-sm">
+    <div class="glass-pill rounded-3xl p-6 sm:p-8 text-center text-white max-w-sm w-full border-white/70">
+      <h2 class="text-3xl sm:text-4xl font-extrabold text-yellow-200 drop-shadow mb-1">GAME OVER</h2>
+      <div id="go-cause" class="inline-block bg-rose-500/85 border border-white/60 rounded-full px-4 py-1 text-sm font-bold text-white mb-5">
+        Dimakan Hiu!
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <div class="bg-slate-900/30 rounded-2xl p-3 border border-white/30">
+          <div class="text-[11px] uppercase tracking-wider text-cyan-100 font-bold">SKOR AKHIR</div>
+          <div id="go-score" class="text-2xl font-extrabold text-white">0</div>
+        </div>
+        <div class="bg-slate-900/30 rounded-2xl p-3 border border-white/30">
+          <div class="text-[11px] uppercase tracking-wider text-yellow-200 font-bold">SKOR TERBAIK</div>
+          <div id="go-best" class="text-2xl font-extrabold text-yellow-300">0</div>
+        </div>
+      </div>
+
+      <button id="btn-menu-over" class="opt" style="margin-bottom:12px">Menu / Ganti Ikan</button>
+      <button id="btn-restart" class="btn-toy w-full py-3.5 rounded-full bg-gradient-to-b from-yellow-300 via-amber-400 to-orange-500 text-slate-900 font-extrabold text-lg border-4 border-white shadow-[0_6px_0_rgba(180,83,9,0.85)] cursor-pointer">
+        🔄 MAIN LAGI
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =================================================================
+      // 1. KONFIGURASI & STATE GAME
+      // =================================================================
+      const STATE = { MENU: 0, PLAYING: 1, PAUSED: 2, EATEN: 3, GAMEOVER: 4 };
+      let state = STATE.MENU;
+      let cameraMode = 'far'; // 'far' | 'near' (keduanya tampak belakang)
+
+      const BEST_KEY = 'makan_ikan_3d_best_v2';
+      let score = 0;
+      let bestScore = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+      let lives = 3;
+      let combo = 0;
+      let comboTimer = 0;
+      let elapsed = 0;
+      let playTime = 0;
+      let speedMultiplier = 1.0;
+
+      // Dash
+      let dashCooldown = 0;
+      const DASH_CD_MAX = 3.2;
+      let dashActiveTimer = 0;
+
+      // Kebal sementara setelah diselamatkan gelembung
+      let invulnTimer = 0;
+      let screenShake = 0;
+
+      // Boss Tracking
+      let bossWave = 0;
+      let nextBossScore = 180;
+      let bossWait = 0; // detik minimum sebelum boss berikutnya
+      let bossObj = null;
+
+      // Sequence "Dimakan Ikan"
+      let eatenSeq = null;
+
+      // Bounds area bermain
+      const BOUND_Y = 6.2;
+      const BOUND_X_MIN = -10.5;
+      const BOUND_X_MAX = 4.5;
+      const SPAWN_X = 30;
+      const BOUND_Z = 6.5; // batas geser kiri-kanan
+
+      // Input
+      const targetPos = { x: -4.2, y: 0, z: 0 };
+      const keys = {};
+
+      // Arrays objek
+      const coins = [];
+      const sharks = [];
+      const whales = [];
+      const pearls = [];
+      const torpedoes = [];
+      const bossProjectiles = [];
+      const bgFish = [];
+      const particles = [];
+
+      // Timers spawn
+      let coinTimer = 0.8;
+      let sharkTimer = 1.6;
+      let whaleTimer = 8.5;
+      let pearlTimer = 1.4;
+
+      // DOM refs
+      const hudEl = document.getElementById('hud');
+      const hudScoreEl = document.getElementById('hud-score');
+      const hudBestEl = document.getElementById('hud-best');
+      const hudSpeedEl = document.getElementById('hud-speed');
+      const hudLivesEl = document.getElementById('hud-lives');
+      const camLabelEl = document.getElementById('cam-label');
+      const bossHudEl = document.getElementById('boss-hud');
+      const bossNameEl = document.getElementById('boss-name');
+      const bossEnrageBadgeEl = document.getElementById('boss-enrage-badge');
+      const bossHpTextEl = document.getElementById('boss-hp-text');
+      const bossHpFillEl = document.getElementById('boss-hp-fill');
+      const bossBannerEl = document.getElementById('boss-banner');
+      const bossBannerSubEl = document.getElementById('boss-banner-sub');
+      const bossBannerTitleEl = document.getElementById('boss-banner-title');
+      const dashWidgetEl = document.getElementById('dash-widget');
+      const dashBarEl = document.getElementById('dash-bar');
+      const comboBadgeEl = document.getElementById('combo-badge');
+      const comboValEl = document.getElementById('combo-val');
+      const startScreenEl = document.getElementById('start-screen');
+      const pauseScreenEl = document.getElementById('pause-screen');
+      const gameOverScreenEl = document.getElementById('gameover-screen');
+      const goCauseEl = document.getElementById('go-cause');
+      const goScoreEl = document.getElementById('go-score');
+      const goBestEl = document.getElementById('go-best');
+      const speechBubbleEl = document.getElementById('speech-bubble');
+
+      // =================================================================
+      // 2. AUDIO PROSEDURAL (WEB AUDIO API)
+      // =================================================================
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+        }
+        unlock() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        }
+        tone(freq, endFreq, dur, type = 'sine', vol = 0.14) {
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), now + dur);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+        playCoin(isGem) {
+          this.unlock();
+          if (isGem) {
+            this.tone(720, 1280, 0.16, 'triangle', 0.16);
+            setTimeout(() => this.tone(980, 1620, 0.18, 'sine', 0.14), 55);
+          } else {
+            this.tone(540, 880, 0.12, 'triangle', 0.14);
+          }
+        }
+        playDash() {
+          this.unlock();
+          this.tone(240, 680, 0.22, 'sawtooth', 0.09);
+        }
+        playChomp() {
+          this.unlock();
+          this.tone(180, 55, 0.22, 'square', 0.18);
+          setTimeout(() => this.tone(120, 42, 0.24, 'sawtooth', 0.14), 90);
+        }
+        playBurp() {
+          this.unlock();
+          this.tone(135, 68, 0.35, 'sawtooth', 0.13);
+        }
+        playLaser() {
+          this.unlock();
+          this.tone(860, 260, 0.14, 'triangle', 0.12);
+        }
+        playBossFanfare() {
+          this.unlock();
+          this.tone(220, 220, 0.2, 'sawtooth', 0.1);
+          setTimeout(() => this.tone(277, 277, 0.2, 'sawtooth', 0.1), 160);
+          setTimeout(() => this.tone(330, 440, 0.38, 'triangle', 0.14), 320);
+        }
+        playSonar() {
+          this.unlock();
+          this.tone(920, 480, 0.28, 'sine', 0.11);
+        }
+        playWin() {
+          this.unlock();
+          [440, 554, 659, 880].forEach((f, i) => {
+            setTimeout(() => this.tone(f, f * 1.04, 0.22, 'triangle', 0.14), i * 110);
+          });
+        }
+      }
+      const sfx = new SoundFX();
+
+      // =================================================================
+      // 3. SCENE, RENDERER & PENCAHAYAAN BAWAH LAUT
+      // =================================================================
+      const scene = new THREE.Scene();
+      const BG_NORMAL = new THREE.Color(0x07648c);
+      const BG_BOSS = new THREE.Color(0x1b2f5e);
+      scene.background = BG_NORMAL.clone();
+      scene.fog = new THREE.FogExp2(0x07648c, 0.018);
+      scene.fog.color = scene.background; // kabut selalu mengikuti warna air
+
+      const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 140);
+      camera.position.set(0, 0.6, 22);
+
+      let graphicsLevel = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 'low' : 'mid';
+      try { graphicsLevel = localStorage.getItem('makan_ikan_grafik') || graphicsLevel; } catch (e) {}
+      if (!['low', 'mid', 'high'].includes(graphicsLevel)) graphicsLevel = 'mid';
+      const renderer = new THREE.WebGLRenderer({ antialias: graphicsLevel !== 'low', powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      document.getElementById('game-container').appendChild(renderer.domElement);
+
+      // Gradasi air: terang di permukaan, gelap di kedalaman
+      const waterDome = new THREE.Mesh(
+        new THREE.SphereGeometry(100, 32, 24),
+        new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: { mid: { value: scene.background }, uTime: { value: 0 } },
+          vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+          fragmentShader: [
+            'uniform vec3 mid; uniform float uTime; varying vec3 vDir;',
+            'void main(){',
+            '  float h = vDir.y;',
+            '  vec3 top = mid * 1.7 + vec3(0.05, 0.28, 0.26);',
+            '  vec3 deep = mid * 0.22;',
+            '  vec3 c = h > 0.0 ? mix(mid, top, smoothstep(0.0, 0.45, h)) : mix(mid, deep, smoothstep(0.0, 0.4, -h));',
+            '  vec2 q = vDir.xz / max(h, 0.08) * 7.0;',
+            '  q += vec2(sin(q.y * 0.9 + uTime * 0.8), cos(q.x * 0.8 - uTime * 0.7));',
+            '  float glint = pow(1.0 - abs(sin(q.x + uTime * 0.5) * sin(q.y - uTime * 0.4)), 5.0);',
+            '  c += vec3(0.35, 0.6, 0.65) * glint * smoothstep(0.12, 0.42, h) * 0.45;',
+            '  float sun = max(dot(vDir, normalize(vec3(0.18, 0.5, -0.85))), 0.0);',
+            '  c += vec3(0.55, 0.75, 0.72) * pow(sun, 14.0) * 0.55;',
+            '  gl_FragColor = vec4(c, 1.0);',
+            '}'
+          ].join('\n')
+        })
+      );
+      scene.add(waterDome);
+
+      const hemiLight = new THREE.HemisphereLight(0xa8e6ff, 0x4a3550, 0.75);
+      scene.add(hemiLight);
+      const sunLight = new THREE.DirectionalLight(0xfff0d6, 1.85);
+      sunLight.position.set(6, 24, 10);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(1024, 1024);
+      Object.assign(sunLight.shadow.camera, { left: -30, right: 30, top: 20, bottom: -20, near: 1, far: 70 });
+      sunLight.shadow.bias = -0.0004;
+      sunLight.shadow.normalBias = 0.03;
+      sunLight.shadow.radius = 4;
+      scene.add(sunLight);
+
+      const rimLight = new THREE.DirectionalLight(0x3fb6d9, 0.75);
+      rimLight.position.set(-14, 6, -12);
+      scene.add(rimLight);
+      const fillLight = new THREE.DirectionalLight(0xe4f2ff, 0.75);
+      fillLight.position.set(4, -2, 18);
+      scene.add(fillLight);
+
+      const playerLight = new THREE.PointLight(0xffe2bd, 0.8, 7, 2);
+      const glowLight = new THREE.PointLight(0x4fe8d8, 0, 9, 2);
+      const bossLight = new THREE.PointLight(0x4fd8ff, 0, 14, 2);
+      scene.add(playerLight, glowLight, bossLight);
+
+      // =================================================================
+      // 4. TEKSTUR & MATERIAL PROSEDURAL
+      // =================================================================
+      const causticTime = { value: 0 };
+      const swimClock = {};
+      const playerVel = { x: 0, y: 0, z: 0 };
+      const modelCache = {};
+      const cached = (key, make) => modelCache[key] || (modelCache[key] = make());
+
+      // Riak cahaya (caustics) pada permukaan yang menghadap ke atas
+      function addCaustics(shader) {
+        shader.uniforms.uTime = causticTime;
+        shader.vertexShader = 'varying vec3 vCWorld; varying float vCUp;\n' + shader.vertexShader.replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\n vCWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vCUp = normalize(mat3(modelMatrix) * objectNormal).y;'
+        );
+        shader.fragmentShader = 'uniform float uTime; varying vec3 vCWorld; varying float vCUp;\n' + shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          [
+            '#include <map_fragment>',
+            'vec2 cp = vCWorld.xz * 0.9 + vec2(vCWorld.y * 0.35, 0.0);',
+            'cp += vec2(sin(cp.y * 1.3 + uTime * 0.7), cos(cp.x * 1.1 - uTime * 0.6)) * 0.8;',
+            'float ca = pow(1.0 - abs(sin(cp.x + uTime * 0.4) * sin(cp.y - uTime * 0.3)), 6.0);',
+            'diffuseColor.rgb *= 1.0 + ca * smoothstep(-0.1, 0.9, vCUp) * 1.25;',
+            'diffuseColor.rgb *= mix(vec3(0.62, 0.7, 0.85), vec3(1.14, 1.1, 1.04), smoothstep(-7.0, 6.0, vCWorld.y));'
+          ].join('\n')
+        );
+      }
+
+      const linear = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+
+      function mat(hex, roughness = 0.45, metalness = 0.05, extra = {}) {
+        const m = new THREE.MeshStandardMaterial(Object.assign({ color: linear(hex), roughness, metalness }, extra));
+        if (!extra.emissive) {
+          if (extra.map) { m.emissiveMap = extra.map; m.emissive.setScalar(0.28); }
+          else m.emissive.copy(m.color).multiplyScalar(0.18);
+        }
+        m.onBeforeCompile = addCaustics;
+        return m;
+      }
+
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+      const mixRGB = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+      function hash(x, y) {
+        const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+        return s - Math.floor(s);
+      }
+      function noise(x, y) {
+        const xi = Math.floor(x), yi = Math.floor(y);
+        const xf = x - xi, yf = y - yi;
+        const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+        const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+        return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+      }
+      const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.7, y * 2.7) * 0.3 + noise(x * 7.1, y * 7.1) * 0.15;
+
+      function canvasTexture(w, h, draw, srgb = true) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        draw(c.getContext('2d'), w, h);
+        const tex = new THREE.CanvasTexture(c);
+        if (srgb) tex.encoding = THREE.sRGBEncoding;
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // Kulit dilukis per piksel: x = posisi sepanjang badan, h = tinggi (-1 perut, 1 punggung)
+      function skinTexture(rings, paint, W = 512, H = 256) {
+        const x0 = rings[0].x, x1 = rings[rings.length - 1].x;
+        return canvasTexture(W, H, (ctx) => {
+          const img = ctx.createImageData(W, H);
+          for (let py = 0; py < H; py++) {
+            const theta = (1 - (py + 0.5) / H) * Math.PI * 2 - Math.PI / 2;
+            const h = Math.sin(theta);
+            for (let px = 0; px < W; px++) {
+              const x = x0 + ((px + 0.5) / W) * (x1 - x0);
+              const c = paint(x, h, theta);
+              const o = (py * W + px) * 4;
+              img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+            }
+          }
+          ctx.putImageData(img, 0, 0);
+        });
+      }
+
+      const scaleBump = canvasTexture(256, 256, (ctx) => {
+        ctx.fillStyle = '#808080';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = '#b8b8b8';
+        ctx.lineWidth = 1.5;
+        for (let row = 0; row <= 32; row++) {
+          for (let c = 0; c <= 32; c++) {
+            ctx.beginPath();
+            ctx.arc(c * 8 + (row % 2) * 4, row * 8, 5, -Math.PI / 2, Math.PI / 2);
+            ctx.stroke();
+          }
+        }
+      }, false);
+      scaleBump.wrapS = scaleBump.wrapT = THREE.RepeatWrapping;
+
+      const softDot = canvasTexture(64, 64, (ctx) => {
+        const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, 'rgba(255,255,255,1)');
+        g.addColorStop(0.35, 'rgba(255,255,255,0.6)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+      });
+
+      const bubbleSprite = canvasTexture(64, 64, (ctx) => {
+        const g = ctx.createRadialGradient(32, 32, 14, 32, 32, 30);
+        g.addColorStop(0, 'rgba(255,255,255,0.04)');
+        g.addColorStop(0.82, 'rgba(225,248,255,0.55)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.beginPath();
+        ctx.arc(23, 22, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      function glowSprite(hex, size, opacity = 0.7) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: softDot, color: hex, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending
+        }));
+        s.scale.set(size, size, 1);
+        return s;
+      }
+
+      function createSandTexture() {
+        const tex = canvasTexture(512, 512, (ctx) => {
+          const img = ctx.createImageData(512, 512);
+          for (let y = 0; y < 512; y++) {
+            for (let x = 0; x < 512; x++) {
+              const ripple = Math.sin((y / 512) * Math.PI * 24 + Math.sin((x / 512) * Math.PI * 4) * 2.2);
+              const v = ripple * 9 + (hash(x, y) - 0.5) * 34 + Math.sin((x / 512) * Math.PI * 6) * Math.sin((y / 512) * Math.PI * 4) * 10;
+              const o = (y * 512 + x) * 4;
+              img.data[o] = 148 + v; img.data[o + 1] = 134 + v; img.data[o + 2] = 105 + v; img.data[o + 3] = 255;
+            }
+          }
+          ctx.putImageData(img, 0, 0);
+        });
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(6, 3);
+        return tex;
+      }
+
+      // =================================================================
+      // 5. LINGKUNGAN TERUMBU KARANG
+      // =================================================================
+      const sandTex = createSandTexture();
+      const seabedGeo = new THREE.PlaneGeometry(130, 60, 80, 36);
+      seabedGeo.rotateX(-Math.PI / 2);
+      const posAttr = seabedGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vz = posAttr.getZ(i);
+        posAttr.setY(i, Math.sin(vx * 0.22) * 0.35 + Math.cos(vz * 0.35) * 0.3 + (fbm(vx * 0.35, vz * 0.35) - 0.5) * 0.7);
+      }
+      seabedGeo.computeVertexNormals();
+      const seabed = new THREE.Mesh(seabedGeo, mat(0xffffff, 0.95, 0, { map: sandTex, bumpMap: sandTex, bumpScale: 0.06 }));
+      seabed.position.set(0, -7.9, -8);
+      seabed.receiveShadow = true;
+      scene.add(seabed);
+
+      // Berkas cahaya dari permukaan
+      const rayTex = canvasTexture(128, 256, (ctx) => {
+        for (let x = 0; x < 128; x++) {
+          const a = Math.pow(Math.sin((x / 127) * Math.PI), 3);
+          const g = ctx.createLinearGradient(0, 0, 0, 256);
+          g.addColorStop(0, `rgba(190,235,255,${a})`);
+          g.addColorStop(1, 'rgba(190,235,255,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(x, 0, 1, 256);
+        }
+      });
+      const godRays = [];
+      for (let i = 0; i < 9; i++) {
+        const ray = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.4 + (i % 3) * 1.1, 28),
+          new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
+        );
+        ray.position.set(-24 + i * 6 + Math.sin(i * 5) * 2, 6, -11 - (i % 2) * 3);
+        ray.rotation.z = -0.24;
+        scene.add(ray);
+        godRays.push(ray);
+      }
+
+      function roughenGeometry(geo, amount, freq) {
+        const p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+          const k = 1 + (fbm(x * freq + z * 1.7, y * freq - z) - 0.5) * amount;
+          p.setXYZ(i, x * k, y * k, z * k);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      function buildRock(size) {
+        const m = new THREE.Mesh(
+          roughenGeometry(new THREE.SphereGeometry(size, 28, 20), 0.6, 2.2),
+          mat([0x5f6b52, 0x7a5a74, 0x3f6468, 0x8a6a4e][Math.floor(Math.random() * 4)], 0.95, 0, { bumpMap: sandTex, bumpScale: 0.08 })
+        );
+        m.scale.set(1.3, 0.75, 1);
+        m.receiveShadow = true;
+        return m;
+      }
+
+      // Karang bercabang
+      function buildBranchCoral(hex) {
+        const g = new THREE.Group();
+        const material = mat(hex, 0.7, 0.05, { emissive: linear(hex).multiplyScalar(0.12) });
+        const up = new THREE.Vector3(0, 1, 0);
+        const grow = (start, dir, len, rad, depth) => {
+          const end = start.clone().addScaledVector(dir, len);
+          const seg = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.7, rad, len, 7), material);
+          seg.position.copy(start).lerp(end, 0.5);
+          seg.quaternion.setFromUnitVectors(up, dir);
+          g.add(seg);
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.72, 7, 6), material);
+          tip.position.copy(end);
+          g.add(tip);
+          if (depth <= 0) return;
+          for (let i = 0; i < 2; i++) {
+            const d = dir.clone().add(new THREE.Vector3((i ? 0.65 : -0.65) + (Math.random() - 0.5) * 0.5, 0.25, (Math.random() - 0.5) * 0.9)).normalize();
+            grow(end, d, len * 0.78, rad * 0.7, depth - 1);
+          }
+        };
+        grow(new THREE.Vector3(), up.clone(), 0.8, 0.17, 3);
+        return g;
+      }
+
+      function buildKelp() {
+        const g = new THREE.Group();
+        const kMat = mat([0x4f8a1f, 0x8a8a1c, 0x1f7a4a][Math.floor(Math.random() * 3)], 0.7, 0, { side: THREE.DoubleSide });
+        for (let strand = 0; strand < 3; strand++) {
+          for (let b = 0; b < 6; b++) {
+            const geo = new THREE.PlaneGeometry(0.34 - b * 0.035, 0.95, 4, 8);
+            const p = geo.attributes.position;
+            for (let i = 0; i < p.count; i++) {
+              const y = p.getY(i);
+              p.setX(i, p.getX(i) * (0.55 + 0.45 * Math.cos(y * 2.6)) + Math.sin(y * 4 + b) * 0.07);
+              p.setZ(i, Math.sin(y * 7 + strand) * 0.05);
+            }
+            geo.computeVertexNormals();
+            const blade = new THREE.Mesh(geo, kMat);
+            blade.position.set((strand - 1) * 0.38 + Math.sin(b * 1.4 + strand) * 0.12, b * 0.82 + 0.45, (strand - 1) * 0.2);
+            blade.userData = { phase: strand * 2 + Math.random(), idx: b };
+            kelpBlades.push(blade);
+            g.add(blade);
+          }
+        }
+        return g;
+      }
+
+      function buildAnemone() {
+        const g = new THREE.Group();
+        const hex = [0xe85a8a, 0x9a5ad0, 0x2fbf9a, 0xf08a3c][Math.floor(Math.random() * 4)];
+        const stalk = mat(hex, 0.6, 0.05, { emissive: linear(hex).multiplyScalar(0.18) });
+        const tipMat = mat(0xffe6c8, 0.4, 0.05, { emissive: linear(hex).multiplyScalar(0.45) });
+        const armGeo = cached('arm', () => new THREE.CylinderGeometry(0.035, 0.07, 0.8, 6).translate(0, 0.4, 0));
+        const tipGeo = cached('armTip', () => new THREE.SphereGeometry(0.065, 8, 6));
+        for (let i = 0; i < 34; i++) {
+          const arm = new THREE.Group();
+          arm.add(new THREE.Mesh(armGeo, stalk));
+          const tip = new THREE.Mesh(tipGeo, tipMat);
+          tip.position.y = 0.8;
+          arm.add(tip);
+          arm.rotation.set((Math.random() - 0.5) * 1.7, 0, (Math.random() - 0.5) * 1.7);
+          arm.scale.setScalar(0.7 + Math.random() * 0.6);
+          g.add(arm);
+        }
+        return g;
+      }
+
+      function buildStarfish() {
+        const s = new THREE.Shape();
+        for (let i = 0; i <= 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          const r = i % 2 ? 0.2 : 0.62;
+          if (i === 0) s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        const geo = new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.07, bevelSegments: 4 });
+        geo.rotateX(-Math.PI / 2);
+        const m = new THREE.Mesh(geo, mat(Math.random() < 0.5 ? 0xe0621f : 0xb82c58, 0.75, 0, { bumpMap: sandTex, bumpScale: 0.05 }));
+        const g = new THREE.Group();
+        g.add(m);
+        return g;
+      }
+
+      function buildTreasureChest() {
+        const g = new THREE.Group();
+        const wood = mat(0x4a3220, 0.9, 0, { bumpMap: sandTex, bumpScale: 0.05 });
+        const iron = mat(0x6b5a35, 0.55, 0.75);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 1.1), wood);
+        base.position.y = 0.43;
+        g.add(base);
+        const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.7, 20, 1, false, 0, Math.PI), wood);
+        lid.rotation.z = Math.PI / 2;
+        lid.position.y = 0.86;
+        g.add(lid);
+        [-0.6, 0.6].forEach((x) => {
+          const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.88, 1.14), iron);
+          band.position.set(x, 0.43, 0);
+          g.add(band);
+        });
+        const lock = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.12), iron);
+        lock.position.set(0, 0.8, 0.58);
+        g.add(lock);
+        return g;
+      }
+
+      function buildGiantClam() {
+        const g = new THREE.Group();
+        const shellMat = mat(0x9c9283, 0.8, 0, { side: THREE.DoubleSide });
+        [false, true].forEach((isTop) => {
+          const geo = new THREE.SphereGeometry(0.95, 48, 12, 0, Math.PI * 2, isTop ? 0 : Math.PI / 2, Math.PI / 2);
+          const p = geo.attributes.position;
+          for (let i = 0; i < p.count; i++) {
+            const k = 1 + Math.sin(Math.atan2(p.getZ(i), p.getX(i)) * 14) * 0.07;
+            p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k);
+          }
+          geo.computeVertexNormals();
+          const half = new THREE.Mesh(geo, shellMat);
+          half.scale.set(1.25, 0.55, 1);
+          if (isTop) { half.rotation.x = -0.65; half.position.set(0, 0.15, -0.35); }
+          g.add(half);
+        });
+        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 18), mat(0xf1ece4, 0.12, 0.35));
+        pearl.position.set(0, 0.1, 0.1);
+        g.add(pearl);
+        return g;
+      }
+
+      const seabedProps = [];
+      const kelpBlades = [];
+      const coralColors = [0xe0524a, 0xa0509e, 0xe8a22c, 0x1f9e8a, 0xe8703a, 0x4a6fc0, 0xd8487a];
+
+      for (let i = 0; i < 46; i++) {
+        const x = -30 + (i / 46) * 60 + (Math.random() - 0.5) * 2;
+        let z = -14 + Math.random() * 10;
+        let y = -7.7;
+        let prop;
+        if (i === 9) { prop = buildTreasureChest(); z = -5.8; prop.rotation.y = 0.45; prop.rotation.z = -0.12; }
+        else if (i === 31) { prop = buildGiantClam(); z = -6.2; y = -7.5; }
+        else if (i % 6 === 3) { prop = buildAnemone(); z = -8 + Math.random() * 3; y = -7.4; }
+        else if (i % 4 === 0) prop = buildKelp();
+        else if (i % 4 === 1) prop = buildBranchCoral(coralColors[i % coralColors.length]);
+        else if (i % 11 === 2) { prop = buildStarfish(); z = -4 - Math.random() * 3; y = -7.45; }
+        else { prop = buildRock(0.6 + Math.random() * 1.1); y = -7.6; }
+        prop.position.set(x, y, z);
+        prop.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        scene.add(prop);
+        seabedProps.push({ obj: prop, spd: 0.3 + ((z + 14) / 10) * 0.35 });
+      }
+
+      // Gelembung udara & "salju laut" (partikel halus melayang)
+      function makePoints(count, material) {
+        const pos = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          pos[i * 3] = (Math.random() - 0.5) * 48;
+          pos[i * 3 + 1] = -8 + Math.random() * 18;
+          pos[i * 3 + 2] = -10 + Math.random() * 16;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const pts = new THREE.Points(geo, material);
+        scene.add(pts);
+        return pts;
+      }
+      const bubbleCount = 45;
+      const bubbleGeo = makePoints(bubbleCount, new THREE.PointsMaterial({ map: bubbleSprite, size: 0.3, transparent: true, opacity: 0.7, depthWrite: false })).geometry;
+      const marineSnow = makePoints(550, new THREE.PointsMaterial({ map: softDot, color: 0xc9e4ea, size: 0.11, transparent: true, opacity: 0.45, depthWrite: false }));
+
+      function updateAmbience(dt, time) {
+        causticTime.value = time;
+        swimFrame++;
+        waterDome.material.uniforms.uTime.value = time;
+
+        // Saat boss muncul, matahari meredup
+        const k = Math.min(1, dt * 1.5);
+        sunLight.intensity += ((bossObj ? 1.15 : 1.85) + Math.sin(time * 1.7) * 0.08 - sunLight.intensity) * k;
+        hemiLight.intensity += ((bossObj ? 0.55 : 0.75) - hemiLight.intensity) * k;
+
+        playerLight.position.copy(playerMesh.position);
+        playerLight.position.z += 2.2;
+
+        // Pendar dari torpedo, mutiara, atau permata
+        const gem = coins.find((c) => c.isGem);
+        const src = torpedoes[0] || pearls[0] || gem;
+        if (src) {
+          glowLight.position.copy(src.mesh.position);
+          glowLight.position.z += 0.8;
+          glowLight.color.setHex(src === pearls[0] ? 0xff5f9e : 0x4fe8d8);
+        }
+        glowLight.intensity = src ? 1.5 : 0;
+
+        if (bossObj) {
+          bossLight.position.copy(bossObj.mesh.position);
+          bossLight.position.x -= 2.5;
+          bossLight.position.z += 3;
+          bossLight.color.setHex(bossObj.enraged ? 0xff4a32 : 0x4fd8ff);
+        }
+        bossLight.intensity += ((bossObj ? 1.4 : 0) - bossLight.intensity) * k;
+        godRays.forEach((r, i) => {
+          r.material.opacity = (bossObj ? 0.05 : 0.13) + Math.sin(time * 0.5 + i * 2.1) * 0.045;
+          r.rotation.z = -0.24 + Math.sin(time * 0.23 + i) * 0.04;
+        });
+        const p = marineSnow.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          let x = p.getX(i) - (0.35 + (i % 5) * 0.12) * dt;
+          if (x < -24) x = 24;
+          p.setX(i, x);
+          p.setY(i, p.getY(i) + Math.sin(time + i) * 0.002);
+        }
+        p.needsUpdate = true;
+      }
+
+      // =================================================================
+      // 6. MODEL HEWAN LAUT REALISTIS
+      // =================================================================
+
+      // Radius badan pada posisi x (interpolasi halus antar ring)
+      function ringAt(rings, x) {
+        let i = 0;
+        while (i < rings.length - 2 && x > rings[i + 1].x) i++;
+        const p1 = rings[i], p2 = rings[i + 1];
+        const p0 = rings[Math.max(0, i - 1)], p3 = rings[Math.min(rings.length - 1, i + 2)];
+        const t = clamp01((x - p1.x) / (p2.x - p1.x));
+        const out = { x };
+        ['cy', 'ryTop', 'ryBot', 'rz'].forEach((k) => {
+          const v = 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t * t * t);
+          out[k] = k === 'cy' ? v : Math.max(0.001, v);
+        });
+        return out;
+      }
+
+      function buildLoftedBody(rings, segs = 64, radial = 48) {
+        const positions = [], uvs = [], indices = [];
+        const x0 = rings[0].x, x1 = rings[rings.length - 1].x;
+        for (let i = 0; i <= segs; i++) {
+          const r = ringAt(rings, x0 + (i / segs) * (x1 - x0));
+          for (let j = 0; j <= radial; j++) {
+            const theta = (j / radial) * Math.PI * 2 - Math.PI / 2; // sambungan di perut
+            const sy = Math.sin(theta);
+            positions.push(r.x, r.cy + sy * (sy >= 0 ? r.ryTop : r.ryBot), Math.cos(theta) * r.rz);
+            uvs.push(i / segs, j / radial);
+          }
+        }
+        const row = radial + 1;
+        for (let i = 0; i < segs; i++) {
+          for (let j = 0; j < radial; j++) {
+            const a = i * row + j, b = a + row, c = b + 1, d = a + 1;
+            indices.push(a, b, d, b, c, d);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      const toRings = (list) => list.map(([x, cy, ryTop, ryBot, rz]) => ({ x, cy, ryTop, ryBot, rz }));
+
+      function makeBody(key, rings, paint, opts = {}) {
+        const geo = cached(key + 'geo', () => buildLoftedBody(rings, 128, 44));
+        const material = cached(key + 'mat', () => {
+          const m = new THREE.MeshStandardMaterial();
+          m.userData = { paint, glow: opts.glow };
+          return m;
+        });
+        const mesh = new THREE.Mesh(geo, material);
+        mesh.castShadow = true;
+        return mesh;
+      }
+
+      function shapeFrom(start, curves) {
+        const s = new THREE.Shape();
+        s.moveTo(start[0], start[1]);
+        curves.forEach((c) => s.quadraticCurveTo(c[0], c[1], c[2], c[3]));
+        return s;
+      }
+
+      // Sirip tebal (hiu & paus)
+      function solidFin(start, curves, material, depth = 0.05) {
+        const geo = new THREE.ExtrudeGeometry(shapeFrom(start, curves), {
+          depth, curveSegments: 20, bevelEnabled: true, bevelThickness: depth * 0.6, bevelSize: 0.025, bevelSegments: 3
+        });
+        geo.translate(0, 0, -depth / 2);
+        const m = new THREE.Mesh(geo, material);
+        m.castShadow = true;
+        return m;
+      }
+
+      // Sirip dada: akar di titik pivot, menyapu ke belakang dan ke bawah
+      function pectoralFin(side, len, width, material, droop = 0.75) {
+        const pivot = new THREE.Group();
+        const fin = solidFin([width * 0.5, 0], [
+          [width * 0.25, -len * 0.55, -width * 1.05, -len],
+          [-width * 0.55, -len * 0.45, -width * 0.5, 0],
+          [0, width * 0.1, width * 0.5, 0]
+        ], material, 0.035);
+        fin.rotation.x = -side * droop;
+        pivot.add(fin);
+        return pivot;
+      }
+
+      // Sirip tipis berjari-jari: kipas dari pangkal ke tepi, warnanya dihitung per titik
+      function membraneFin(key, start, curves, baseColor) {
+        const made = cached(`fin:${key}`, () => {
+          const edge = shapeFrom(start, curves).getSpacedPoints(48);
+          const cx = edge.reduce((t, p) => t + p.x, 0) / edge.length;
+          const cy = edge.reduce((t, p) => t + p.y, 0) / edge.length;
+          const root = { x: start[0] * 0.75 + cx * 0.25, y: start[1] * 0.75 + cy * 0.25 };
+          const base = linear(baseColor), dark = linear('#130f0e'), tmp = new THREE.Color();
+          const steps = [0, 0.3, 0.6, 0.84, 0.9, 1];
+          const pos = [], col = [], idx = [];
+          for (let i = 0; i < edge.length; i++) {
+            steps.forEach((t, k) => {
+              const ripple = Math.sin(i * 1.9) * 0.018 * t;
+              pos.push(root.x + (edge[i].x - root.x) * t, root.y + (edge[i].y - root.y) * t, ripple);
+              if (k >= 4) tmp.copy(dark);
+              else tmp.copy(base).multiplyScalar((i % 4 < 2 ? 1.12 : 0.72) * (0.78 + t * 0.3));
+              col.push(tmp.r, tmp.g, tmp.b);
+            });
+          }
+          const n = steps.length;
+          for (let i = 0; i < edge.length - 1; i++) {
+            for (let k = 0; k < n - 1; k++) {
+              const p = i * n + k, q = p + n;
+              idx.push(p, q, p + 1, q, q + 1, p + 1);
+            }
+          }
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+          geo.setIndex(idx);
+          const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.92, toneMapped: false });
+          return { geo, material };
+        });
+        return new THREE.Mesh(made.geo, made.material);
+      }
+
+      // Mata basah & gelap, menghadap ke samping
+      function addEyes(parent, rings, x, y, radius, irisHex) {
+        const eyes = [];
+        const r = ringAt(rings, x);
+        const ry = y >= r.cy ? r.ryTop : r.ryBot;
+        const surf = r.rz * Math.sqrt(Math.max(0.05, 1 - Math.pow((y - r.cy) / ry, 2)));
+        [-1, 1].forEach((s) => {
+          const eye = new THREE.Group();
+          eye.add(new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 16), mat(0x0d1114, 0.05, 0.3)));
+          const iris = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.58, radius * 0.17, 10, 28), mat(irisHex, 0.2, 0.4));
+          iris.position.z = s * radius * 0.82;
+          eye.add(iris);
+          const glint = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          glint.position.set(radius * 0.22, radius * 0.3, s * radius * 0.95);
+          eye.add(glint);
+          eye.position.set(x, y, s * (surf - radius * 0.45));
+          parent.add(eye);
+          eyes.push(eye);
+        });
+        return eyes;
+      }
+
+      // Barisan gigi melengkung mengikuti rahang
+      function addTeeth(jaw, cx, rx, rz, y, len, count, up = true) {
+        const geo = cached(`tooth${len}`, () => new THREE.ConeGeometry(len * 0.27, len, 5));
+        const material = cached('toothMat', () => mat(0xe6e0cf, 0.3));
+        for (let i = 0; i < count; i++) {
+          const a = -Math.PI * 0.48 + (i / (count - 1)) * Math.PI * 0.96;
+          const t = new THREE.Mesh(geo, material);
+          t.position.set(cx + Math.cos(a) * rx, y, Math.sin(a) * rz);
+          if (!up) t.rotation.x = Math.PI;
+          jaw.add(t);
+        }
+      }
+
+      // Rahang bawah: kulit luar pucat + rongga mulut gelap
+      function addJaw(parent, px, py, cx, sx, sy, sz, skinHex, mouthHex = 0x5a1f24) {
+        const pivot = new THREE.Group();
+        pivot.position.set(px, py, 0);
+        const outer = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(skinHex, 0.45, 0.08));
+        outer.scale.set(sx, sy, sz);
+        outer.position.x = cx;
+        pivot.add(outer);
+        const inner = new THREE.Mesh(new THREE.CircleGeometry(1, 32), mat(mouthHex, 0.55, 0, { side: THREE.DoubleSide }));
+        inner.rotation.x = -Math.PI / 2;
+        inner.scale.set(sx * 0.98, sz * 0.98, 1);
+        inner.position.x = cx;
+        pivot.add(inner);
+        parent.add(pivot);
+        return pivot;
+      }
+
+      // Perut di dalam badan, menggembung saat menelan
+      function addBelly(parent, x, y, sx, sy, sz, hex) {
+        const belly = new THREE.Mesh(cached('unit', () => new THREE.SphereGeometry(1, 32, 20)), mat(hex, 0.45, 0.08));
+        belly.scale.set(sx, sy, sz);
+        belly.position.set(x, y, 0);
+        parent.add(belly);
+        return belly;
+      }
+
+      // Pusaran sedot berupa butiran air & gelembung
+      function buildVortex(x, y, hex) {
+        const geo = cached('vortexGeo', () => {
+          const pos = [];
+          for (let i = 0; i < 150; i++) {
+            const t = i / 150;
+            const a = i * 0.47;
+            const r = 0.3 + t * 1.25 + Math.random() * 0.2;
+            pos.push(t * 2.6, Math.cos(a) * r, Math.sin(a) * r);
+          }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          return g;
+        });
+        const g = new THREE.Group();
+        g.position.set(x, y, 0);
+        g.add(new THREE.Points(geo, new THREE.PointsMaterial({ map: bubbleSprite, color: hex, size: 0.24, transparent: true, opacity: 0.75, depthWrite: false })));
+        return g;
+      }
+
+      // Warna ikan disimpan per titik (vertex color) pada material tanpa lampu & tanpa tekstur,
+      // sehingga tampil sama di semua GPU. Bayangan bentuk ikut dihitung ke dalam warnanya.
+      function colorize(root, key) {
+        const meshes = [];
+        root.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) meshes.push(o); });
+        meshes.forEach((mesh, index) => {
+          const made = cached(`vc:${key}:${index}`, () => {
+            const src = mesh.material;
+            const geo = new THREE.BufferGeometry().copy(mesh.geometry);
+            const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
+            const colors = new Float32Array(pos.count * 3);
+            const flat = src.userData.base ? linear(src.userData.base) : src.color;
+            const c = new THREE.Color();
+            for (let i = 0; i < pos.count; i++) {
+              const shade = 0.66 + 0.36 * Math.max(0, nor.getY(i)) + 0.3 * Math.abs(nor.getZ(i)) - 0.1 * Math.max(0, -nor.getY(i));
+              if (src.userData.paint) {
+                const x = pos.getX(i);
+                const theta = uv.getY(i) * Math.PI * 2 - Math.PI / 2;
+                const p = src.userData.paint(x, Math.sin(theta), theta);
+                c.setRGB(p[0] / 255, p[1] / 255, p[2] / 255).convertSRGBToLinear();
+              } else {
+                c.copy(flat);
+              }
+              c.multiplyScalar(shade);
+              if (src.userData.paint) {
+                const px = pos.getX(i), h = Math.sin(uv.getY(i) * Math.PI * 2 - Math.PI / 2);
+                const scales = 0.93 + noise(px * 17, uv.getY(i) * 90) * 0.14;
+                const side = Math.abs(nor.getZ(i)), up = nor.getY(i);
+                const gloss = Math.pow(Math.max(0, up * 0.66 + side * 0.75), 22) * 0.2;   // pantulan basah
+                const rim = Math.pow(1 - Math.min(1, side), 3);                           // pantulan warna air
+                const lateral = Math.abs(h - 0.08 - Math.sin(px * 1.4) * 0.05) < 0.035 ? 0.84 : 1; // gurat sisi
+                c.multiplyScalar(scales * lateral);
+                c.r += gloss + rim * 0.006;
+                c.g += gloss + rim * 0.05;
+                c.b += gloss * 1.1 + rim * 0.085;
+              }
+              if (src.userData.glow) {
+                const g = src.userData.glow(pos.getX(i), Math.sin(uv.getY(i) * Math.PI * 2 - Math.PI / 2));
+                c.r += g[0] / 255; c.g += g[1] / 255; c.b += g[2] / 255;
+              }
+              colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+            }
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            const material = new THREE.MeshBasicMaterial({
+              vertexColors: true, side: src.side, transparent: src.transparent, opacity: src.opacity, toneMapped: false
+            });
+            return { geo, material };
+          });
+          mesh.geometry = made.geo;
+          mesh.material = made.material;
+        });
+        return root;
+      }
+
+      // Gelombang renang: badan meliuk dari kepala ke ekor, bagian yang menempel ikut bergerak
+      const swimStyle = {
+        player:    { axis: 'z', amp: 0.16, freq: 9,   k: 2.6, head: 1.2, len: 2.2 },
+        shark:     { axis: 'z', amp: 0.42, freq: 7,   k: 1.5, head: 2.5, len: 4.9 },
+        megalodon: { axis: 'z', amp: 0.42, freq: 5.5, k: 1.5, head: 2.5, len: 4.9 },
+        whale:     { axis: 'y', amp: 0.34, freq: 3.2, k: 1.1, head: 3.0, len: 6.1 },
+        orca:      { axis: 'y', amp: 0.36, freq: 4.2, k: 1.1, head: 3.0, len: 6.2 },
+        leviathan: { axis: 'z', amp: 0.6,  freq: 4,   k: 1.6, head: 3.3, len: 6.7 }
+      };
+      let swimFrame = 0;
+
+      function swim(model, dt, time, rate = 1) {
+        const u = model.userData;
+        const type = u.type || 'player';
+        const st = swimStyle[type];
+        // Fase dipakai bersama per jenis agar cocok dengan geometri badan yang dipakai bersama
+        const clock = swimClock[type] || (swimClock[type] = { phase: 0, frame: -1 });
+        if (clock.frame !== swimFrame) {
+          clock.frame = swimFrame;
+          clock.phase += dt * st.freq * rate;
+        }
+        const wave = (x) => {
+          const w = clamp01((st.head - x) / st.len);
+          return Math.sin(clock.phase + x * st.k) * st.amp * w * w;
+        };
+
+        const parts = u.bodyGroup.children;
+        const body = parts[0];
+        if (!u.rest) u.rest = parts.map((p) => ({ x: p.position.x, y: p.position.y, z: p.position.z }));
+        if (clock.deformed !== swimFrame) {
+          clock.deformed = swimFrame;
+          const pos = body.geometry.attributes.position;
+          const base = body.geometry.userData.base || (body.geometry.userData.base = pos.array.slice());
+          const o = st.axis === 'y' ? 1 : 2;
+          for (let i = 0; i < pos.count; i++) pos.array[i * 3 + o] = base[i * 3 + o] + wave(base[i * 3]);
+          pos.needsUpdate = true;
+        }
+        for (let i = 1; i < parts.length; i++) parts[i].position[st.axis] = u.rest[i][st.axis] + wave(u.rest[i].x);
+
+        // Ekor menyusul sedikit di belakang badan
+        const flap = Math.sin(clock.phase - st.len * 0.55 * st.k);
+        if (st.axis === 'y') u.tailPivot.rotation.z = flap * 0.3;
+        else u.tailPivot.rotation.y = flap * 0.45;
+
+        // Ayunan lembut seluruh badan (hanya visual, area tabrakan tidak berubah)
+        u.seed = u.seed || Math.random() * 6 + 0.1;
+        if (type !== 'player') {
+          u.bodyGroup.position.y = Math.sin(time * 1.3 + u.seed) * 0.12;
+          u.bodyGroup.rotation.y = Math.sin(clock.phase + u.seed * 0.3) * 0.07;
+          u.bodyGroup.rotation.z = Math.sin(time * 1.3 + u.seed + 1.2) * 0.05;
+        } else {
+          u.bodyGroup.rotation.y = Math.sin(clock.phase + 1.4) * 0.11;
+          u.sideFins[0].rotation.z = Math.sin(clock.phase * 0.7) * 0.3;
+          u.sideFins[1].rotation.z = Math.sin(clock.phase * 0.7 + 0.9) * -0.3;
+          u.sideFins[0].rotation.y = Math.sin(clock.phase * 0.7 - 0.8) * 0.2;
+          u.sideFins[1].rotation.y = -u.sideFins[0].rotation.y;
+        }
+      }
+
+      // ---- 6A. IKAN BADUT (Amphiprion ocellaris) ----
+      // Bentuk & warna tiap ikan (hanya tampilan; kecepatan dan area tabrakan sama)
+      const fishTypes = {
+        clown: {
+          fin: '#d9650f', jaw: 0xc25a20, iris: 0xd8701c, shape: [1, 1, 1]
+        },
+        bluetang: {
+          fin: '#f2c318', jaw: 0x14408a, iris: 0x2a5fc0, shape: [1.02, 1.06, 0.82],
+          paint: (x, h) => {
+            let c = mixRGB([24, 96, 214], [14, 52, 140], smooth(0.2, 1, h));
+            const mark = Math.abs(h - (0.42 - (x - 0.15) * (x - 0.15) * 0.55));
+            if (x > -0.75 && x < 0.75 && (mark < 0.17 || (x < -0.2 && Math.abs(h + 0.05) < 0.12))) c = [12, 16, 34];
+            if (x < -0.82) c = [244, 196, 26];
+            return c;
+          }
+        },
+        yellowtang: {
+          fin: '#f5cf1b', jaw: 0xd8ae10, iris: 0x8a6a10, shape: [0.94, 1.22, 0.74],
+          paint: (x, h) => {
+            let c = mixRGB([250, 210, 24], [226, 160, 10], smooth(0.3, 1, h));
+            if (x < -0.6 && x > -0.95 && Math.abs(h) < 0.1) c = [250, 248, 225];
+            return c;
+          }
+        },
+        angel: {
+          fin: '#1f56b8', jaw: 0xe8e2d0, iris: 0x1c2e66, shape: [0.98, 1.26, 0.72],
+          paint: (x, h) => {
+            let c = Math.sin((h + x * 0.12) * 17) > 0.15 ? [250, 200, 30] : [26, 70, 168];
+            if (x > 0.5 && x < 0.95 && h > -0.15) c = [14, 22, 48];
+            if (x >= 0.95) c = [224, 226, 215];
+            if (x < -0.82) c = [248, 184, 24];
+            return c;
+          }
+        }
+      };
+      let fishType = 'clown';
+      try { fishType = localStorage.getItem('makan_ikan_jenis') || fishType; } catch (e) {}
+      if (!fishTypes[fishType]) fishType = 'clown';
+
+      function buildPlayerFish(id = 'clown') {
+        const look = fishTypes[id];
+        const root = new THREE.Group();
+        const bodyGroup = new THREE.Group();
+        root.add(bodyGroup);
+
+        const rings = toRings([
+          [-1.05, 0, 0.19, 0.18, 0.08], [-0.75, 0, 0.3, 0.29, 0.16], [-0.3, 0.01, 0.6, 0.55, 0.34],
+          [0.2, 0.01, 0.73, 0.64, 0.42], [0.65, 0, 0.62, 0.53, 0.39], [0.98, -0.03, 0.39, 0.32, 0.27],
+          [1.17, -0.07, 0.17, 0.13, 0.13], [1.23, -0.08, 0.01, 0.01, 0.01]
+        ]);
+        const paint = (x, h) => {
+          const n = fbm(x * 9, h * 9);
+          let c = mixRGB([232, 98, 14], [150, 48, 8], smooth(0.35, 1, h));
+          c = mixRGB(c, [255, 152, 40], smooth(0.1, -0.9, h) * 0.6);
+          const bands = [
+            Math.abs(x - 0.46 - 0.05 * h * h) - 0.11,
+            Math.abs(x + 0.18 - 0.17 * Math.max(0, 1 - h * h * 3.5)) - 0.12,
+            Math.abs(x + 0.86) - 0.1
+          ];
+          const d = Math.min(...bands) + (n - 0.5) * 0.035;
+          if (d < 0.055) c = [22, 16, 14];
+          if (d < 0) c = mixRGB([238, 236, 226], [190, 196, 196], smooth(0.4, 1, h));
+          const k = 0.88 + n * 0.24;
+          return [c[0] * k, c[1] * k, c[2] * k];
+        };
+        const detailed = (x, h) => {
+          const c = (look.paint || paint)(x, h);
+          const gill = Math.abs(x - 0.5 + h * h * 0.2);
+          const k = gill < 0.03 && h < 0.55 && h > -0.75 ? 0.62 : (x > 0.53 && x < 0.62 && h < 0.4 ? 1.12 : 1);
+          return [c[0] * k, c[1] * k, c[2] * k];
+        };
+        bodyGroup.add(makeBody(`p_${id}`, rings, detailed, { rough: 0.38 }));
+
+        const orange = look.fin;
+        bodyGroup.add(membraneFin(`dorsal_${id}`, [0.62, 0.52], [
+          [0.3, 1.08, 0.02, 0.88], [-0.15, 0.72, -0.28, 0.94], [-0.72, 0.9, -0.68, 0.3], [-0.2, 0.55, 0.62, 0.52]
+        ], orange));
+        bodyGroup.add(membraneFin(`anal_${id}`, [-0.05, -0.55], [
+          [-0.2, -0.98, -0.55, -0.82], [-0.82, -0.6, -0.68, -0.28], [-0.4, -0.5, -0.05, -0.55]
+        ], orange));
+
+        [-1, 1].forEach((s) => {
+          const pelvic = membraneFin(`pelvic_${id}`, [0.2, 0], [[0.02, -0.34, -0.3, -0.36], [-0.2, -0.12, -0.08, 0]], orange);
+          pelvic.position.set(0.2, -0.52, s * 0.18);
+          pelvic.rotation.x = -s * 0.4;
+          bodyGroup.add(pelvic);
+        });
+
+        const sideFins = [];
+        [-1, 1].forEach((s) => {
+          const pivot = new THREE.Group();
+          pivot.position.set(0.32, -0.15, s * 0.41);
+          const fin = membraneFin(`pect_${id}`, [0, 0.08], [
+            [-0.25, 0.34, -0.52, 0.18], [-0.66, -0.14, -0.4, -0.3], [-0.14, -0.2, 0, -0.06]
+          ], orange);
+          fin.rotation.y = s * 0.55;
+          pivot.add(fin);
+          bodyGroup.add(pivot);
+          sideFins.push(pivot);
+        });
+
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(-0.98, 0, 0);
+        tailPivot.add(membraneFin(`tail_${id}`, [0, 0.17], [
+          [-0.3, 0.62, -0.66, 0.5], [-0.92, 0, -0.66, -0.5], [-0.3, -0.62, 0, -0.17]
+        ], orange));
+        bodyGroup.add(tailPivot);
+
+        const mouthPivot = addJaw(bodyGroup, 0.93, -0.15, 0.13, 0.17, 0.08, 0.14, look.jaw);
+        const eyes = addEyes(bodyGroup, rings, 0.8, 0.14, 0.14, look.iris);
+        bodyGroup.scale.set(...look.shape);
+
+        // Gelembung pelindung: bening di tengah, berkilau di tepi
+        const shield = new THREE.Mesh(
+          new THREE.SphereGeometry(1.45, 32, 24),
+          new THREE.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+            fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(0.72, 0.94, 1.0, 0.04 + f * 0.8); }'
+          })
+        );
+        shield.visible = false;
+        root.add(shield);
+
+        colorize(root, `player_${id}`);
+        root.userData = { bodyGroup, tailPivot, sideFins, mouthPivot, eyes, shield, mouthOpenTimer: 0, panic: false };
+        return root;
+      }
+
+      // ---- 6B. HIU & MEGALODON ----
+      function buildShark({ scale = 1.0, isBoss = false } = {}) {
+        const root = new THREE.Group();
+        const bodyGroup = new THREE.Group();
+        root.add(bodyGroup);
+        const key = isBoss ? 'mega' : 'shark';
+        const back = isBoss ? [92, 76, 66] : [56, 108, 142];
+        const backHex = isBoss ? 0x5a4a42 : 0x376a8c;
+
+        const rings = toRings([
+          [-2.45, 0.02, 0.13, 0.12, 0.09], [-1.95, 0, 0.2, 0.18, 0.18], [-1.1, 0, 0.55, 0.46, 0.46],
+          [-0.1, 0.02, 0.84, 0.7, 0.72], [0.9, 0.05, 0.82, 0.66, 0.72], [1.65, 0.06, 0.6, 0.4, 0.54],
+          [2.2, 0.05, 0.34, 0.18, 0.31], [2.55, 0.02, 0.02, 0.02, 0.02]
+        ]);
+        const paint = (x, h) => {
+          const n = fbm(x * 3.5, h * 4);
+          const edge = -0.2 + (fbm(x * 2.2, 7) - 0.5) * 0.35;
+          let c = mixRGB(back, [back[0] * 0.55, back[1] * 0.55, back[2] * 0.58], smooth(0.35, 1, h));
+          c = mixRGB([222, 224, 218], c, smooth(edge - 0.09, edge + 0.09, h));
+          for (let g = 0; g < 5; g++) {
+            const gx = 0.42 + g * 0.14 - h * h * 0.1;
+            if (Math.abs(x - gx) < 0.016 && h > -0.38 && h < 0.3) c = [42, 46, 50];
+          }
+          if (x > 1.25 && x < 2.2 && Math.abs(h - (-0.44 + (x - 1.7) * (x - 1.7) * 0.9)) < 0.035) c = [45, 30, 32];
+          let k = 0.86 + n * 0.28;
+          if (isBoss && noise(x * 14 + h * 9, h * 2.5) > 0.83 && n > 0.52) k *= 1.45; // bekas luka
+          return [c[0] * k, c[1] * k, c[2] * k];
+        };
+        bodyGroup.add(makeBody(key, rings, paint, { rough: 0.48 }));
+        const bellyMesh = addBelly(bodyGroup, 0.2, -0.1, 1.15, 0.54, 0.6, 0xd2d4ce);
+
+        const finMat = mat(backHex, 0.48, 0.12);
+        const dorsal = solidFin([-0.5, 0], [
+          [-0.2, 0.7, -0.3, 1.12], [0.3, 0.75, 0.62, 0], [0, 0.1, -0.5, 0]
+        ], finMat);
+        dorsal.position.set(0.05, 0.72, 0);
+        bodyGroup.add(dorsal);
+        const dorsal2 = solidFin([-0.18, 0], [[-0.14, 0.2, -0.22, 0.3], [0.08, 0.22, 0.2, 0]], finMat, 0.03);
+        dorsal2.position.set(-1.6, 0.27, 0);
+        bodyGroup.add(dorsal2);
+        const anal = dorsal2.clone();
+        anal.rotation.x = Math.PI;
+        anal.position.set(-1.7, -0.22, 0);
+        bodyGroup.add(anal);
+
+        [-1, 1].forEach((s) => {
+          const pf = pectoralFin(s, 1.3, 0.62, finMat, 1.0);
+          pf.position.set(0.5, -0.4, s * 0.55);
+          bodyGroup.add(pf);
+          const pelvic = pectoralFin(s, 0.45, 0.3, finMat, 0.9);
+          pelvic.position.set(-1.0, -0.38, s * 0.25);
+          bodyGroup.add(pelvic);
+        });
+
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(-2.25, 0, 0);
+        tailPivot.add(solidFin([0.1, 0.12], [
+          [-0.5, 0.6, -1.15, 1.45], [-0.75, 0.6, -0.55, 0], [-0.6, -0.35, -0.82, -0.85],
+          [-0.3, -0.45, 0.1, -0.12], [0.2, 0, 0.1, 0.12]
+        ], finMat));
+        bodyGroup.add(tailPivot);
+
+        const lowerJawPivot = addJaw(bodyGroup, 0.95, -0.3, 0.58, 0.68, 0.26, 0.45, 0xc9ccc6);
+        addTeeth(lowerJawPivot, 0.62, 0.58, 0.38, 0.08, isBoss ? 0.19 : 0.14, 17);
+        const upper = new THREE.Group();
+        upper.position.set(0.95, -0.3, 0);
+        addTeeth(upper, 0.64, 0.6, 0.41, 0.03, isBoss ? 0.2 : 0.15, 17, false);
+        bodyGroup.add(upper);
+
+        const mouthAnchor = new THREE.Object3D();
+        mouthAnchor.position.set(1.7, -0.3, 0);
+        bodyGroup.add(mouthAnchor);
+
+        const eyes = addEyes(bodyGroup, rings, 1.75, 0.14, 0.1, isBoss ? 0x8a3b12 : 0x3a4a52);
+
+        root.scale.setScalar(scale);
+        colorize(root, key);
+        root.userData = {
+          type: isBoss ? 'megalodon' : 'shark',
+          bodyGroup, bellyMesh, lowerJawPivot, tailPivot, mouthAnchor, eyes,
+          radius: 1.15 * scale,
+          baseBellyScale: bellyMesh.scale.clone()
+        };
+        return root;
+      }
+
+      function flukes(span, material) {
+        const fin = solidFin([0.15, 0.15], [
+          [-0.45, span * 0.55, -1.3, span], [-1.1, span * 0.45, -0.75, 0],
+          [-1.1, -span * 0.45, -1.3, -span], [-0.45, -span * 0.55, 0.15, -0.15], [0.25, 0, 0.15, 0.15]
+        ], material, 0.07);
+        fin.rotation.x = Math.PI / 2;
+        return fin;
+      }
+
+      // ---- 6C. PAUS BUNGKUK ----
+      function buildWhale(scale = 1.0) {
+        const root = new THREE.Group();
+        const bodyGroup = new THREE.Group();
+        root.add(bodyGroup);
+
+        const rings = toRings([
+          [-3.15, 0, 0.14, 0.13, 0.09], [-2.4, 0, 0.36, 0.34, 0.3], [-1.2, 0.02, 0.96, 0.88, 0.86],
+          [0.2, 0.06, 1.3, 1.24, 1.2], [1.4, 0.04, 1.08, 1.16, 1.1], [2.3, -0.02, 0.62, 0.82, 0.76],
+          [2.85, -0.06, 0.28, 0.42, 0.42], [3.05, -0.08, 0.02, 0.02, 0.02]
+        ]);
+        const paint = (x, h, th) => {
+          const n = fbm(x * 2.6, h * 3.4);
+          let c = mixRGB([48, 82, 122], [22, 38, 68], smooth(0.1, 0.9, h));
+          const pale = smooth(-0.42, -0.68, h + (n - 0.5) * 0.35) * smooth(-1.6, -0.4, x);
+          c = mixRGB(c, [190, 196, 192], pale);
+          if (h < -0.45 && x > -0.4 && Math.abs(Math.sin(th * 26)) < 0.28) c = mixRGB(c, [62, 70, 76], 0.75); // lipatan perut
+          if (x > 0.9 && Math.abs(h - (-0.22 - (x - 0.9) * (x - 3) * 0.12)) < 0.022) c = [16, 20, 26];
+          let k = 0.82 + n * 0.36;
+          if (noise(x * 13, h * 16) > 0.82) k *= 1.3; // teritip
+          return [c[0] * k, c[1] * k, c[2] * k];
+        };
+        bodyGroup.add(makeBody('whale', rings, paint, { rough: 0.55, bump: 0.02 }));
+        const bellyMesh = addBelly(bodyGroup, 0.4, -0.16, 1.6, 0.95, 0.98, 0x8d979a);
+
+        const finMat = mat(0x2c4a70, 0.5, 0.1);
+        const knob = cached('knob', () => new THREE.SphereGeometry(0.06, 10, 8));
+        for (let i = 0; i < 16; i++) {
+          const x = 1.6 + (i % 8) * 0.17;
+          const r = ringAt(rings, x);
+          const a = Math.PI / 2 + (i < 8 ? 0.38 : -0.38);
+          const b = new THREE.Mesh(knob, finMat);
+          b.position.set(x, r.cy + Math.sin(a) * r.ryTop, Math.cos(a) * r.rz);
+          bodyGroup.add(b);
+        }
+
+        const dorsal = solidFin([-0.35, 0], [[-0.15, 0.2, -0.3, 0.42], [0.15, 0.3, 0.5, 0]], finMat);
+        dorsal.position.set(-1.35, 0.86, 0);
+        bodyGroup.add(dorsal);
+
+        const flipperMat = mat(0x8e9a9d, 0.55, 0.06);
+        [-1, 1].forEach((s) => {
+          const pf = pectoralFin(s, 2.5, 0.55, flipperMat, 0.85);
+          pf.position.set(0.7, -0.65, s * 0.92);
+          bodyGroup.add(pf);
+        });
+
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(-2.95, 0, 0);
+        tailPivot.add(flukes(1.65, finMat));
+        bodyGroup.add(tailPivot);
+
+        const lowerJawPivot = addJaw(bodyGroup, 0.95, -0.42, 0.95, 1.12, 0.6, 0.82, 0x8d979a, 0x6b3540);
+        const mouthAnchor = new THREE.Object3D();
+        mouthAnchor.position.set(2.3, -0.3, 0);
+        bodyGroup.add(mouthAnchor);
+
+        const spout = new THREE.Group();
+        spout.position.set(1.3, 1.22, 0);
+        for (let i = 0; i < 14; i++) {
+          const drop = glowSprite(0xbfe6f2, 0.18 + i * 0.035, 0.28);
+          drop.position.set((Math.random() - 0.5) * i * 0.06, 0.15 + i * 0.13, (Math.random() - 0.5) * 0.3);
+          spout.add(drop);
+        }
+        bodyGroup.add(spout);
+
+        const vortexGroup = buildVortex(3.1, -0.3, 0xcfefff);
+        bodyGroup.add(vortexGroup);
+
+        const eyes = addEyes(bodyGroup, rings, 1.6, -0.15, 0.11, 0x5a4630);
+
+        root.scale.setScalar(scale);
+        colorize(root, 'whale');
+        root.userData = {
+          type: 'whale',
+          bodyGroup, bellyMesh, lowerJawPivot, tailPivot, mouthAnchor, vortexGroup, spout, eyes,
+          radius: 1.55 * scale,
+          baseBellyScale: bellyMesh.scale.clone()
+        };
+        return root;
+      }
+
+      // ---- 6D. BOSS ORCA ----
+      function buildOrcaBoss(scale = 1.12) {
+        const root = new THREE.Group();
+        const bodyGroup = new THREE.Group();
+        root.add(bodyGroup);
+
+        const rings = toRings([
+          [-3.25, 0.03, 0.15, 0.14, 0.11], [-2.5, 0.02, 0.38, 0.36, 0.3], [-1.4, 0, 1.02, 0.9, 0.9],
+          [0, 0.03, 1.4, 1.26, 1.28], [1.2, 0.08, 1.3, 1.16, 1.2], [2.2, 0.1, 0.92, 0.72, 0.86],
+          [2.85, 0.06, 0.45, 0.34, 0.46], [3.05, 0.04, 0.02, 0.02, 0.02]
+        ]);
+        const inOval = (x, h, cx, ch, rx, rh) => Math.pow((x - cx) / rx, 2) + Math.pow((h - ch) / rh, 2);
+        const paint = (x, h) => {
+          const n = fbm(x * 3, h * 3);
+          let c = [14, 17, 21];
+          const belly = x > -0.2 ? -0.42 + smooth(1.4, 2.8, x) * 0.3 : -0.55 - (x + 0.2) * -0.05;
+          const flank = inOval(x, h, -1.2, -0.45, 0.95, 0.42) < 1;
+          if ((h < belly && x > -2.3) || flank) c = [232, 234, 228];
+          if (inOval(x, h, 1.45, 0.42, 0.52, 0.17) < 1) c = [232, 234, 228];
+          if (inOval(x + h * 0.5, h, -0.55, 0.76, 0.6, 0.17) < 1) c = [96, 106, 118];
+          if (x > 1.5 && Math.abs(h + 0.22) < 0.014) c = [70, 45, 48];
+          const k = 0.9 + n * 0.2;
+          return [c[0] * k, c[1] * k, c[2] * k];
+        };
+        bodyGroup.add(makeBody('orca', rings, paint, { rough: 0.28, bump: 0.004 }));
+        const bellyMesh = addBelly(bodyGroup, 0.35, -0.16, 1.6, 0.98, 1.0, 0xd5d8d2);
+
+        const blackMat = mat(0x10141a, 0.28, 0.15);
+        const dorsal = solidFin([-0.65, 0], [
+          [-0.25, 1.2, -0.42, 2.35], [-0.05, 2.45, 0.15, 1.75], [0.45, 0.7, 0.75, 0], [0, 0.1, -0.65, 0]
+        ], blackMat, 0.08);
+        dorsal.position.set(0.05, 1.28, 0);
+        bodyGroup.add(dorsal);
+
+        [-1, 1].forEach((s) => {
+          const pf = pectoralFin(s, 1.45, 1.0, blackMat, 0.95);
+          pf.position.set(0.8, -0.7, s * 0.95);
+          bodyGroup.add(pf);
+        });
+
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(-3.05, 0.03, 0);
+        tailPivot.add(flukes(1.75, blackMat));
+        bodyGroup.add(tailPivot);
+
+        const lowerJawPivot = addJaw(bodyGroup, 1.0, -0.42, 0.95, 1.05, 0.48, 0.8, 0xdde0da, 0x6b2a33);
+        addTeeth(lowerJawPivot, 1.0, 0.92, 0.68, 0.09, 0.2, 19);
+
+        const mouthAnchor = new THREE.Object3D();
+        mouthAnchor.position.set(2.35, -0.35, 0);
+        bodyGroup.add(mouthAnchor);
+        const sonarAnchor = new THREE.Object3D();
+        sonarAnchor.position.set(2.75, 0.4, 0);
+        bodyGroup.add(sonarAnchor);
+
+        const vortexGroup = buildVortex(3.3, -0.3, 0xd8f4ff);
+        bodyGroup.add(vortexGroup);
+
+        const eyes = addEyes(bodyGroup, rings, 1.95, 0.12, 0.11, 0x4a3524);
+
+        root.scale.setScalar(scale);
+        colorize(root, 'orca');
+        root.userData = {
+          type: 'orca',
+          bodyGroup, bellyMesh, lowerJawPivot, tailPivot, mouthAnchor, sonarAnchor, vortexGroup, eyes,
+          radius: 1.7 * scale,
+          baseBellyScale: bellyMesh.scale.clone()
+        };
+        return root;
+      }
+
+      // ---- 6E. BOSS LEVIATHAN (predator laut dalam) ----
+      function buildLeviathanBoss(scale = 1.1) {
+        const root = new THREE.Group();
+        const bodyGroup = new THREE.Group();
+        root.add(bodyGroup);
+
+        const rings = toRings([
+          [-3.4, 0, 0.1, 0.1, 0.07], [-2.5, 0.05, 0.4, 0.36, 0.3], [-1.2, 0, 0.82, 0.74, 0.7],
+          [0.2, 0, 1.15, 1.08, 1.05], [1.6, 0.06, 1.32, 1.02, 1.12], [2.6, 0.08, 0.95, 0.56, 0.86],
+          [3.15, 0.04, 0.4, 0.2, 0.42], [3.3, 0.02, 0.02, 0.02, 0.02]
+        ]);
+        const paint = (x, h) => {
+          const n = fbm(x * 4, h * 5);
+          const c = mixRGB([104, 40, 108], [22, 24, 62], smooth(-0.4, 0.8, h));
+          let k = 0.65 + n * 0.75;
+          if (x > -0.2 && x < 1.0 && Math.abs(Math.sin((x - h * h * 0.3) * 16)) < 0.18 && h > -0.5 && h < 0.35) k *= 0.45;
+          return [c[0] * k, c[1] * k, c[2] * k];
+        };
+        const glow = (x, h) => {
+          const dot = (row, gap, r) => {
+            const dx = (((x % gap) + gap) % gap) - gap / 2;
+            return smooth(r, r * 0.3, Math.hypot(dx, (h - row) * 0.9));
+          };
+          const v = x > -2.8 && x < 2.2 ? Math.max(dot(-0.55, 0.36, 0.085), dot(-0.12, 0.7, 0.045)) : 0;
+          return [30 * v, 210 * v, 215 * v];
+        };
+        bodyGroup.add(makeBody('levi', rings, paint, { rough: 0.3, metal: 0.25, bump: 0.035, glow }));
+        const bellyMesh = addBelly(bodyGroup, 0.6, -0.12, 1.5, 0.82, 0.85, 0x2a2036);
+
+        const spineMat = mat(0x8d8798, 0.35, 0.2);
+        const webMat = mat(0x5a2a86, 0.35, 0.2, { side: THREE.DoubleSide, transparent: true, opacity: 0.82 });
+        for (let i = 0; i < 9; i++) {
+          const x = -2.3 + i * 0.5;
+          const r = ringAt(rings, x);
+          const hgt = 0.45 + Math.sin((i / 8) * Math.PI) * 0.6;
+          const spine = new THREE.Mesh(new THREE.ConeGeometry(0.055, hgt, 6), spineMat);
+          spine.position.set(x - hgt * 0.2, r.cy + r.ryTop + hgt * 0.38, 0);
+          spine.rotation.z = 0.5;
+          bodyGroup.add(spine);
+          const web = solidFin([0.25, 0], [[0, hgt * 0.3, -hgt * 0.42, hgt * 0.8], [-0.2, hgt * 0.15, -0.3, 0]], webMat, 0.01);
+          web.position.set(x, r.cy + r.ryTop - 0.05, 0);
+          bodyGroup.add(web);
+        }
+        [-1, 1].forEach((s) => {
+          const pf = pectoralFin(s, 1.7, 0.75, webMat, 0.9);
+          pf.position.set(0.7, -0.55, s * 0.85);
+          bodyGroup.add(pf);
+        });
+
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(-3.2, 0, 0);
+        tailPivot.add(solidFin([0.2, 0.1], [
+          [-0.6, 0.5, -1.7, 1.3], [-1.2, 0.3, -1.3, 0], [-1.2, -0.3, -1.6, -1.1], [-0.6, -0.4, 0.2, -0.1]
+        ], webMat, 0.02));
+        bodyGroup.add(tailPivot);
+
+        const lowerJawPivot = addJaw(bodyGroup, 1.5, -0.32, 0.92, 1.0, 0.55, 0.74, 0x2a2036, 0x3d1020);
+        addTeeth(lowerJawPivot, 1.0, 0.86, 0.62, 0.2, 0.48, 15);
+        const upper = new THREE.Group();
+        upper.position.set(1.5, -0.32, 0);
+        addTeeth(upper, 1.02, 0.6, 0.56, -0.08, 0.36, 11, false);
+        bodyGroup.add(upper);
+
+        const mouthAnchor = new THREE.Object3D();
+        mouthAnchor.position.set(2.65, -0.3, 0);
+        bodyGroup.add(mouthAnchor);
+
+        const vortexGroup = buildVortex(3.5, -0.2, 0x8ff5e6);
+        bodyGroup.add(vortexGroup);
+
+        const eyes = addEyes(bodyGroup, rings, 2.45, 0.42, 0.14, 0xd9e85a);
+        eyes.forEach((e, i) => {
+          const halo = glowSprite(0xb8e04a, 0.6, 0.45);
+          halo.position.z = i ? 0.2 : -0.2;
+          e.add(halo);
+        });
+
+        root.scale.setScalar(scale);
+        colorize(root, 'levi');
+        root.userData = {
+          type: 'leviathan',
+          bodyGroup, bellyMesh, lowerJawPivot, tailPivot, mouthAnchor, vortexGroup, eyes,
+          radius: 1.75 * scale,
+          baseBellyScale: bellyMesh.scale.clone()
+        };
+        return root;
+      }
+
+      // ---- 6F. PEMAIN & GEROMBOLAN IKAN LATAR ----
+      let playerMesh = buildPlayerFish(fishType);
+      playerMesh.position.set(-4.2, 0, 0);
+      scene.add(playerMesh);
+
+      const schoolRings = toRings([
+        [-0.45, 0, 0.04, 0.04, 0.02], [-0.15, 0, 0.11, 0.1, 0.05], [0.2, 0, 0.15, 0.13, 0.08],
+        [0.45, 0, 0.08, 0.07, 0.05], [0.55, 0, 0.005, 0.005, 0.005]
+      ]);
+      const schoolGeo = buildLoftedBody(schoolRings, 20, 16);
+      const schoolMats = [[0xf2c21a, 0xf08a10], [0x1f6fe0, 0xf2c21a], [0xe8542c, 0xf4e0c0], [0xa8c8d8, 0x4fa8b8]].map(([body, tail]) => ({
+        body: mat(body, 0.35, 0.05, { emissive: linear(body).multiplyScalar(0.3) }),
+        tail: mat(tail, 0.4, 0.05, { side: THREE.DoubleSide })
+      }));
+      const schoolTailGeo = new THREE.ShapeGeometry(shapeFrom([0, 0], [[-0.15, 0.12, -0.28, 0.18], [-0.14, 0, -0.28, -0.18], [-0.15, -0.12, 0, 0]]));
+      for (let s = 0; s < 4; s++) {
+        const sx = -20 + s * 12, sy = -2.5 + Math.random() * 7, sz = -12 + Math.random() * 5;
+        const spd = 1.2 + Math.random() * 1.2;
+        for (let i = 0; i < 16; i++) {
+          const g = new THREE.Group();
+          g.add(new THREE.Mesh(schoolGeo, schoolMats[s].body));
+          const t = new THREE.Mesh(schoolTailGeo, schoolMats[s].tail);
+          t.position.x = -0.42;
+          g.add(t);
+          g.rotation.y = Math.PI;
+          g.scale.setScalar(0.65 + Math.random() * 0.4);
+          g.position.set(sx + (Math.random() - 0.5) * 5, sy + (Math.random() - 0.5) * 2.4, sz + (Math.random() - 0.5) * 2);
+          colorize(g, `school${s}`);
+          g.userData = { spd, phase: s * 2 + Math.random(), school: s };
+          scene.add(g);
+          bgFish.push(g);
+        }
+      }
+
+      // =================================================================
+      // 7. UI & EFEK SPEECH BUBBLE
+      // =================================================================
+      let bubbleHideTimer = null;
+      function showSpeechBubble(text, colorHex, worldPos, duration = 700) {
+        const proj = worldPos.clone().project(camera);
+        const x = (proj.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-proj.y * 0.5 + 0.5) * window.innerHeight - 36;
+        speechBubbleEl.textContent = text;
+        speechBubbleEl.style.left = `${Math.max(70, Math.min(window.innerWidth - 70, x))}px`;
+        speechBubbleEl.style.top = `${Math.max(60, Math.min(window.innerHeight - 60, y))}px`;
+        speechBubbleEl.style.borderColor = colorHex;
+        speechBubbleEl.classList.add('show');
+        clearTimeout(bubbleHideTimer);
+        bubbleHideTimer = setTimeout(() => speechBubbleEl.classList.remove('show'), duration);
+      }
+
+      let bannerTimer = null;
+      function showBossBanner(sub, title, secs = 2.6) {
+        bossBannerSubEl.textContent = sub;
+        bossBannerTitleEl.textContent = title;
+        bossBannerEl.classList.remove('hidden');
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => bossBannerEl.classList.add('hidden'), secs * 1000);
+      }
+
+      function updateHUD() {
+        hudScoreEl.textContent = Math.floor(score);
+        hudBestEl.textContent = bestScore;
+        hudSpeedEl.textContent = `${speedMultiplier.toFixed(1)}x`;
+        hudLivesEl.textContent = lives > 0 ? '❤️'.repeat(lives) : '💔';
+        const dashPct = Math.max(0, Math.min(100, ((DASH_CD_MAX - dashCooldown) / DASH_CD_MAX) * 100));
+        dashBarEl.style.width = `${dashPct}%`;
+        if (combo >= 2 && comboTimer > 0) {
+          comboBadgeEl.classList.remove('hidden');
+          comboValEl.textContent = combo;
+        } else {
+          comboBadgeEl.classList.add('hidden');
+        }
+      }
+
+      function addScore(pts) {
+        score += pts;
+        if (score > bestScore) {
+          bestScore = Math.floor(score);
+          localStorage.setItem(BEST_KEY, String(bestScore));
+        }
+        updateHUD();
+      }
+
+      function burstParticles(pos, colorHex, count = 10) {
+        const total = graphicsLevel === 'low' ? Math.ceil(count * 0.4) : count;
+        for (let i = 0; i < total; i++) {
+          const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleSprite, color: colorHex, transparent: true, depthWrite: false }));
+          const size = 0.16 + Math.random() * 0.26;
+          m.scale.set(size, size, 1);
+          m.position.copy(pos);
+          scene.add(m);
+          particles.push({
+            mesh: m,
+            vx: (Math.random() - 0.5) * 9,
+            vy: (Math.random() - 0.5) * 9,
+            vz: (Math.random() - 0.5) * 4,
+            life: 0.45 + Math.random() * 0.25
+          });
+        }
+      }
+
+      // =================================================================
+      // 8. SPAWN OBJEK (KOIN, HIU, PAUS, MUTIARA, BOSS)
+      // =================================================================
+      function spawnCoin() {
+        const isGem = Math.random() < 0.24;
+        const g = new THREE.Group();
+        if (isGem) {
+          const gem = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.46, 0),
+            mat(0x35c9b8, 0.04, 0.55, { flatShading: true, emissive: linear(0x0c6a70) })
+          );
+          gem.scale.y = 1.3;
+          g.add(gem, glowSprite(0x3fe0d0, 1.7, 0.4));
+          colorize(g, 'gem');
+        } else {
+          const tint = (hex) => cached(`tint${hex}`, () => new THREE.MeshBasicMaterial({ color: linear(hex), toneMapped: false }));
+          const disc = new THREE.Mesh(cached('disc', () => new THREE.CylinderGeometry(0.45, 0.45, 0.1, 40)), tint(0xf5b51e));
+          disc.rotation.x = Math.PI / 2;
+          const rim = new THREE.Mesh(cached('rim', () => new THREE.TorusGeometry(0.45, 0.06, 10, 40)), tint(0xffe27a));
+          const boss = new THREE.Mesh(cached('emboss', () => new THREE.TorusGeometry(0.22, 0.035, 8, 32)), tint(0xfff0a8));
+          boss.position.z = 0.06;
+          g.add(disc, rim, boss, glowSprite(0xffd36a, 1.5, 0.22));
+        }
+        g.position.set(SPAWN_X, (Math.random() - 0.5) * (BOUND_Y * 1.75), (Math.random() - 0.5) * (BOUND_Z * 1.7));
+        scene.add(g);
+        coins.push({ mesh: g, isGem, speed: 6.2 + Math.random() * 1.5 });
+      }
+
+      function spawnShark() {
+        const scale = 0.85 + Math.random() * 0.35;
+        const mesh = buildShark({ scale });
+        mesh.rotation.y = Math.PI;
+        mesh.position.set(SPAWN_X + 2, (Math.random() - 0.5) * (BOUND_Y * 1.65), (Math.random() - 0.5) * (BOUND_Z * 1.7));
+        // Sebagian hiu muncul di jalur ikan supaya arena 3D tetap menantang
+        if (Math.random() < 0.45) {
+          mesh.position.y = playerMesh.position.y;
+          mesh.position.z = playerMesh.position.z;
+        }
+        scene.add(mesh);
+        sharks.push({ mesh, speed: 6.8 + Math.random() * 2.2 });
+      }
+
+      function spawnWhale() {
+        const mesh = buildWhale(0.88 + Math.random() * 0.2);
+        mesh.rotation.y = Math.PI;
+        mesh.position.set(SPAWN_X + 5, (Math.random() - 0.5) * (BOUND_Y * 1.15), (Math.random() - 0.5) * (BOUND_Z * 1.3));
+        scene.add(mesh);
+        whales.push({ mesh, speed: 3.8 + Math.random() * 0.9 });
+      }
+
+      function spawnPearl() {
+        const mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.36, 32, 24),
+          mat(0xf4c6d6, 0.1, 0.5, { emissive: linear(0x8a2350) })
+        );
+        mesh.add(glowSprite(0xff6fa8, 2.0, 0.6));
+        colorize(mesh, 'pearl');
+        mesh.position.set(SPAWN_X, (Math.random() - 0.5) * (BOUND_Y * 1.6), (Math.random() - 0.5) * (BOUND_Z * 1.6));
+        scene.add(mesh);
+        pearls.push({ mesh, speed: 5.5 });
+      }
+
+      function spawnBoss() {
+        bossWave++;
+        const cycle = (bossWave - 1) % 3;
+        const tier = Math.floor((bossWave - 1) / 3);
+        let mesh, name, type, maxHp;
+
+        if (cycle === 0) {
+          type = 'megalodon'; name = 'Megalodon Purba'; maxHp = 120 + tier * 50;
+          mesh = buildShark({ scale: 1.75 + tier * 0.12, isBoss: true });
+        } else if (cycle === 1) {
+          type = 'orca'; name = 'Orca Raja'; maxHp = 140 + tier * 55;
+          mesh = buildOrcaBoss(1.12 + tier * 0.1);
+        } else {
+          type = 'leviathan'; name = 'Leviathan Abyssal'; maxHp = 160 + tier * 60;
+          mesh = buildLeviathanBoss(1.1 + tier * 0.1);
+        }
+
+        mesh.rotation.y = Math.PI;
+        mesh.position.set(SPAWN_X + 8, 0, 0);
+        scene.add(mesh);
+
+        const reach = mesh.userData.radius + 0.55;
+        const teleLine = new THREE.Mesh(
+          new THREE.CylinderGeometry(reach, reach, 34, 28, 1, true).rotateZ(Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: type === 'orca' ? 0x6fd6e8 : 0xe8714a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+        );
+        teleLine.position.set(-2, 0, 0);
+        scene.add(teleLine);
+
+        bossObj = {
+          mesh, teleLine, name, type,
+          hp: maxHp, maxHp, enraged: false,
+          phase: 'intro', phaseTimer: 1.8, attackCooldown: 1.8
+        };
+
+        sfx.playBossFanfare();
+        screenShake = 0.28;
+        showBossBanner(`GELOMBANG ${bossWave}`, `${name} Muncul!`, 2.6);
+        bossHudEl.classList.remove('hidden');
+        bossNameEl.textContent = name;
+        bossEnrageBadgeEl.classList.add('hidden');
+        bossHpTextEl.textContent = `${maxHp} / ${maxHp}`;
+        bossHpFillEl.style.width = '100%';
+      }
+
+      function damageBoss(dmg) {
+        if (!bossObj) return;
+        bossObj.hp = Math.max(0, bossObj.hp - dmg);
+        const pct = (bossObj.hp / bossObj.maxHp) * 100;
+        bossHpFillEl.style.width = `${pct}%`;
+        bossHpTextEl.textContent = `${bossObj.hp} / ${bossObj.maxHp}`;
+        burstParticles(bossObj.mesh.position, 0x00f5d4, 8);
+        bossHitEffect(dmg);
+
+        if (!bossObj.enraged && bossObj.hp > 0 && bossObj.hp <= bossObj.maxHp * 0.45) {
+          bossObj.enraged = true;
+          bossEnrageBadgeEl.classList.remove('hidden');
+          showSpeechBubble('MARAH!', '#ff006e', bossObj.mesh.position, 900);
+          sfx.playBossFanfare();
+        }
+
+        if (bossObj.hp <= 0) {
+          sfx.playWin();
+          burstParticles(bossObj.mesh.position, 0xfee440, 22);
+          showSpeechBubble('KALAH!', '#10b981', bossObj.mesh.position, 1200);
+          scene.remove(bossObj.mesh);
+          scene.remove(bossObj.teleLine);
+          bossObj = null;
+          bossHudEl.classList.add('hidden');
+          addScore(150);
+          levelUp();
+          nextBossScore = score + 240 + (level - 1) * 120;
+          bossWait = Math.min(90, 20 + (level - 1) * 10);
+          bossProjectiles.forEach((p) => scene.remove(p.mesh));
+          bossProjectiles.length = 0;
+        }
+      }
+
+      // =================================================================
+      // 9. ANIMASI "DIMAKAN IKAN"
+      // =================================================================
+      function triggerBeingEaten(predatorMesh, type) {
+        if (state !== STATE.PLAYING || invulnTimer > 0) return;
+        state = STATE.EATEN;
+        lives = Math.max(0, lives - 1);
+        updateHUD();
+
+        const labels = {
+          shark: { cause: 'Dimakan Hiu!', sfx: 'HAP!', col: '#d9534f' },
+          whale: { cause: 'Ditelan Paus!', sfx: 'GLUUUP!', col: '#5b8db8' },
+          megalodon: { cause: 'Dilahap Megalodon!', sfx: 'KRAKK!', col: '#ff7b00' },
+          orca: { cause: 'Dikalahkan Orca Raja!', sfx: 'HAP!', col: '#1a2238' },
+          leviathan: { cause: 'Ditelan Leviathan!', sfx: 'GLUUUP!', col: '#9b5de5' }
+        };
+        const info = labels[type] || labels.shark;
+        sfx.playChomp();
+        screenShake = 0.45;
+        hitEffect(playerMesh.position);
+        showSpeechBubble(info.sfx, info.col, predatorMesh.position, 950);
+
+        eatenSeq = {
+          predator: predatorMesh,
+          cause: info.cause,
+          t: 0,
+          burped: false,
+          startPos: playerMesh.position.clone()
+        };
+      }
+
+      // =================================================================
+      // 10. KONTROL (MOUSE, TOUCH, KEYBOARD, DASH)
+      // =================================================================
+      function screenToWorld(clientX, clientY) {
+        const nx = (clientX / window.innerWidth) * 2 - 1;
+        const ny = -(clientY / window.innerHeight) * 2 + 1;
+        targetPos.z = THREE.MathUtils.clamp(nx * BOUND_Z * 1.2, -BOUND_Z, BOUND_Z);
+        targetPos.y = THREE.MathUtils.clamp(ny * 6.8, -BOUND_Y, BOUND_Y);
+      }
+
+      function triggerDash() {
+        if (state !== STATE.PLAYING || dashCooldown > 0) return;
+        dashCooldown = DASH_CD_MAX;
+        dashActiveTimer = 0.28;
+        sfx.playDash();
+        burstParticles(playerMesh.position, 0x90e0ef, 12);
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        if (state === STATE.PLAYING) screenToWorld(e.clientX, e.clientY);
+      });
+      window.addEventListener('touchstart', (e) => {
+        if (state === STATE.PLAYING && e.touches[0]) {
+          sfx.unlock();
+          screenToWorld(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (state === STATE.PLAYING && e.touches[0]) {
+          e.preventDefault();
+          screenToWorld(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (e.code === 'Space' && state === STATE.PLAYING) {
+          e.preventDefault();
+          triggerDash();
+        }
+        if (e.code === 'KeyP' || e.code === 'Escape') {
+          if (state === STATE.PLAYING) togglePause(true);
+          else if (state === STATE.PAUSED) togglePause(false);
+        }
+      });
+      window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+      document.getElementById('btn-dash').addEventListener('click', (e) => { e.stopPropagation(); triggerDash(); });
+      document.getElementById('btn-camera').addEventListener('click', (e) => {
+        e.stopPropagation();
+        cameraMode = cameraMode === 'far' ? 'near' : 'far';
+        camLabelEl.textContent = cameraMode === 'far' ? 'JAUH' : 'DEKAT';
+      });
+      document.getElementById('btn-pause').addEventListener('click', (e) => { e.stopPropagation(); togglePause(state === STATE.PLAYING); });
+      document.getElementById('btn-resume').addEventListener('click', () => togglePause(false));
+      document.getElementById('btn-restart-pause').addEventListener('click', startGame);
+      document.getElementById('btn-start').addEventListener('click', startGame);
+      document.getElementById('btn-restart').addEventListener('click', startGame);
+
+      function togglePause(pause) {
+        if (pause) {
+          state = STATE.PAUSED;
+          pauseScreenEl.classList.remove('hidden');
+        } else {
+          state = STATE.PLAYING;
+          pauseScreenEl.classList.add('hidden');
+        }
+      }
+
+      // =================================================================
+      // 11. RESET & START GAME
+      // =================================================================
+      function clearGroupArray(arr) {
+        arr.forEach((item) => scene.remove(item.mesh));
+        arr.length = 0;
+      }
+
+      // ---- KAMERA TAMPAK BELAKANG ----
+      const camLook = new THREE.Vector3();
+      const camPos = new THREE.Vector3();
+      const lookPos = new THREE.Vector3();
+      function updateBackCamera(k) {
+        const p = playerMesh.position;
+        const portrait = camera.aspect < 1;
+        const follow = portrait ? 0.92 : 0.65; // layar tegak: kamera mengikuti lebih rapat
+        const dist = (cameraMode === 'far' ? 10.5 : 7) * (portrait ? 1.25 : 1);
+        camPos.set(p.x - dist, p.y * 0.8 + (cameraMode === 'far' ? 2.6 : 1.7), p.z * follow);
+        lookPos.set(p.x + 10, p.y * 0.8 + 0.2, p.z * follow);
+        camera.position.lerp(camPos, k);
+        camLook.lerp(lookPos, k);
+        camera.lookAt(camLook);
+      }
+
+      // Cincin panduan: menunjukkan jalur lurus di depan ikan
+      const guide = new THREE.Group();
+      [4.5, 9].forEach((d, i) => {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.62, 0.7, 40),
+          new THREE.MeshBasicMaterial({ color: 0xbdf4ff, transparent: true, opacity: 0.3 - i * 0.12, side: THREE.DoubleSide, depthWrite: false })
+        );
+        ring.rotation.y = Math.PI / 2;
+        ring.position.x = d;
+        guide.add(ring);
+      });
+      guide.visible = false;
+      scene.add(guide);
+
+      // Dekorasi dipindah ke kiri & kanan jalur saat bermain, dikembalikan di menu
+      function setBackScenery(back) {
+        [seabedProps.map((p) => p.obj), bgFish].forEach((list) => list.forEach((o, i) => {
+          if (o.userData.homeZ === undefined) o.userData.homeZ = o.position.z;
+          o.position.z = back && i % 2 ? -o.userData.homeZ : o.userData.homeZ;
+        }));
+        godRays.forEach((ray, i) => {
+          if (!ray.userData.home) ray.userData.home = ray.position.clone();
+          ray.rotation.y = back ? -Math.PI / 2 : 0;
+          ray.position.copy(ray.userData.home);
+          if (back) ray.position.z = (i % 2 ? 1 : -1) * (7 + (i % 3) * 3);
+        });
+      }
+
+      function startGame() {
+        sfx.unlock();
+        clearGroupArray(coins);
+        clearGroupArray(sharks);
+        clearGroupArray(whales);
+        clearGroupArray(pearls);
+        clearGroupArray(torpedoes);
+        clearGroupArray(bossProjectiles);
+        clearGroupArray(particles);
+        if (bossObj) {
+          scene.remove(bossObj.mesh);
+          scene.remove(bossObj.teleLine);
+          bossObj = null;
+        }
+
+        score = 0;
+        lives = 3;
+        combo = 0;
+        comboTimer = 0;
+        playTime = 0;
+        speedMultiplier = 1.0;
+        dashCooldown = 0;
+        dashActiveTimer = 0;
+        invulnTimer = 0;
+        bossWave = 0;
+        nextBossScore = 180;
+        bossWait = 0;
+        coinTimer = 0.6;
+        sharkTimer = 1.4;
+        whaleTimer = 8.0;
+        eatenSeq = null;
+        resetFx();
+
+        playerMesh.position.set(-4.2, 0, 0);
+        playerMesh.rotation.set(0, 0, 0);
+        playerMesh.scale.setScalar(1);
+        playerMesh.visible = true;
+        playerMesh.userData.shield.visible = false;
+        targetPos.x = -4.2; targetPos.y = 0; targetPos.z = 0;
+        playerVel.x = 0; playerVel.y = 0; playerVel.z = 0;
+        setBackScenery(true);
+        updateBackCamera(1);
+
+        startScreenEl.classList.add('hidden');
+        pauseScreenEl.classList.add('hidden');
+        gameOverScreenEl.classList.add('hidden');
+        bossHudEl.classList.add('hidden');
+        hudEl.classList.remove('hidden');
+        dashWidgetEl.classList.remove('hidden');
+
+        state = STATE.PLAYING;
+        updateHUD();
+      }
+
+      // =================================================================
+      // PENGATURAN GRAFIK, PILIH IKAN & MENU
+      // =================================================================
+      const presets = {
+        low:  { ratio: 0.85, shadows: false, snow: 0,   rays: 3, lights: false, school: 2 },
+        mid:  { ratio: 1.25, shadows: false, snow: 220, rays: 6, lights: true,  school: 3 },
+        high: { ratio: 2,    shadows: true,  snow: 550, rays: 9, lights: true,  school: 4 }
+      };
+
+      let ready = false;
+      function applyGraphics(level) {
+        graphicsLevel = level;
+        const q = presets[level];
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.ratio));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = q.shadows;
+        sunLight.castShadow = q.shadows;
+        [playerLight, glowLight, bossLight].forEach((l) => { l.visible = q.lights; });
+        godRays.forEach((r, i) => { r.visible = i < q.rays; });
+        marineSnow.geometry.setDrawRange(0, q.snow);
+        bgFish.forEach((f) => { f.visible = f.userData.school < q.school; });
+        scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+        if (ready) setParticleDetail(level);
+        ['low', 'mid', 'high'].forEach((k) => ['s', 'p'].forEach((p) => document.getElementById(`${p}-${k}`).classList.toggle('on', k === level)));
+        try { localStorage.setItem('makan_ikan_grafik', level); } catch (e) {}
+      }
+
+      function chooseFish(id) {
+        if (id !== fishType) {
+          const next = buildPlayerFish(id);
+          next.position.copy(playerMesh.position);
+          scene.remove(playerMesh);
+          playerMesh = next;
+          scene.add(playerMesh);
+          fishType = id;
+          try { localStorage.setItem('makan_ikan_jenis', id); } catch (e) {}
+        }
+        Object.keys(fishTypes).forEach((k) => document.getElementById(`fish-${k}`).classList.toggle('on', k === fishType));
+      }
+
+      function goToMenu() {
+        startGame(); // bersihkan arena
+        state = STATE.MENU;
+        setBackScenery(false);
+        guide.visible = false;
+        hudEl.classList.add('hidden');
+        dashWidgetEl.classList.add('hidden');
+        comboBadgeEl.classList.add('hidden');
+        bossBannerEl.classList.add('hidden');
+        startScreenEl.classList.remove('hidden');
+      }
+
+      ['low', 'mid', 'high'].forEach((k) => ['s', 'p'].forEach((p) => document.getElementById(`${p}-${k}`).addEventListener('click', () => applyGraphics(k))));
+      Object.keys(fishTypes).forEach((k) => document.getElementById(`fish-${k}`).addEventListener('click', () => chooseFish(k)));
+      document.getElementById('btn-menu-pause').addEventListener('click', goToMenu);
+      document.getElementById('btn-menu-over').addEventListener('click', goToMenu);
+      chooseFish(fishType);
+      applyGraphics(graphicsLevel);
+      ready = true;
+
+      // =================================================================
+      // EFEK KENA SERANG, NAIK LEVEL & PARTIKEL LINGKUNGAN
+      // =================================================================
+      let level = 1;
+      let bossFlash = 0;
+      let hitFlash = 0;
+      const effects = [];
+      const hitFlashEl = document.getElementById('hit-flash');
+      const levelBannerEl = document.getElementById('level-banner');
+      const levelTextEl = document.getElementById('level-text');
+      const hudLevelEl = document.getElementById('hud-level');
+
+      const ringTex = canvasTexture(128, 128, (ctx) => {
+        ctx.strokeStyle = 'rgba(255,255,255,1)';
+        ctx.lineWidth = 7;
+        ctx.shadowColor = '#fff';
+        ctx.shadowBlur = 9;
+        ctx.beginPath();
+        ctx.arc(64, 64, 50, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      function addEffect(map, color, pos, life, from, to, vx = 0, vy = 0, additive = true) {
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+          map, color, transparent: true, depthWrite: false, depthTest: false,
+          blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
+        }));
+        sprite.position.copy(pos);
+        sprite.scale.set(from, from, 1);
+        scene.add(sprite);
+        effects.push({ sprite, life, max: life, from, to, vx, vy });
+      }
+
+      function sprayEffect(pos, color, count, speed, size, map = softDot) {
+        const total = graphicsLevel === 'low' ? Math.ceil(count * 0.5) : count;
+        for (let i = 0; i < total; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const v = speed * (0.35 + Math.random() * 0.65);
+          addEffect(map, color, pos, 0.4 + Math.random() * 0.5, size, size * 0.3, Math.cos(a) * v, Math.sin(a) * v, map !== bubbleSprite);
+        }
+      }
+
+      function floatText(worldPos, text, color) {
+        const p = worldPos.clone().project(camera);
+        const el = document.createElement('div');
+        el.className = 'float-text';
+        el.textContent = text;
+        el.style.color = color;
+        el.style.left = `${(p.x * 0.5 + 0.5) * window.innerWidth}px`;
+        el.style.top = `${(-p.y * 0.5 + 0.5) * window.innerHeight}px`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 950);
+      }
+
+      function hitEffect(pos) {
+        hitFlash = 1;
+        addEffect(ringTex, 0xffffff, pos, 0.45, 0.8, 7);
+        addEffect(softDot, 0xff5a3c, pos, 0.25, 3.5, 1);
+        sprayEffect(pos, 0xff4a35, 18, 9, 0.45);
+        sprayEffect(pos, 0xeaffff, 16, 5, 0.5, bubbleSprite);
+        if (navigator.vibrate) navigator.vibrate(120);
+      }
+
+      function pickupEffect(pos, points, isGem) {
+        const color = isGem ? 0x5ffff0 : 0xffd45a;
+        addEffect(ringTex, color, pos, 0.35, 0.5, 2.6);
+        sprayEffect(pos, color, isGem ? 10 : 6, 5, 0.3);
+        floatText(pos, `+${points}`, isGem ? '#8ffff2' : '#ffe083');
+      }
+
+      function bossHitEffect(damage) {
+        if (!bossObj) return;
+        bossFlash = 0.18;
+        const pos = bossObj.mesh.position.clone();
+        pos.x -= 2;
+        pos.z += 1.5;
+        addEffect(ringTex, 0x9ffcff, pos, 0.4, 1, 6);
+        addEffect(softDot, 0xffffff, pos, 0.2, 4, 1);
+        sprayEffect(pos, 0x7ffcf0, 14, 8, 0.45);
+        floatText(pos, `-${damage}`, '#ff9c8a');
+        screenShake = Math.max(screenShake, 0.22);
+      }
+
+      function levelUpEffect() {
+        levelTextEl.textContent = `LEVEL ${level} · ${speedForLevel(level).toFixed(1)}x`;
+        levelBannerEl.classList.remove('show');
+        void levelBannerEl.offsetWidth; // ulangi animasi
+        levelBannerEl.classList.add('show');
+        const pos = playerMesh.position;
+        [0, 1, 2].forEach((i) => addEffect(ringTex, 0xffd36a, pos, 0.6 + i * 0.25, 0.5, 6 + i * 2.5));
+        addEffect(softDot, 0xffc84a, pos, 0.9, 6, 2);
+        sprayEffect(pos, 0xffe29a, 30, 7, 0.42);
+      }
+
+      // Level naik hanya saat boss dikalahkan; kecepatan ikut naik
+      const speedForLevel = (n) => Math.min(2.4, 1 + (n - 1) * 0.2);
+
+      function levelUp() {
+        level++;
+        speedMultiplier = speedForLevel(level);
+        hudLevelEl.textContent = level;
+        levelUpEffect();
+        updateHUD();
+      }
+
+      // --- Partikel lingkungan ---
+      function field(count, options, area) {
+        const pts = makePoints(count, new THREE.PointsMaterial(Object.assign({ transparent: true, depthWrite: false }, options)));
+        const p = pts.geometry.attributes.position;
+        for (let i = 0; i < count; i++) p.setXYZ(i, (Math.random() - 0.5) * 48, area[0] + Math.random() * (area[1] - area[0]), -9 + Math.random() * 13);
+        return pts;
+      }
+      const plankton = field(130, { map: softDot, color: 0x7dffd8, size: 0.2, opacity: 0.8, blending: THREE.AdditiveBlending }, [-6, 7]);
+      const sandDust = field(220, { map: softDot, color: 0xd8c49a, size: 0.16, opacity: 0.45 }, [-8, -5]);
+      const debris = field(60, { map: softDot, color: 0x8faa4a, size: 0.22, opacity: 0.7 }, [-7, 8]);
+      const vents = field(90, { map: bubbleSprite, color: 0xffffff, size: 0.34, opacity: 0.75 }, [-8, 8]);
+      const ventX = [-13, -2, 11];
+      {
+        const p = vents.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) p.setX(i, ventX[i % 3]);
+      }
+
+      function setParticleDetail(q) {
+        const k = q === 'low' ? 0.35 : (q === 'mid' ? 0.65 : 1);
+        [plankton, sandDust, debris, vents].forEach((pts) => pts.geometry.setDrawRange(0, Math.round(pts.geometry.attributes.position.count * k)));
+      }
+
+      function drift(pts, dt, speedX, speedY, wobble, low, high) {
+        const p = pts.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          let x = p.getX(i) - speedX * (0.6 + (i % 5) * 0.2) * dt;
+          let y = p.getY(i) + (speedY * (0.6 + (i % 4) * 0.25) + Math.sin(elapsed * 1.5 + i) * wobble) * dt;
+          if (x < -24) x += 48;
+          if (y > high) y = low;
+          if (y < low) y = high;
+          p.setX(i, x);
+          p.setY(i, y);
+        }
+        p.needsUpdate = true;
+      }
+
+      function updateFx(dt) {
+        const flow = state === STATE.PLAYING ? speedMultiplier : 0.5;
+        drift(plankton, dt, 0.5 * flow, 0.05, 0.35, -6, 7);
+        drift(sandDust, dt, 1.6 * flow, 0.04, 0.2, -8, -5);
+        drift(debris, dt, 1.1 * flow, -0.3, 0.45, -7, 8);
+        plankton.material.opacity = 0.6 + Math.sin(elapsed * 2.3) * 0.25;
+        const p = vents.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          let y = p.getY(i) + (2 + (i % 3) * 0.4) * dt;
+          if (y > 9) y = -8;
+          p.setY(i, y);
+          p.setX(i, ventX[i % 3] + Math.sin(y * 1.7 + i) * 0.3);
+        }
+        p.needsUpdate = true;
+
+        for (let i = effects.length - 1; i >= 0; i--) {
+          const e = effects[i];
+          e.life -= dt;
+          if (e.life <= 0) {
+            scene.remove(e.sprite);
+            e.sprite.material.dispose();
+            effects.splice(i, 1);
+            continue;
+          }
+          const k = 1 - e.life / e.max;
+          const size = e.from + (e.to - e.from) * (1 - (1 - k) * (1 - k));
+          e.sprite.scale.set(size, size, 1);
+          e.sprite.position.x += e.vx * dt;
+          e.sprite.position.y += e.vy * dt;
+          e.vx *= 1 - 2.5 * dt;
+          e.vy *= 1 - 2.5 * dt;
+          e.sprite.material.opacity = 1 - k;
+        }
+
+        hitFlash = Math.max(0, hitFlash - dt * 1.8);
+        hitFlashEl.style.opacity = hitFlash;
+
+        // Boss berkedip putih saat terkena torpedo
+        bossFlash = Math.max(0, bossFlash - dt);
+        if (bossObj) {
+          const glow = bossFlash > 0 ? 2.6 : 1;
+          bossObj.mesh.traverse((o) => { if (o.isMesh) o.material.color.setScalar(glow); });
+        }
+      }
+
+      function resetFx() {
+        effects.forEach((e) => { scene.remove(e.sprite); e.sprite.material.dispose(); });
+        effects.length = 0;
+        level = 1;
+        hitFlash = 0;
+        bossFlash = 0;
+        hitFlashEl.style.opacity = 0;
+        hudLevelEl.textContent = 1;
+        levelBannerEl.classList.remove('show');
+      }
+      setParticleDetail(graphicsLevel);
+
+      // =================================================================
+      // MUSIK BOSS
+      // =================================================================
+      const music = { gain: null, step: 0, next: 0, noise: null, on: true };
+      try { music.on = localStorage.getItem('makan_ikan_musik') !== '0'; } catch (e) {}
+      const musicBtn = document.getElementById('btn-music');
+      const showMusicLabel = () => { musicBtn.textContent = `MUSIK: ${music.on ? 'NYALA' : 'MATI'}`; };
+      showMusicLabel();
+      musicBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        music.on = !music.on;
+        showMusicLabel();
+        try { localStorage.setItem('makan_ikan_musik', music.on ? '1' : '0'); } catch (err) {}
+      });
+
+      function musicNote(freq, time, dur, type, vol, endFreq = freq, cutoff = 1200) {
+        const ctx = sfx.ctx;
+        const osc = ctx.createOscillator(), filter = ctx.createBiquadFilter(), env = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, time);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, time + dur);
+        filter.type = 'lowpass';
+        filter.frequency.value = cutoff;
+        env.gain.setValueAtTime(0.001, time);
+        env.gain.exponentialRampToValueAtTime(vol, time + 0.015);
+        env.gain.exponentialRampToValueAtTime(0.001, time + dur);
+        osc.connect(filter); filter.connect(env); env.connect(music.gain);
+        osc.start(time);
+        osc.stop(time + dur + 0.05);
+      }
+
+      function musicHat(time, vol) {
+        const ctx = sfx.ctx;
+        if (!music.noise) {
+          music.noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.1), ctx.sampleRate);
+          const d = music.noise.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), env = ctx.createGain();
+        src.buffer = music.noise;
+        filter.type = 'highpass';
+        filter.frequency.value = 6000;
+        env.gain.setValueAtTime(vol, time);
+        env.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+        src.connect(filter); filter.connect(env); env.connect(music.gain);
+        src.start(time);
+      }
+
+      // Ostinato bass minor + detak drum + gesekan tegang; lebih cepat saat boss marah
+      function playMusicStep(step, time, sixteenth, enraged) {
+        const root = [55, 55, 58.27, 51.91][Math.floor(step / 16) % 4];
+        const semi = [0, 0, 1, 0, 0, 0, 3, 1][step % 8];
+        if (step % 2 === 0) musicNote(root * Math.pow(2, semi / 12), time, sixteenth * 1.7, 'sawtooth', 0.22, undefined, enraged ? 900 : 520);
+        if (step % 4 === 0) musicNote(130, time, 0.16, 'sine', 0.5, 40);
+        if (step % 2 === 1 || enraged) musicHat(time, step % 4 === 3 ? 0.09 : 0.04);
+        if (step % 32 === 0) [4, 4.757, 5.993].forEach((m) => musicNote(root * m, time, sixteenth * 28, 'sawtooth', 0.035, undefined, 1500));
+        if (step % 16 === 14) musicNote(root * 8, time, sixteenth * 2, 'square', 0.05, root * 8.5, 2200);
+      }
+
+      function updateMusic() {
+        const ctx = sfx.ctx;
+        if (!ctx) return;
+        if (!music.gain) {
+          music.gain = ctx.createGain();
+          music.gain.gain.value = 0;
+          music.gain.connect(ctx.destination);
+        }
+        const active = music.on && !!bossObj && !document.hidden && (state === STATE.PLAYING || state === STATE.EATEN);
+        music.gain.gain.setTargetAtTime(active ? 0.55 : 0, ctx.currentTime, active ? 0.4 : 0.12);
+        if (!active) { music.next = 0; if (!bossObj) music.step = 0; return; }
+        const sixteenth = 60 / (bossObj.enraged ? 156 : 128) / 4;
+        if (music.next < ctx.currentTime) music.next = ctx.currentTime + 0.05;
+        while (music.next < ctx.currentTime + 0.2) {
+          playMusicStep(music.step++, music.next, sixteenth, bossObj.enraged);
+          music.next += sixteenth;
+        }
+      }
+
+      // =================================================================
+      // 12. LOOP ANIMASI UTAMA
+      // =================================================================
+      let lastTime = performance.now();
+      const tmpMouthPos = new THREE.Vector3();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        updateMusic();
+
+        if (state === STATE.PAUSED) {
+          renderer.render(scene, camera);
+          return;
+        }
+
+        elapsed += dt;
+        updateAmbience(dt, elapsed);
+        updateFx(dt);
+        sandTex.offset.x += dt * 0.08 * speedMultiplier;
+
+        // Warna latar halus (normal vs boss)
+        scene.background.lerp(bossObj ? BG_BOSS : BG_NORMAL, dt * 1.4);
+
+        // Gerak lingkungan bawah laut
+        seabedProps.forEach((p) => {
+          p.obj.position.x -= p.spd * (state === STATE.PLAYING ? 2.4 * speedMultiplier : 0.8) * dt;
+          if (p.obj.position.x < -30) p.obj.position.x = 30;
+        });
+        kelpBlades.forEach((b) => {
+          b.rotation.z = Math.sin(elapsed * 2.2 + b.userData.phase + b.userData.idx * 0.5) * 0.14;
+        });
+        bgFish.forEach((f) => {
+          f.position.x -= f.userData.spd * dt;
+          f.position.y += Math.sin(elapsed * 2.0 + f.userData.phase) * 0.008;
+          if (f.position.x < -24) f.position.x = 24;
+        });
+
+        // Gelembung naik
+        const bp = bubbleGeo.attributes.position;
+        for (let i = 0; i < bubbleCount; i++) {
+          let y = bp.getY(i) + (1.2 + (i % 4) * 0.35) * dt;
+          if (y > 10) y = -8;
+          bp.setY(i, y);
+        }
+        bp.needsUpdate = true;
+
+        // Animasi Player
+        const pData = playerMesh.userData;
+        swim(playerMesh, dt, elapsed, dashActiveTimer > 0 ? 2.1 : 1 + Math.min(1, Math.hypot(playerVel.x, playerVel.y) * 0.08));
+        
+        
+
+        if (pData.mouthOpenTimer > 0) {
+          pData.mouthOpenTimer -= dt;
+          pData.mouthPivot.rotation.z = -0.38;
+        } else {
+          pData.mouthPivot.rotation.z = THREE.MathUtils.lerp(pData.mouthPivot.rotation.z, 0, 0.2);
+        }
+
+        if (state === STATE.MENU) {
+          playerMesh.position.x = 0;
+          playerMesh.position.y = -6.6 + Math.sin(elapsed * 1.8) * 0.3;
+          playerMesh.scale.setScalar(1.3);
+          playerMesh.rotation.z = Math.cos(elapsed * 1.8) * 0.1;
+          camera.position.lerp(new THREE.Vector3(0, 0.6, 22), dt * 2);
+          camera.lookAt(0, 0, 0);
+        } else if (state === STATE.PLAYING) {
+          playTime += dt;
+          speedMultiplier = speedForLevel(level);
+          if (comboTimer > 0) {
+            comboTimer -= dt;
+            if (comboTimer <= 0) combo = 0;
+          }
+          if (dashCooldown > 0) dashCooldown = Math.max(0, dashCooldown - dt);
+          if (dashActiveTimer > 0) dashActiveTimer = Math.max(0, dashActiveTimer - dt);
+          if (invulnTimer > 0) {
+            invulnTimer = Math.max(0, invulnTimer - dt);
+            pData.shield.visible = true;
+            pData.shield.scale.setScalar(1 + Math.sin(elapsed * 12) * 0.04);
+          } else {
+            pData.shield.visible = false;
+          }
+
+          // Kontrol keyboard
+          const moveSpd = (dashActiveTimer > 0 ? 18 : 11) * dt;
+          if (keys['ArrowUp'] || keys['KeyW']) targetPos.y = Math.min(BOUND_Y, targetPos.y + moveSpd);
+          if (keys['ArrowDown'] || keys['KeyS']) targetPos.y = Math.max(-BOUND_Y, targetPos.y - moveSpd);
+          if (keys['ArrowLeft'] || keys['KeyA']) targetPos.z = Math.max(-BOUND_Z, targetPos.z - moveSpd);
+          if (keys['ArrowRight'] || keys['KeyD']) targetPos.z = Math.min(BOUND_Z, targetPos.z + moveSpd);
+
+          const stiff = dashActiveTimer > 0 ? 260 : 85;
+          const damp = 2 * Math.sqrt(stiff) * 0.92;
+          ['x', 'y', 'z'].forEach((ax) => {
+            playerVel[ax] += ((targetPos[ax] - playerMesh.position[ax]) * stiff - playerVel[ax] * damp) * dt;
+            playerMesh.position[ax] += playerVel[ax] * dt;
+          });
+          const ease = 1 - Math.exp(-dt * 9);
+          playerMesh.rotation.z += (THREE.MathUtils.clamp(playerVel.y * 0.055, -0.5, 0.5) - playerMesh.rotation.z) * ease;
+          playerMesh.rotation.x += (THREE.MathUtils.clamp(playerVel.z * 0.04, -0.35, 0.35) - playerMesh.rotation.x) * ease;
+          playerMesh.rotation.y += (THREE.MathUtils.clamp(-playerVel.z * 0.05, -0.45, 0.45) - playerMesh.rotation.y) * ease;
+
+          // Spawn Boss berdasarkan skor
+          if (!bossObj && bossWait > 0) bossWait -= dt;
+          if (!bossObj && score >= nextBossScore && bossWait <= 0) spawnBoss();
+
+          // Timers spawn
+          coinTimer -= dt;
+          if (coinTimer <= 0) { spawnCoin(); coinTimer = Math.max(0.45, 0.95 / speedMultiplier); }
+
+          if (!bossObj) {
+            sharkTimer -= dt;
+            if (sharkTimer <= 0) { spawnShark(); sharkTimer = Math.max(0.95, 2.0 / speedMultiplier); }
+            whaleTimer -= dt;
+            if (whaleTimer <= 0) { spawnWhale(); whaleTimer = Math.max(5.5, 9.5 / speedMultiplier); }
+          } else {
+            pearlTimer -= dt;
+            if (pearlTimer <= 0) { spawnPearl(); pearlTimer = 1.6; }
+          }
+
+          // Cek panik saat dekat predator
+          let nearPredator = false;
+
+          // Update Koin
+          for (let i = coins.length - 1; i >= 0; i--) {
+            const c = coins[i];
+            c.mesh.position.x -= c.speed * speedMultiplier * dt;
+            c.mesh.rotation.y += dt * 2.2;
+            if (c.mesh.position.distanceTo(playerMesh.position) < 1.55) {
+              combo++;
+              comboTimer = 2.6;
+              const pts = (c.isGem ? 25 : 10) * Math.min(4, Math.max(1, Math.floor(combo / 3) + 1));
+              addScore(pts);
+              sfx.playCoin(c.isGem);
+              pickupEffect(c.mesh.position, pts, c.isGem);
+              pData.mouthOpenTimer = 0.22;
+              burstParticles(c.mesh.position, c.isGem ? 0x00f5d4 : 0xffd166, 7);
+              scene.remove(c.mesh);
+              coins.splice(i, 1);
+            } else if (c.mesh.position.x < -22) {
+              scene.remove(c.mesh);
+              coins.splice(i, 1);
+            }
+          }
+
+          // Update Mutiara Energi Plasma saat Boss Fight
+          for (let i = pearls.length - 1; i >= 0; i--) {
+            const p = pearls[i];
+            p.mesh.position.x -= p.speed * dt;
+            p.mesh.scale.setScalar(1 + Math.sin(elapsed * 8) * 0.15);
+            if (p.mesh.position.distanceTo(playerMesh.position) < 1.6) {
+              sfx.playLaser();
+              burstParticles(p.mesh.position, 0xff4d8d, 8);
+              const torp = new THREE.Mesh(
+                new THREE.SphereGeometry(0.22, 16, 12),
+                new THREE.MeshBasicMaterial({ color: 0xd9fffb })
+              );
+              torp.add(glowSprite(0x2fe6d6, 1.8, 0.8));
+              torp.position.copy(playerMesh.position);
+              scene.add(torp);
+              torpedoes.push({ mesh: torp, speed: 20 });
+              scene.remove(p.mesh);
+              pearls.splice(i, 1);
+            } else if (p.mesh.position.x < -22) {
+              scene.remove(p.mesh);
+              pearls.splice(i, 1);
+            }
+          }
+
+          // Update Torpedo homing ke Boss
+          for (let i = torpedoes.length - 1; i >= 0; i--) {
+            const t = torpedoes[i];
+            if (bossObj) {
+              const dir = bossObj.mesh.position.clone().sub(t.mesh.position).normalize();
+              t.mesh.position.addScaledVector(dir, t.speed * dt);
+              if (t.mesh.position.distanceTo(bossObj.mesh.position) < bossObj.mesh.userData.radius + 0.8) {
+                damageBoss(22);
+                scene.remove(t.mesh);
+                torpedoes.splice(i, 1);
+                continue;
+              }
+            } else {
+              t.mesh.position.x += t.speed * dt;
+            }
+            if (t.mesh.position.x > 26) {
+              scene.remove(t.mesh);
+              torpedoes.splice(i, 1);
+            }
+          }
+
+          // Update Hiu
+          for (let i = sharks.length - 1; i >= 0; i--) {
+            const s = sharks[i];
+            s.mesh.position.x -= s.speed * speedMultiplier * dt;
+            swim(s.mesh, dt, elapsed);
+            s.mesh.userData.lowerJawPivot.rotation.z = -0.13 + Math.sin(elapsed * 2.4 + i) * 0.07;
+            const dist = s.mesh.position.distanceTo(playerMesh.position);
+            if (dist < 4.5) nearPredator = true;
+            if (dist < s.mesh.userData.radius + 0.65 && invulnTimer <= 0) {
+              triggerBeingEaten(s.mesh, 'shark');
+            }
+            if (s.mesh.position.x < -24) {
+              scene.remove(s.mesh);
+              sharks.splice(i, 1);
+            }
+          }
+
+          // Update Paus + Suction Vortex
+          for (let i = whales.length - 1; i >= 0; i--) {
+            const w = whales[i];
+            w.mesh.position.x -= w.speed * speedMultiplier * dt;
+            swim(w.mesh, dt, elapsed);
+            w.mesh.userData.vortexGroup.rotation.x += dt * 4.2;
+
+            w.mesh.userData.mouthAnchor.getWorldPosition(tmpMouthPos);
+            const dMouth = tmpMouthPos.distanceTo(playerMesh.position);
+            if (dMouth < 6.8 && playerMesh.position.x < tmpMouthPos.x && invulnTimer <= 0) {
+              nearPredator = true;
+              const pull = (1 - dMouth / 6.8) * 3.8 * dt;
+              const dir = tmpMouthPos.clone().sub(playerMesh.position).normalize();
+              playerMesh.position.addScaledVector(dir, pull);
+            }
+            if (w.mesh.position.distanceTo(playerMesh.position) < w.mesh.userData.radius + 0.5 && invulnTimer <= 0) {
+              triggerBeingEaten(w.mesh, 'whale');
+            }
+            if (w.mesh.position.x < -26) {
+              scene.remove(w.mesh);
+              whales.splice(i, 1);
+            }
+          }
+
+          // Update Boss AI
+          if (bossObj) {
+            const b = bossObj;
+            swim(b.mesh, dt, elapsed, b.phase === 'lunge' ? 2 : (b.enraged ? 1.35 : 1));
+            if (b.mesh.userData.vortexGroup) b.mesh.userData.vortexGroup.rotation.x += dt * (b.enraged ? 6.5 : 4.5);
+
+            if (b.phase === 'intro') {
+              b.mesh.position.x = THREE.MathUtils.lerp(b.mesh.position.x, 7.6, 2.4 * dt);
+              b.phaseTimer -= dt;
+              if (b.phaseTimer <= 0) b.phase = 'idle';
+            } else if (b.phase === 'idle') {
+              b.mesh.position.y = THREE.MathUtils.lerp(b.mesh.position.y, playerMesh.position.y * 0.7, 2.0 * dt);
+              b.mesh.position.z = THREE.MathUtils.lerp(b.mesh.position.z, playerMesh.position.z * 0.7, 2.0 * dt);
+              b.attackCooldown -= dt * (b.enraged ? 1.45 : 1.0) * Math.sqrt(speedMultiplier);
+              if (b.attackCooldown <= 0) {
+                const r = Math.random();
+                if (r < 0.35) {
+                  b.phase = 'telegraph'; b.phaseTimer = 0.75;
+                  b.teleLine.position.y = b.mesh.position.y;
+                  b.teleLine.position.z = b.mesh.position.z;
+                  b.teleLine.material.opacity = 0.18;
+                } else if (r < 0.72) {
+                  // Sonar / Proyektil
+                  const count = b.enraged ? 5 : 3;
+                  const sPos = new THREE.Vector3();
+                  (b.mesh.userData.sonarAnchor || b.mesh.userData.mouthAnchor).getWorldPosition(sPos);
+                  for (let k = 0; k < count; k++) {
+                    const vz = (k - (count - 1) / 2) * 1.9; // kipas menyebar ke kiri-kanan
+                    const proj = new THREE.Mesh(
+                      b.type === 'orca' ? new THREE.TorusGeometry(0.55, 0.05, 10, 40) : new THREE.SphereGeometry(0.24, 16, 12),
+                      new THREE.MeshBasicMaterial({ color: b.enraged ? 0xff7a62 : 0xbdf4ff, transparent: true, opacity: 0.8 })
+                    );
+                    proj.add(glowSprite(b.enraged ? 0xff4a32 : 0x4fd8ff, 1.5, 0.45));
+                    if (b.type === 'orca') proj.rotation.y = Math.PI / 2;
+                    proj.position.copy(sPos);
+                    scene.add(proj);
+                    bossProjectiles.push({ mesh: proj, vx: -(10.8 + (b.enraged ? 3.5 : 0)) * Math.sqrt(speedMultiplier), vy: 0, vz });
+                  }
+                  sfx.playSonar();
+                  b.attackCooldown = 2.1;
+                } else {
+                  b.phase = 'suction'; b.phaseTimer = 1.9;
+                }
+              }
+            } else if (b.phase === 'telegraph') {
+              b.phaseTimer -= dt;
+              if (b.phaseTimer <= 0) {
+                b.teleLine.material.opacity = 0;
+                b.phase = 'lunge';
+              }
+            } else if (b.phase === 'lunge') {
+              b.mesh.position.x -= (b.enraged ? 24 : 18) * dt;
+              if (b.mesh.position.x < -14) {
+                b.phase = 'return';
+              }
+            } else if (b.phase === 'return') {
+              b.mesh.position.x = THREE.MathUtils.lerp(b.mesh.position.x, 7.6, 2.8 * dt);
+              if (Math.abs(b.mesh.position.x - 7.6) < 0.4) {
+                b.phase = 'idle';
+                b.attackCooldown = 1.4;
+              }
+            } else if (b.phase === 'suction') {
+              b.phaseTimer -= dt;
+              b.mesh.userData.lowerJawPivot.rotation.z = -0.65;
+              b.mesh.userData.mouthAnchor.getWorldPosition(tmpMouthPos);
+              const dir = tmpMouthPos.clone().sub(playerMesh.position).normalize();
+              if (invulnTimer <= 0) playerMesh.position.addScaledVector(dir, 3.6 * dt);
+              if (b.phaseTimer <= 0) {
+                b.mesh.userData.lowerJawPivot.rotation.z = -0.15;
+                b.phase = 'idle';
+                b.attackCooldown = 1.6;
+              }
+            }
+
+            // Saat mundur, boss datang dari belakang kamera (tak terlihat), jadi tidak melukai
+            if (b.phase !== 'return' && b.mesh.position.distanceTo(playerMesh.position) < b.mesh.userData.radius + 0.55 && invulnTimer <= 0) {
+              triggerBeingEaten(b.mesh, b.type);
+            }
+          }
+
+          // Update proyektil Boss
+          for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+            const p = bossProjectiles[i];
+            p.mesh.position.x += p.vx * dt;
+            p.mesh.position.y += p.vy * dt;
+            p.mesh.position.z += p.vz * dt;
+            if (p.mesh.position.distanceTo(playerMesh.position) < 1.1 && invulnTimer <= 0) {
+              triggerBeingEaten(bossObj ? bossObj.mesh : p.mesh, bossObj ? bossObj.type : 'shark');
+              scene.remove(p.mesh);
+              bossProjectiles.splice(i, 1);
+            } else if (p.mesh.position.x < -22) {
+              scene.remove(p.mesh);
+              bossProjectiles.splice(i, 1);
+            }
+          }
+
+          pData.panic = nearPredator;
+          updateHUD();
+
+          // Kamera tampak belakang
+          guide.visible = true;
+          guide.position.copy(playerMesh.position);
+          updateBackCamera(1 - Math.exp(-dt * 7));
+          if (screenShake > 0) {
+            camera.position.y += (Math.random() - 0.5) * screenShake;
+            camera.position.z += (Math.random() - 0.5) * screenShake;
+            screenShake = Math.max(0, screenShake - dt * 1.4);
+          }
+
+        } else if (state === STATE.EATEN && eatenSeq) {
+          eatenSeq.t += eatenSeq.t < 0.12 ? dt * 0.3 : dt; // jeda singkat saat benturan
+          const pr = eatenSeq.predator;
+          pr.userData.mouthAnchor.getWorldPosition(tmpMouthPos);
+
+          if (eatenSeq.t < 0.75) {
+            const k = eatenSeq.t / 0.75;
+            playerMesh.position.lerpVectors(eatenSeq.startPos, tmpMouthPos, k);
+            playerMesh.rotation.z += dt * 5;
+            playerMesh.scale.setScalar(Math.max(0.1, 1 - k * 0.85));
+            pr.userData.lowerJawPivot.rotation.z = -0.58 * Math.sin(k * Math.PI);
+            guide.visible = false;
+            camera.position.lerp(new THREE.Vector3(tmpMouthPos.x - 8, tmpMouthPos.y + 2.5, tmpMouthPos.z + 6), dt * 4);
+            camLook.lerp(tmpMouthPos, Math.min(1, dt * 8));
+            camera.lookAt(camLook);
+          } else {
+            playerMesh.visible = false;
+            const bScale = pr.userData.baseBellyScale;
+            const bulge = 1 + Math.sin(Math.min(1, (eatenSeq.t - 0.75) / 0.5) * Math.PI) * 0.38;
+            if (pr.userData.bellyMesh) {
+              pr.userData.bellyMesh.scale.set(bScale.x, bScale.y * bulge, bScale.z * bulge);
+            }
+            if (!eatenSeq.burped && eatenSeq.t > 1.0) {
+              eatenSeq.burped = true;
+              sfx.playBurp();
+              burstParticles(tmpMouthPos, 0xe0faff, 14);
+            }
+            if (eatenSeq.t >= 1.65) {
+              if (pr.userData.bellyMesh) pr.userData.bellyMesh.scale.copy(bScale);
+              if (lives > 0) {
+                playerMesh.visible = true;
+                playerMesh.scale.setScalar(1);
+                playerMesh.position.set(-4.2, 0, 0);
+                targetPos.x = -4.2; targetPos.y = 0; targetPos.z = 0;
+                playerVel.x = 0; playerVel.y = 0; playerVel.z = 0;
+                invulnTimer = 2.6;
+                state = STATE.PLAYING;
+              } else {
+                state = STATE.GAMEOVER;
+                goCauseEl.textContent = eatenSeq.cause;
+                goScoreEl.textContent = Math.floor(score);
+                goBestEl.textContent = bestScore;
+                gameOverScreenEl.classList.remove('hidden');
+                hudEl.classList.add('hidden');
+                dashWidgetEl.classList.add('hidden');
+              }
+              eatenSeq = null;
+            }
+          }
+        }
+
+        // Update partikel
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.material.opacity = Math.max(0, p.life * 2);
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            p.mesh.material.dispose();
+            particles.splice(i, 1);
+          }
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.addEventListener('load', () => {
+        hudBestEl.textContent = bestScore;
+        lastTime = performance.now();
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+
+</html>

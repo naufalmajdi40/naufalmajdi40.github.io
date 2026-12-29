@@ -26,8 +26,20 @@ const game = [
     {
         title: "Typing JS 3d",
         desc: "game typing js ",
-        icon: "assets/typingjs.png",
+        icon: "assets/typingjs3d.png",
         link: "typingjs3d/index.html"
+    },
+    {
+        title: "Fish 3d",
+        desc: "simulasi menjadi ikan",
+        icon: "assets/3dfish.png",
+        link: "fish3dfront/index.html"
+    },
+    {
+        title: "Flappy Bird 3d",
+        desc: "thid person flappy bird",
+        icon: "assets/3dflappy.png",
+        link: "flappybird3dfront/index.html"
     },
 ]
 const software = [
