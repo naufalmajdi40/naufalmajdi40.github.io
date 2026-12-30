@@ -3,234 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Flappy Bird 3D - Behind View & Full Environment</title>
+  <title>Flappy Walet 3D — Photoreal</title>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      user-select: none;
-    }
-
-    body {
-      overflow: hidden;
-      background: #87ceeb;
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      color: #fff;
-    }
-
-    canvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-    }
-
-    #ui {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: 20px;
-    }
-
-    .hud-top {
-      width: 100%;
-      max-width: 960px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-    }
-
-    .score-box {
-      text-align: center;
-      background: rgba(0, 0, 0, 0.3);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 16px;
-      padding: 10px 22px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-    }
-
-    .score-label {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 1.5px;
-      opacity: 0.85;
-    }
-
-    #score {
-      font-size: 42px;
-      font-weight: 800;
-      line-height: 1.05;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
-    }
-
-    .icon-btn {
-      pointer-events: auto;
-      background: rgba(0, 0, 0, 0.35);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      color: #fff;
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.15s, background 0.2s;
-    }
-
-    .icon-btn:hover {
-      background: rgba(0, 0, 0, 0.55);
-      transform: translateY(-1px);
-    }
-
-    .panel {
-      pointer-events: auto;
-      background: rgba(15, 23, 42, 0.65);
-      backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 22px;
-      padding: 28px 32px;
-      text-align: center;
-      max-width: 440px;
-      width: 92%;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
-    }
-
-    .panel h1 {
-      font-size: 30px;
-      font-weight: 800;
-      margin-bottom: 6px;
-      letter-spacing: 0.5px;
-    }
-
-    .subtitle {
-      font-size: 13px;
-      opacity: 0.85;
-      margin-bottom: 18px;
-    }
-
-    .bird-selector {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin: 14px 0 20px;
-    }
-
-    .bird-option {
-      background: rgba(255, 255, 255, 0.1);
-      border: 2px solid transparent;
-      border-radius: 14px;
-      padding: 10px 6px;
-      color: #fff;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .bird-option:hover {
-      background: rgba(255, 255, 255, 0.2);
-      transform: translateY(-2px);
-    }
-
-    .bird-option.active {
-      border-color: #fbbf24;
-      background: rgba(251, 191, 36, 0.22);
-      box-shadow: 0 0 16px rgba(251, 191, 36, 0.35);
-    }
-
-    .swatch {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.7);
-      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
-    }
-
-    .stats-row {
-      display: flex;
-      justify-content: center;
-      gap: 16px;
-      margin-bottom: 18px;
-    }
-
-    .stat-pill {
-      background: rgba(255, 255, 255, 0.12);
-      border-radius: 12px;
-      padding: 8px 16px;
-      min-width: 110px;
-    }
-
-    .stat-pill .val {
-      font-size: 22px;
-      font-weight: 800;
-    }
-
-    .badge-new {
-      display: inline-block;
-      background: #f59e0b;
-      color: #111827;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 99px;
-      margin-left: 6px;
-      vertical-align: middle;
-    }
-
-    .btn-primary {
-      background: linear-gradient(135deg, #f59e0b, #ea580c);
-      border: none;
-      color: #fff;
-      font-size: 16px;
-      font-weight: 700;
-      padding: 13px 32px;
-      border-radius: 14px;
-      cursor: pointer;
-      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.45);
-      transition: transform 0.15s, filter 0.2s;
-      width: 100%;
-    }
-
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      filter: brightness(1.08);
-    }
-
-    .btn-link {
-      margin-top: 12px;
-      background: none;
-      border: none;
-      color: rgba(255, 255, 255, 0.7);
-      font-size: 12px;
-      cursor: pointer;
-      text-decoration: underline;
-    }
-
-    .btn-link:hover {
-      color: #fff;
-    }
-
-    .controls-hint {
-      font-size: 12px;
-      background: rgba(0, 0, 0, 0.3);
-      backdrop-filter: blur(6px);
-      padding: 8px 16px;
-      border-radius: 99px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-    }
-
-    .hidden {
-      display: none !important;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body { overflow: hidden; background: #87ceeb; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #fff; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    #ui { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 20px; }
+    .hud-top { width: 100%; max-width: 960px; display: flex; justify-content: space-between; align-items: flex-start; }
+    .hud-right { display: flex; gap: 10px; align-items: center; }
+    .score-box { text-align: center; background: rgba(0,0,0,0.3); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.2); border-radius: 16px; padding: 10px 22px; box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+    .score-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; opacity: 0.85; }
+    #score { font-size: 42px; font-weight: 800; line-height: 1.05; text-shadow: 0 2px 10px rgba(0,0,0,0.4); }
+    .icon-btn { pointer-events: auto; background: rgba(0,0,0,0.35); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.25); color: #fff; border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer; transition: transform 0.15s, background 0.2s; }
+    .icon-btn:hover { background: rgba(0,0,0,0.55); transform: translateY(-1px); }
+    .panel { pointer-events: auto; background: rgba(15,23,42,0.65); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.22); border-radius: 22px; padding: 28px 32px; text-align: center; max-width: 440px; width: 92%; box-shadow: 0 20px 50px rgba(0,0,0,0.4); }
+    .panel h1 { font-size: 30px; font-weight: 800; margin-bottom: 6px; letter-spacing: 0.5px; }
+    .subtitle { font-size: 13px; opacity: 0.85; margin-bottom: 18px; line-height: 1.5; }
+    .stats-row { display: flex; justify-content: center; gap: 16px; margin-bottom: 18px; }
+    .stat-pill { background: rgba(255,255,255,0.12); border-radius: 12px; padding: 8px 16px; min-width: 110px; }
+    .stat-pill .val { font-size: 22px; font-weight: 800; }
+    .badge-new { display: inline-block; background: #f59e0b; color: #111827; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 99px; margin-left: 6px; vertical-align: middle; }
+    .btn-primary { background: linear-gradient(135deg, #f59e0b, #ea580c); border: none; color: #fff; font-size: 16px; font-weight: 700; padding: 13px 32px; border-radius: 14px; cursor: pointer; box-shadow: 0 8px 20px rgba(234,88,12,0.45); transition: transform 0.15s, filter 0.2s; width: 100%; }
+    .btn-primary:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    .btn-link { margin-top: 12px; background: none; border: none; color: rgba(255,255,255,0.7); font-size: 12px; cursor: pointer; text-decoration: underline; }
+    .btn-link:hover { color: #fff; }
+    .controls-hint { font-size: 12px; background: rgba(0,0,0,0.3); backdrop-filter: blur(6px); padding: 8px 16px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.15); }
+    .hidden { display: none !important; }
+    .chapter-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; }
+    .chapter-btn { pointer-events: auto; background: linear-gradient(135deg, #f59e0b, #ea580c); border: none; color: #fff; border-radius: 14px; padding: 14px 10px; cursor: pointer; box-shadow: 0 8px 20px rgba(234,88,12,0.45); display: flex; flex-direction: column; gap: 4px; transition: transform 0.15s, filter 0.2s; }
+    .chapter-btn.city { background: linear-gradient(135deg, #3b82f6, #1e40af); box-shadow: 0 8px 20px rgba(37,99,235,0.45); }
+    .chapter-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    .chapter-btn.lava { background: linear-gradient(135deg, #dc2626, #7c2d12); box-shadow: 0 8px 20px rgba(185,28,28,0.45); }
+    .chap-num { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.9; }
+    .chap-name { font-size: 16px; font-weight: 700; }
+    .bird-label { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.8; margin-top: 16px; }
+    .bird-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .bird-btn { pointer-events: auto; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 12px; padding: 8px 4px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; gap: 2px; align-items: center; }
+    .bird-btn small { font-size: 10px; font-weight: 500; opacity: 0.75; }
+    .bird-btn.sel { border-color: #fbbf24; box-shadow: 0 0 0 2px rgba(251,191,36,0.45) inset; background: rgba(251,191,36,0.15); }
+    .bird-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .toast { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.85); color: #fff; padding: 10px 18px; border-radius: 12px; font-weight: 700; font-size: 14px; z-index: 30; pointer-events: none; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -240,31 +52,41 @@
         <div class="score-label">Score</div>
         <div id="score">0</div>
       </div>
-      <div style="display: flex; gap: 10px; align-items: center;">
-        <div class="score-box" style="padding: 8px 16px;">
+      <div class="hud-right">
+        <div class="score-box" style="padding:8px 16px;">
           <div class="score-label">Best</div>
-          <div id="hudBest" style="font-size: 22px; font-weight: 800;">0</div>
+          <div id="hudBest" style="font-size:22px; font-weight:800;">0</div>
         </div>
+        <button id="weatherBtn" class="icon-btn" title="Ganti cuaca (W)">☀️ Cerah</button>
         <button id="muteBtn" class="icon-btn" title="Mute/Unmute">🔊</button>
       </div>
     </div>
 
-    <!-- Menu Awal -->
     <div id="startPanel" class="panel">
-      <h1>Flappy Bird 3D</h1>
-      <p class="subtitle">Mode Kamera Belakang &amp; Full Environment 3D</p>
-
-      <div class="bird-selector" id="startBirdSelector"></div>
-
-      <button id="startBtn" class="btn-primary">Mulai Bermain</button>
+      <h1>Flappy Walet 3D</h1>
+      <p class="subtitle">Pilih chapter untuk memulai</p>
+      <div class="chapter-row">
+        <button id="chap1Btn" class="chapter-btn">
+          <span class="chap-num">Chapter 1</span>
+          <span class="chap-name">Gunung &amp; Pohon</span>
+        </button>
+        <button id="chap2Btn" class="chapter-btn city">
+          <span class="chap-num">Chapter 2</span>
+          <span class="chap-name">Kota</span>
+        </button>
+        <button id="chap3Btn" class="chapter-btn lava">
+          <span class="chap-num">Chapter 3</span>
+          <span class="chap-name">Vulkan</span>
+        </button>
+      </div>
+      <div class="bird-label">Pilih burung</div>
+      <div id="birdRow" class="bird-row"></div>
       <button id="resetBestBtn" class="btn-link">Reset High Score</button>
     </div>
 
-    <!-- Game Over -->
     <div id="gameOverPanel" class="panel hidden">
       <h1>Game Over</h1>
-      <p class="subtitle">Tabrakan terjadi! Coba lagi atau ganti burung.</p>
-
+      <p class="subtitle">Tabrakan terjadi! Coba lagi.</p>
       <div class="stats-row">
         <div class="stat-pill">
           <div class="score-label">Score</div>
@@ -275,716 +97,1716 @@
           <div class="val" id="finalBest">0</div>
         </div>
       </div>
-
-      <div class="bird-selector" id="endBirdSelector"></div>
-
       <button id="restartBtn" class="btn-primary">Main Lagi</button>
+      <button id="chapterBtn" class="btn-link">Pilih Chapter Lain</button>
     </div>
 
     <div class="controls-hint">
-      <b>Space / ↑ / X / Klik</b>: Terbang &nbsp;|&nbsp; <b>↓</b>: Menukik
+      <b>Space / ↑ / X / Klik</b>: Terbang &nbsp;|&nbsp; <b>↓</b>: Menukik &nbsp;|&nbsp; <b>W</b>: Ganti cuaca
     </div>
   </div>
 
+  <!-- Three.js r128 + addon post-processing (versi non-module) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/Pass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
   <script>
-    // =============================================
-    // KONFIGURASI KARAKTER BURUNG
-    // =============================================
-    const BIRD_SKINS = [
-      {
-        id: 'classic',
-        name: 'Classic',
-        swatch: 'linear-gradient(135deg, #facc15, #f59e0b)',
-        body: 0xfacc15,
-        belly: 0xfef3c7,
-        wing: 0xffffff,
-        beak: 0xf97316,
-        emissive: 0x000000
-      },
-      {
-        id: 'phoenix',
-        name: 'Phoenix',
-        swatch: 'linear-gradient(135deg, #ef4444, #f97316)',
-        body: 0xdc2626,
-        belly: 0xfb923c,
-        wing: 0xfbbf24,
-        beak: 0xfef08a,
-        emissive: 0x330800
-      },
-      {
-        id: 'ice',
-        name: 'Ice',
-        swatch: 'linear-gradient(135deg, #38bdf8, #e0f2fe)',
-        body: 0x0ea5e9,
-        belly: 0xe0f2fe,
-        wing: 0xbae6fd,
-        beak: 0x94a3b8,
-        emissive: 0x001a2c
-      },
-      {
-        id: 'cyber',
-        name: 'Cyber',
-        swatch: 'linear-gradient(135deg, #6366f1, #22d3ee)',
-        body: 0x1e1b4b,
-        belly: 0x22d3ee,
-        wing: 0xa855f7,
-        beak: 0x38bdf8,
-        emissive: 0x0f172a
-      }
-    ];
+  // =============================================================
+  // 0. KONSTANTA & DATA
+  // =============================================================
+  const STORAGE_KEY_SCORE = 'flappyWalet3DHighScore';
+  let highScore = parseInt(localStorage.getItem(STORAGE_KEY_SCORE) || '0', 10);
 
-    const STORAGE_KEY_SCORE = 'flappyBird3DHighScore';
-    const STORAGE_KEY_SKIN = 'flappyBird3DSkin';
+  const GROUND_Y = -7.2;
+  const PIPE_RADIUS = 1.15;
+  const PIPE_HEIGHT = 18;
+  const GAP_SIZE = 4.4;
+  const GRAVITY = -22;
+  const JUMP_FORCE = 8.4;
+  const PIPE_SPEED = 7.6;
+  const BIRD_RADIUS = 0.48;
 
-    let highScore = parseInt(localStorage.getItem(STORAGE_KEY_SCORE) || '0', 10);
-    let selectedSkinId = localStorage.getItem(STORAGE_KEY_SKIN) || 'classic';
+  // Arah matahari (dari sumber cahaya menuju scene)
+  const SUN_DIR = new THREE.Vector3(0.7, 0.42, -0.25).normalize();
 
-    // =============================================
-    // WEB AUDIO API (Efek Suara Sintetis)
-    // =============================================
-    let audioCtx = null;
-    let isMuted = false;
+  // =============================================================
+  // 1. AUDIO (sintetis)
+  // =============================================================
+  let audioCtx = null;
+  let isMuted = false;
+  function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playTone(freq, endFreq, duration, type = 'sine', vol = 0.15) {
+    if (isMuted || !audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(endFreq, 20), audioCtx.currentTime + duration);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+  }
+  const sfx = {
+    wing: () => playTone(320, 580, 0.11, 'triangle', 0.12),
+    point: () => { playTone(660, 880, 0.08, 'sine', 0.14); setTimeout(() => playTone(880, 1180, 0.12, 'sine', 0.14), 70); },
+    hit: () => playTone(160, 45, 0.25, 'sawtooth', 0.2),
+    die: () => playTone(260, 55, 0.4, 'square', 0.12)
+  };
 
-    function initAudio() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-    }
+  // =============================================================
+  // 2. RENDERER & SCENE
+  // =============================================================
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const PR = Math.min(window.devicePixelRatio, 1.5);
+  renderer.setPixelRatio(PR);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+  const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
+  const IS_WEBGL2 = renderer.capabilities.isWebGL2;
 
-    function playTone(freq, endFreq, duration, type = 'sine', vol = 0.15) {
-      if (isMuted || !audioCtx) return;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(Math.max(endFreq, 20), audioCtx.currentTime + duration);
-      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + duration);
-    }
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x9ed3f7, 0.009);
 
-    const sfx = {
-      wing: () => playTone(320, 580, 0.11, 'triangle', 0.12),
-      point: () => {
-        playTone(660, 880, 0.08, 'sine', 0.14);
-        setTimeout(() => playTone(880, 1180, 0.12, 'sine', 0.14), 70);
-      },
-      hit: () => playTone(160, 45, 0.25, 'sawtooth', 0.2),
-      die: () => playTone(260, 55, 0.4, 'square', 0.12)
-    };
+  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 250);
+  camera.position.set(-9.5, 2.0, 0);
+  camera.lookAt(8, 0.5, 0);
 
-    // =============================================
-    // SETUP THREE.JS SCENE (TAMPAK BELAKANG)
-    // =============================================
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x6eb8f5);
-    scene.fog = new THREE.FogExp2(0x9ed3f7, 0.013);
+  // Registry material: semua material PBR menerima environment map (IBL)
+  const envMats = [];
+  let ENV = null; // PMREM render target dari langit
+  function reg(m) {
+    envMats.push(m);
+    // Environment map dari langit dinonaktifkan: hasil render langit terlalu terang
+    // sehingga seluruh permukaan memutih. Pencahayaan memakai sun + hemisphere.
+    return m;
+  }
 
-    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 250);
-    // Posisi awal di belakang burung (-X) menghadap ke depan (+X)
-    camera.position.set(-9.5, 2.0, 0);
-    camera.lookAt(8, 0.5, 0);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    document.body.appendChild(renderer.domElement);
-
-    // Pencahayaan Realistis
-    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x365314, 0.95);
-    scene.add(hemiLight);
-
-    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.4);
-    sunLight.position.set(22, 28, 16);
-    sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(2048, 2048);
-    sunLight.shadow.camera.near = 2;
-    sunLight.shadow.camera.far = 90;
-    sunLight.shadow.camera.left = -30;
-    sunLight.shadow.camera.right = 30;
-    sunLight.shadow.camera.top = 25;
-    sunLight.shadow.camera.bottom = -25;
-    scene.add(sunLight);
-
-    // Matahari di cakrawala depan
-    const sunMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(5.5, 24, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfff7ed })
+  // =============================================================
+  // 3. LANGIT (shader gradien + matahari + mendung)
+  // =============================================================
+  const SKY_UNI = {
+    uTop: { value: new THREE.Color('#2f6fd0') },
+    uHorizon: { value: new THREE.Color('#bfe3ff') },
+    uSunDir: { value: SUN_DIR.clone() },
+    uSunCol: { value: new THREE.Color(1.0, 0.9, 0.72) },
+    uOvercast: { value: 0 }
+  };
+  const SKY_VERT = `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
+  const SKY_FRAG = `
+    uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uOvercast;
+    varying vec3 vDir;
+    void main(){
+      vec3 d = normalize(vDir);
+      float h = d.y;
+      vec3 sky = mix(uHorizon, uTop, pow(clamp(h, 0.0, 1.0), 0.45));
+      float sd = max(dot(d, normalize(uSunDir)), 0.0);
+      sky += uSunCol * (pow(sd, 6.0) * 0.35 + pow(sd, 300.0) * 6.0) * (1.0 - uOvercast);
+      float g = smoothstep(0.02, -0.08, h);
+      sky = mix(sky, vec3(0.18, 0.22, 0.14) * 0.6 + uHorizon * 0.25, g);
+      float grey = dot(sky, vec3(0.333));
+      sky = mix(sky, vec3(grey) * 0.95, uOvercast * 0.6);
+      gl_FragColor = vec4(sky, 1.0);
+    }`;
+  function makeSkyMesh() {
+    return new THREE.Mesh(
+      new THREE.SphereGeometry(240, 32, 16),
+      new THREE.ShaderMaterial({ uniforms: SKY_UNI, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false })
     );
-    sunMesh.position.set(110, 26, -12);
-    scene.add(sunMesh);
+  }
+  const skyMain = makeSkyMesh();
+  skyMain.renderOrder = -1;
+  scene.add(skyMain);
+  const skyEnvScene = new THREE.Scene();
+  skyEnvScene.add(makeSkyMesh());
+  const pmrem = new THREE.PMREMGenerator(renderer);
 
-    // =============================================
-    // FULL ENVIRONMENT (TANAH, GUNUNG, POHON, AWAN)
-    // =============================================
-    const GROUND_Y = -7.2;
+  function buildEnv() {
+    const old = ENV;
+    ENV = pmrem.fromScene(skyEnvScene, 0, 0.1, 1000);
+    envMats.forEach(m => { m.envMap = ENV.texture; m.needsUpdate = true; });
+    if (old) old.dispose();
+  }
 
-    function createGrassTexture() {
-      const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 256;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#3f8a36';
-      ctx.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 900; i++) {
-        ctx.fillStyle = i % 2 === 0 ? '#52a346' : '#2f7028';
-        ctx.fillRect(Math.random() * 256, Math.random() * 256, 6, 12);
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(24, 18);
-      return tex;
+  // Matahari (disk & glow)
+  const sunDisc = new THREE.Mesh(
+    new THREE.SphereGeometry(9, 24, 24),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.4, 4.4), fog: false })
+  );
+  sunDisc.position.copy(SUN_DIR).multiplyScalar(215);
+  scene.add(sunDisc);
+
+  // =============================================================
+  // 4. PENCAHAYAAN (langsung + bayangan dinamis + bounce)
+  // =============================================================
+  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3d4f22, 0.5);
+  scene.add(hemi);
+
+  const sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
+  sun.position.copy(SUN_DIR).multiplyScalar(40);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 110;
+  sun.shadow.camera.left = -45;
+  sun.shadow.camera.right = 45;
+  sun.shadow.camera.top = 45;
+  sun.shadow.camera.bottom = -45;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  scene.add(sun);
+
+  // =============================================================
+  // 5. GENERATOR TEKSTUR PROSEDURAL (albedo + normal + roughness)
+  // =============================================================
+  function hash2(x, y) {
+    let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967295;
+  }
+  // value noise yang bisa di-tile (periodik)
+  function vnoise(x, y, px, py) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const fx = x - xi, fy = y - yi;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const x0 = ((xi % px) + px) % px, x1 = (x0 + 1) % px;
+    const y0 = ((yi % py) + py) % py, y1 = (y0 + 1) % py;
+    const a = hash2(x0, y0), b = hash2(x1, y0), c = hash2(x0, y1), d = hash2(x1, y1);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  }
+  function fbm(u, v, fu, fv, oct) {
+    let s = 0, amp = 0.5, tot = 0, f = 1;
+    for (let i = 0; i < oct; i++) {
+      s += amp * vnoise(u * fu * f, v * fv * f, fu * f, fv * f);
+      tot += amp; amp *= 0.5; f *= 2;
     }
+    return s / tot;
+  }
+  const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-    const groundTex = createGrassTexture();
-    const ground = new THREE.Mesh(
-      new THREE.BoxGeometry(220, 2, 160),
-      new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.92 })
-    );
-    ground.position.set(30, GROUND_Y - 1, 0);
-    ground.receiveShadow = true;
-    scene.add(ground);
+  function mkTex(data, size, srgb) {
+    // DataTexture: langsung dari data piksel (tanpa canvas), dengan mipmap
+    const t = new THREE.DataTexture(new Uint8Array(data), size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = MAX_ANISO;
+    if (srgb) t.encoding = THREE.sRGBEncoding;
+    t.needsUpdate = true;
+    return t;
+  }
 
-    // Jalur tengah tipis agar arah terbang terlihat jelas
-    const pathMat = new THREE.MeshStandardMaterial({ color: 0x5c9e47, roughness: 0.95 });
-    const path = new THREE.Mesh(new THREE.BoxGeometry(220, 0.1, 6.5), pathMat);
-    path.position.set(30, GROUND_Y + 0.02, 0);
-    path.receiveShadow = true;
-    scene.add(path);
-
-    // Pegunungan di sisi kiri & kanan
-    const mountains = [];
-    const mountainMat = new THREE.MeshStandardMaterial({ color: 0x4b6b53, roughness: 0.95, flatShading: true });
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.8 });
-
-    for (let i = 0; i < 16; i++) {
-      const mGroup = new THREE.Group();
-      const side = i % 2 === 0 ? -1 : 1;
-      const height = 14 + Math.random() * 16;
-      const radius = 9 + Math.random() * 7;
-
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 6), mountainMat);
-      cone.position.y = height / 2;
-      mGroup.add(cone);
-
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.34, height * 0.34, 6), snowMat);
-      cap.position.y = height * 0.84;
-      mGroup.add(cap);
-
-      mGroup.position.set(i * 11 - 20, GROUND_Y, side * (30 + Math.random() * 18));
-      scene.add(mGroup);
-      mountains.push(mGroup);
-    }
-
-    // Hutan pohon pinus 3D di kedua sisi lintasan
-    const trees = [];
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
-    const foliageMat1 = new THREE.MeshStandardMaterial({ color: 0x1e5631, roughness: 0.85, flatShading: true });
-    const foliageMat2 = new THREE.MeshStandardMaterial({ color: 0x2d7a46, roughness: 0.85, flatShading: true });
-
-    function createTree() {
-      const tGroup = new THREE.Group();
-      const scale = 0.8 + Math.random() * 0.7;
-
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 2.2, 7), trunkMat);
-      trunk.position.y = 1.1;
-      trunk.castShadow = true;
-      tGroup.add(trunk);
-
-      const f1 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.2, 7), foliageMat1);
-      f1.position.y = 3.2;
-      f1.castShadow = true;
-      tGroup.add(f1);
-
-      const f2 = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.6, 7), foliageMat2);
-      f2.position.y = 5.0;
-      f2.castShadow = true;
-      tGroup.add(f2);
-
-      tGroup.scale.setScalar(scale);
-      return tGroup;
-    }
-
-    for (let i = 0; i < 40; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const tree = createTree();
-      tree.position.set(Math.random() * 120 - 15, GROUND_Y, side * (6.5 + Math.random() * 18));
-      scene.add(tree);
-      trees.push(tree);
-    }
-
-    // Awan volumetrik
-    const clouds = [];
-    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
-    for (let i = 0; i < 18; i++) {
-      const group = new THREE.Group();
-      const puffs = 3 + Math.floor(Math.random() * 3);
-      for (let p = 0; p < puffs; p++) {
-        const puff = new THREE.Mesh(
-          new THREE.SphereGeometry(1.2 + Math.random() * 1.1, 12, 12),
-          cloudMat
-        );
-        puff.position.set((p - 1.5) * 1.5, Math.random() * 0.5, (Math.random() - 0.5) * 1.0);
-        puff.scale.y = 0.65;
-        group.add(puff);
-      }
-      group.position.set(
-        Math.random() * 120 - 10,
-        8 + Math.random() * 12,
-        (Math.random() - 0.5) * 55
-      );
-      scene.add(group);
-      clouds.push(group);
-    }
-
-    // Tekstur Pipa Metalik
-    function createPipeMaterial() {
-      const c = document.createElement('canvas');
-      c.width = 128;
-      c.height = 128;
-      const ctx = c.getContext('2d');
-      const g = ctx.createLinearGradient(0, 0, 128, 0);
-      g.addColorStop(0, '#14532d');
-      g.addColorStop(0.3, '#22c55e');
-      g.addColorStop(0.55, '#4ade80');
-      g.addColorStop(1, '#14532d');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 128, 128);
-      const tex = new THREE.CanvasTexture(c);
-      return new THREE.MeshStandardMaterial({
-        map: tex,
-        metalness: 0.35,
-        roughness: 0.35
-      });
-    }
-    const pipeMaterial = createPipeMaterial();
-
-    // =============================================
-    // MODEL BURUNG 3D
-    // =============================================
-    const birdGroup = new THREE.Group();
-    const birdParts = {};
-
-    function buildBird(skinId) {
-      while (birdGroup.children.length > 0) {
-        birdGroup.remove(birdGroup.children[0]);
-      }
-      const skin = BIRD_SKINS.find(s => s.id === skinId) || BIRD_SKINS[0];
-
-      const bodyMat = new THREE.MeshStandardMaterial({
-        color: skin.body,
-        emissive: skin.emissive,
-        roughness: 0.35,
-        metalness: skin.id === 'cyber' ? 0.6 : 0.1
-      });
-      const bellyMat = new THREE.MeshStandardMaterial({ color: skin.belly, roughness: 0.5 });
-      const wingMat = new THREE.MeshStandardMaterial({ color: skin.wing, roughness: 0.4 });
-      const beakMat = new THREE.MeshStandardMaterial({ color: skin.beak, roughness: 0.3 });
-      const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1 });
-      const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
-
-      // Badan
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 24), bodyMat);
-      body.scale.set(1.18, 0.96, 0.96);
-      body.castShadow = true;
-      birdGroup.add(body);
-
-      // Perut
-      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 20), bellyMat);
-      belly.position.set(0.08, -0.2, 0);
-      belly.scale.set(1.0, 0.85, 0.9);
-      birdGroup.add(belly);
-
-      // Mata
-      [-1, 1].forEach(side => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), eyeWhiteMat);
-        eye.position.set(0.38, 0.22, side * 0.34);
-        birdGroup.add(eye);
-
-        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), pupilMat);
-        pupil.position.set(0.51, 0.22, side * 0.39);
-        birdGroup.add(pupil);
-      });
-
-      // Paruh
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 16), beakMat);
-      beak.rotation.z = -Math.PI / 2;
-      beak.position.set(0.82, 0.02, 0);
-      beak.castShadow = true;
-      birdGroup.add(beak);
-
-      // Ekor
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.42), wingMat);
-      tail.position.set(-0.72, 0.05, 0);
-      tail.rotation.z = 0.2;
-      tail.castShadow = true;
-      birdGroup.add(tail);
-
-      // Sayap Kiri & Kanan
-      const leftWing = new THREE.Group();
-      const leftWingMesh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.72), wingMat);
-      leftWingMesh.position.set(-0.08, 0, -0.36);
-      leftWingMesh.castShadow = true;
-      leftWing.add(leftWingMesh);
-      leftWing.position.set(0, 0.05, -0.45);
-      birdGroup.add(leftWing);
-
-      const rightWing = new THREE.Group();
-      const rightWingMesh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.72), wingMat);
-      rightWingMesh.position.set(-0.08, 0, 0.36);
-      rightWingMesh.castShadow = true;
-      rightWing.add(rightWingMesh);
-      rightWing.position.set(0, 0.05, 0.45);
-      birdGroup.add(rightWing);
-
-      birdParts.leftWing = leftWing;
-      birdParts.rightWing = rightWing;
-    }
-
-    birdGroup.position.set(-2.5, 0.5, 0);
-    scene.add(birdGroup);
-    buildBird(selectedSkinId);
-
-    // =============================================
-    // PARTIKEL LEDAKAN
-    // =============================================
-    const particles = [];
-    function spawnExplosion(pos) {
-      const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
-      for (let i = 0; i < 24; i++) {
-        const mat = new THREE.MeshStandardMaterial({
-          color: i % 2 === 0 ? 0xfbbf24 : 0xef4444
-        });
-        const p = new THREE.Mesh(geo, mat);
-        p.position.copy(pos);
-        p.userData.vel = new THREE.Vector3(
-          (Math.random() - 0.5) * 9,
-          Math.random() * 8,
-          (Math.random() - 0.5) * 9
-        );
-        p.userData.life = 1.0;
-        scene.add(p);
-        particles.push(p);
+  // fn(u,v) -> [r,g,b (0..1), height (0..1), roughness (0..1)]
+  function genTexture(size, fn, strength = 3) {
+    const H = new Float32Array(size * size);
+    const C = new Uint8ClampedArray(size * size * 4);
+    const R = new Uint8ClampedArray(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const o = fn(x / size, y / size);
+        const i = y * size + x;
+        H[i] = o[3];
+        C[i * 4] = o[0] * 255; C[i * 4 + 1] = o[1] * 255; C[i * 4 + 2] = o[2] * 255; C[i * 4 + 3] = 255;
+        const r = o[4] * 255;
+        R[i * 4] = r; R[i * 4 + 1] = r; R[i * 4 + 2] = r; R[i * 4 + 3] = 255;
       }
     }
-
-    // =============================================
-    // PIPA 3D
-    // =============================================
-    let pipes = [];
-    const PIPE_RADIUS = 1.15;
-    const PIPE_HEIGHT = 18;
-    const GAP_SIZE = 4.4;
-
-    function createPipePair(xPos) {
-      const group = new THREE.Group();
-      const centerGapY = (Math.random() - 0.5) * 5.2 + 0.5;
-
-      const buildPipeMesh = (isTop) => {
-        const pGroup = new THREE.Group();
-        const cyl = new THREE.Mesh(
-          new THREE.CylinderGeometry(PIPE_RADIUS, PIPE_RADIUS, PIPE_HEIGHT, 24),
-          pipeMaterial
-        );
-        cyl.castShadow = true;
-        cyl.receiveShadow = true;
-        pGroup.add(cyl);
-
-        const rim = new THREE.Mesh(
-          new THREE.CylinderGeometry(PIPE_RADIUS * 1.18, PIPE_RADIUS * 1.18, 0.7, 24),
-          pipeMaterial
-        );
-        rim.position.y = isTop ? -PIPE_HEIGHT / 2 + 0.3 : PIPE_HEIGHT / 2 - 0.3;
-        rim.castShadow = true;
-        pGroup.add(rim);
-        return pGroup;
-      };
-
-      const topPipe = buildPipeMesh(true);
-      topPipe.position.y = centerGapY + GAP_SIZE / 2 + PIPE_HEIGHT / 2;
-      group.add(topPipe);
-
-      const bottomPipe = buildPipeMesh(false);
-      bottomPipe.position.y = centerGapY - GAP_SIZE / 2 - PIPE_HEIGHT / 2;
-      group.add(bottomPipe);
-
-      group.position.x = xPos;
-      group.userData = { centerGapY, passed: false };
-      scene.add(group);
-      pipes.push(group);
-    }
-
-    // =============================================
-    // STATE GAME & UI
-    // =============================================
-    let state = 'menu'; // 'menu' | 'playing' | 'gameover'
-    let velocityY = 0;
-    let score = 0;
-    let spawnTimer = 0;
-    let flapTime = 0;
-    const GRAVITY = -22;
-    const JUMP_FORCE = 8.4;
-    const PIPE_SPEED = 7.6;
-
-    const scoreEl = document.getElementById('score');
-    const hudBestEl = document.getElementById('hudBest');
-    const startPanel = document.getElementById('startPanel');
-    const gameOverPanel = document.getElementById('gameOverPanel');
-    const finalScoreEl = document.getElementById('finalScore');
-    const finalBestEl = document.getElementById('finalBest');
-    const newBadge = document.getElementById('newBadge');
-    const muteBtn = document.getElementById('muteBtn');
-
-    hudBestEl.textContent = highScore;
-
-    function renderBirdSelectors() {
-      ['startBirdSelector', 'endBirdSelector'].forEach(containerId => {
-        const el = document.getElementById(containerId);
-        el.innerHTML = '';
-        BIRD_SKINS.forEach(skin => {
-          const btn = document.createElement('button');
-          btn.className = 'bird-option' + (skin.id === selectedSkinId ? ' active' : '');
-          btn.innerHTML = `<div class="swatch" style="background:${skin.swatch}"></div><span>${skin.name}</span>`;
-          btn.onclick = (e) => {
-            e.stopPropagation();
-            selectedSkinId = skin.id;
-            localStorage.setItem(STORAGE_KEY_SKIN, selectedSkinId);
-            buildBird(selectedSkinId);
-            renderBirdSelectors();
-          };
-          el.appendChild(btn);
-        });
-      });
-    }
-    renderBirdSelectors();
-
-    function startGame() {
-      initAudio();
-      state = 'playing';
-      score = 0;
-      velocityY = JUMP_FORCE * 0.7;
-      spawnTimer = 0;
-      scoreEl.textContent = '0';
-      birdGroup.position.set(-2.5, 0.5, 0);
-      birdGroup.rotation.set(0, 0, 0);
-
-      pipes.forEach(p => scene.remove(p));
-      pipes = [];
-      createPipePair(22);
-
-      startPanel.classList.add('hidden');
-      gameOverPanel.classList.add('hidden');
-      sfx.wing();
-    }
-
-    function triggerGameOver() {
-      if (state === 'gameover') return;
-      state = 'gameover';
-      sfx.hit();
-      setTimeout(() => sfx.die(), 120);
-      spawnExplosion(birdGroup.position);
-
-      let isNewRecord = false;
-      if (score > highScore) {
-        highScore = score;
-        localStorage.setItem(STORAGE_KEY_SCORE, String(highScore));
-        isNewRecord = true;
+    const N = new Uint8ClampedArray(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      const yu = (y - 1 + size) % size, yd = (y + 1) % size;
+      for (let x = 0; x < size; x++) {
+        const xl = (x - 1 + size) % size, xr = (x + 1) % size;
+        const dx = (H[y * size + xr] - H[y * size + xl]) * strength;
+        const dy = (H[yd * size + x] - H[yu * size + x]) * strength;
+        const len = Math.sqrt(dx * dx + dy * dy + 1);
+        const i = (y * size + x) * 4;
+        N[i] = (-dx / len * 0.5 + 0.5) * 255;
+        N[i + 1] = (-dy / len * 0.5 + 0.5) * 255;
+        N[i + 2] = (1 / len * 0.5 + 0.5) * 255;
+        N[i + 3] = 255;
       }
-
-      hudBestEl.textContent = highScore;
-      finalScoreEl.textContent = score;
-      finalBestEl.textContent = highScore;
-      newBadge.classList.toggle('hidden', !isNewRecord);
-      gameOverPanel.classList.remove('hidden');
     }
+    return { map: mkTex(C, size, true), normalMap: mkTex(N, size, false), roughnessMap: mkTex(R, size, false) };
+  }
+  function rep(set, x, y) {
+    ['map', 'normalMap', 'roughnessMap'].forEach(k => set[k].repeat.set(x, y));
+    return set;
+  }
 
-    function flap() {
-      if (state !== 'playing') return;
-      initAudio();
-      velocityY = JUMP_FORCE;
-      sfx.wing();
+  // --- Fungsi tekstur ---
+  const grassFn = (u, v) => {
+    const n = fbm(u, v, 6, 6, 4);
+    const b = fbm(u, v, 96, 96, 2);
+    const c = mixc([0.15, 0.38, 0.07], [0.36, 0.64, 0.15], n);
+    const k = 0.78 + 0.45 * b;
+    return [c[0] * k, c[1] * k, c[2] * k, b * 0.6 + n * 0.4, 0.8 + 0.15 * b];
+  };
+  const dirtFn = (u, v) => {
+    const n = fbm(u, v, 16, 16, 4);
+    const f = fbm(u, v, 64, 64, 2);
+    const c = mixc([0.34, 0.25, 0.15], [0.52, 0.42, 0.28], n);
+    const k = 0.85 + 0.3 * f;
+    return [c[0] * k, c[1] * k, c[2] * k, f, 0.92];
+  };
+  const barkFn = (u, v) => {
+    const n = fbm(u, v, 2, 16, 4);
+    const c = mixc([0.20, 0.13, 0.09], [0.36, 0.25, 0.17], n);
+    return [c[0], c[1], c[2], n, 0.92];
+  };
+  const rockFn = (u, v) => {
+    const n = fbm(u, v, 4, 4, 6);
+    const c = mixc([0.30, 0.30, 0.29], [0.56, 0.52, 0.47], n);
+    return [c[0], c[1], c[2], n, 0.9];
+  };
+  const snowFn = (u, v) => {
+    const n = fbm(u, v, 8, 8, 4);
+    const c = mixc([0.85, 0.87, 0.91], [0.98, 0.98, 1.0], n);
+    return [c[0], c[1], c[2], n * 0.3, 0.7];
+  };
+  const foliageFn = (u, v) => {
+    const n = fbm(u, v, 24, 24, 3);
+    const h = fbm(u, v, 48, 48, 2);
+    const c = mixc([0.06, 0.2, 0.09], [0.16, 0.36, 0.18], n);
+    return [c[0], c[1], c[2], h, 0.82];
+  };
+  const pipeFn = (u, v) => {
+    const stripe = 0.5 + 0.5 * Math.cos(u * Math.PI * 2);
+    const scratch = fbm(u, v, 4, 32, 3);
+    const c = mixc([0.08, 0.32, 0.16], [0.3, 0.75, 0.4], stripe);
+    const k = 0.9 + 0.2 * scratch;
+    return [c[0] * k, c[1] * k, c[2] * k, scratch * 0.2, 0.22 + 0.4 * scratch];
+  };
+  const wingFn = (u, v) => {
+    const n = fbm(u, v, 3, 24, 3);
+    const e = fbm(u, v, 8, 8, 2);
+    const c = mixc([0.36, 0.28, 0.21], [0.52, 0.44, 0.34], n);
+    const k = 0.9 + 0.2 * e;
+    return [c[0] * k, c[1] * k, c[2] * k, n, 0.5];
+  };
+  const navyFn = (u, v) => {
+    const n = fbm(u, v, 32, 32, 2);
+    const c = mixc([0.09, 0.15, 0.27], [0.14, 0.22, 0.37], n);
+    return [c[0], c[1], c[2], n * 0.3, 0.35];
+  };
+  const bellyFn = (u, v) => {
+    const n = fbm(u, v, 12, 12, 3);
+    const c = mixc([0.92, 0.89, 0.84], [0.98, 0.96, 0.92], n);
+    return [c[0], c[1], c[2], n * 0.2, 0.7];
+  };
+
+  // Surface set
+  const GRASS = rep(genTexture(512, grassFn, 3), 40, 28);
+  const DIRT  = rep(genTexture(256, dirtFn, 3), 40, 2);
+  const BARK  = rep(genTexture(256, barkFn, 2), 1, 1);
+  const ROCK  = rep(genTexture(256, rockFn, 4), 1, 1);
+  const SNOW  = rep(genTexture(256, snowFn, 2), 1, 1);
+  const FOLI  = rep(genTexture(256, foliageFn, 3), 2, 2);
+  const PIPE  = rep(genTexture(256, pipeFn, 2), 1, 3);
+  const WING  = rep(genTexture(256, wingFn, 3), 1, 1);
+  const NAVY  = rep(genTexture(256, navyFn, 2), 1, 1);
+  const BELLY = rep(genTexture(256, bellyFn, 2), 1, 1);
+
+  // Tekstur radial (glow, kontak AO, partikel salju)
+  function radialTex(r, g, b, size = 64) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+    const gr = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    gr.addColorStop(0, `rgba(${r},${g},${b},1)`);
+    gr.addColorStop(0.5, `rgba(${r},${g},${b},0.35)`);
+    gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, size, size);
+    return new THREE.CanvasTexture(c);
+  }
+
+  // =============================================================
+  // 6. MATERIAL PBR
+  // =============================================================
+  const groundMat = reg(new THREE.MeshStandardMaterial({
+    map: GRASS.map, normalMap: GRASS.normalMap, roughnessMap: GRASS.roughnessMap,
+    roughness: 1, normalScale: new THREE.Vector2(0.8, 0.8)
+  }));
+  const dirtMat = reg(new THREE.MeshStandardMaterial({
+    map: DIRT.map, normalMap: DIRT.normalMap, roughnessMap: DIRT.roughnessMap, roughness: 1
+  }));
+  const mountainMat = reg(new THREE.MeshStandardMaterial({
+    map: ROCK.map, normalMap: ROCK.normalMap, roughnessMap: ROCK.roughnessMap,
+    vertexColors: true, flatShading: true, roughness: 1
+  }));
+  const snowMat = reg(new THREE.MeshStandardMaterial({
+    map: SNOW.map, normalMap: SNOW.normalMap, roughnessMap: SNOW.roughnessMap, roughness: 1
+  }));
+  const barkMat = reg(new THREE.MeshStandardMaterial({
+    map: BARK.map, normalMap: BARK.normalMap, roughnessMap: BARK.roughnessMap, roughness: 1
+  }));
+  const foliageMat = reg(new THREE.MeshStandardMaterial({
+    map: FOLI.map, normalMap: FOLI.normalMap, roughnessMap: FOLI.roughnessMap,
+    roughness: 1, flatShading: true
+  }));
+  const foliageMat2 = reg(new THREE.MeshStandardMaterial({
+    map: FOLI.map, normalMap: FOLI.normalMap, roughnessMap: FOLI.roughnessMap,
+    roughness: 1, flatShading: true, color: 0xb6d9a6
+  }));
+  const cloudMat = reg(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }));
+  const pipeMat = reg(new THREE.MeshPhysicalMaterial({
+    map: PIPE.map, normalMap: PIPE.normalMap, roughnessMap: PIPE.roughnessMap,
+    metalness: 0.2, roughness: 1, clearcoat: 0.5, clearcoatRoughness: 0.25
+  }));
+  const contactTex = radialTex(0, 0, 0);
+  const decalMat = new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.7, depthWrite: false });
+
+  // =============================================================
+  // 7. LINGKUNGAN
+  // =============================================================
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(220, 2, 160), groundMat);
+  ground.position.set(30, GROUND_Y - 1, 0);
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const path = new THREE.Mesh(new THREE.BoxGeometry(220, 0.1, 6.5), dirtMat);
+  path.position.set(30, GROUND_Y + 0.02, 0);
+  path.receiveShadow = true;
+  scene.add(path);
+
+  // Ambient occlusion pada gunung: gelap di kaki, terang di puncak
+  function aoVertexColors(geo, lo) {
+    const pos = geo.attributes.position;
+    let minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
     }
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const t = (pos.getY(i) - minY) / (maxY - minY);
+      const c = lo + (1 - lo) * Math.pow(t, 1.6);
+      colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = c;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return geo;
+  }
 
-    // Event Listeners
-    document.getElementById('startBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      startGame();
+  // ---------- STAGE KOTA (jalan aspal, zebra cross, trotoar, gedung, lampu jalan) ----------
+  const URB_MIN = -100, URB_SPAN = 240;
+  const URBAN = [];
+  const URBAN_STATIC = [];
+  path.visible = false; // jalur tanah diganti aspal
+
+  // Tekstur beton/trotoar dengan garis sambungan
+  const concreteFn = (u, v) => {
+    const n = fbm(u, v, 8, 8, 4);
+    const c = mixc([0.45, 0.45, 0.44], [0.6, 0.6, 0.58], n);
+    const gx = (u * 8) % 1, gy = (v * 8) % 1;
+    const line = gx < 0.02 || gy < 0.02;
+    const k = line ? 0.8 : 1;
+    return [c[0] * k, c[1] * k, c[2] * k, line ? 0 : 0.5 + 0.5 * n, 0.85];
+  };
+  // ---------- CHAPTER 3: VULKAN (batu basalt dengan urat lava, sungai lava) ----------
+  const LAVA_GROUND = rep(genTexture(256, (u, v) => {
+    const n = fbm(u, v, 24, 24, 4);
+    const vein = Math.abs(fbm(u, v, 12, 12, 3) - 0.5) < 0.012;
+    const c = vein
+      ? mixc([1.0, 0.36, 0.06], [1.0, 0.62, 0.18], n)
+      : mixc([0.07, 0.05, 0.045], [0.2, 0.14, 0.11], n);
+    return [c[0], c[1], c[2], n, vein ? 0.4 : 0.92];
+  }, 3), 40, 28);
+  const LAVA_RIVER = rep(genTexture(256, (u, v) => {
+    const n = fbm(u, v, 16, 16, 4);
+    const crust = fbm(u, v, 40, 40, 2);
+    const hot = mixc([0.95, 0.22, 0.02], [1.0, 0.75, 0.2], n);
+    const dark = crust > 0.62;
+    const c = dark ? mixc([0.12, 0.06, 0.04], [0.25, 0.12, 0.08], crust) : hot;
+    return [c[0], c[1], c[2], n, dark ? 0.9 : 0.5];
+  }, 2), 40, 1);
+  const lavaMat = new THREE.MeshStandardMaterial({
+    map: LAVA_RIVER.map, normalMap: LAVA_RIVER.normalMap, roughnessMap: LAVA_RIVER.roughnessMap,
+    emissive: new THREE.Color('#ff4a0a'), emissiveMap: LAVA_RIVER.map, emissiveIntensity: 0.9, roughness: 0.6
+  });
+  const PIPE_BASE = pipeMat.color.clone();
+  const PIPE_LAVA = new THREE.Color('#3b2a24');
+  const VULKAN_FOG = new THREE.Color('#9a6a58');
+
+  const CONC = rep(genTexture(256, concreteFn, 2), 40, 28);
+  const WALK = rep(genTexture(256, concreteFn, 2), 40, 1);
+  groundMat.map = CONC.map;
+  groundMat.normalMap = CONC.normalMap;
+  groundMat.roughnessMap = CONC.roughnessMap;
+  groundMat.needsUpdate = true;
+
+  const ASPHALT = rep(genTexture(256, (u, v) => {
+    const n = fbm(u, v, 32, 32, 3);
+    const c = mixc([0.07, 0.07, 0.08], [0.17, 0.17, 0.18], n);
+    return [c[0], c[1], c[2], n, 0.85];
+  }, 2), 1, 1);
+  const roadMat = new THREE.MeshStandardMaterial({ map: ASPHALT.map, normalMap: ASPHALT.normalMap, roughnessMap: ASPHALT.roughnessMap, roughness: 1 });
+  const walkMat = new THREE.MeshStandardMaterial({ map: WALK.map, normalMap: WALK.normalMap, roughnessMap: WALK.roughnessMap, roughness: 1 });
+
+  const road = new THREE.Mesh(new THREE.BoxGeometry(220, 0.2, 13), roadMat);
+  road.position.set(30, GROUND_Y + 0.1, 0);
+  road.receiveShadow = true;
+  scene.add(road);
+  URBAN_STATIC.push(road);
+  [-1, 1].forEach(side => {
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(220, 0.5, 6), walkMat);
+    sw.position.set(30, GROUND_Y + 0.25, side * 10);
+    sw.receiveShadow = true;
+    scene.add(sw);
+    URBAN_STATIC.push(sw);
+  });
+
+  // Fasad gedung: jendela berulang (satu ubin = 4 satuan)
+  const whiteFn = (u, v) => {
+    const wx = (u * 2) % 1, wy = (v * 2) % 1;
+    const win = wx > 0.18 && wx < 0.82 && wy > 0.22 && wy < 0.78;
+    if (win) {
+      const g = fbm(u, v, 8, 8, 2);
+      const c = mixc([0.08, 0.12, 0.16], [0.2, 0.26, 0.32], g);
+      return [c[0], c[1], c[2], 0.1, 0.15];
+    }
+    const k = 0.9 + 0.08 * fbm(u, v, 4, 4, 3);
+    return [0.92 * k, 0.92 * k, 0.9 * k, 0.6, 0.5];
+  };
+  const glassFn = (u, v) => {
+    const wx = (u * 2) % 1, wy = (v * 2) % 1;
+    if (wx < 0.04 || wy < 0.04) return [0.28, 0.32, 0.3, 0.05, 0.4];
+    const g = fbm(u, v, 6, 6, 3);
+    const c = mixc([0.10, 0.20, 0.18], [0.20, 0.32, 0.28], g);
+    return [c[0], c[1], c[2], 0.6, 0.15];
+  };
+  const WHITE_FAC = rep(genTexture(256, whiteFn, 1.5), 1, 1);
+  const GLASS_FAC = rep(genTexture(256, glassFn, 1.5), 1, 1);
+  const whiteFacMat = new THREE.MeshStandardMaterial({ map: WHITE_FAC.map, normalMap: WHITE_FAC.normalMap, roughnessMap: WHITE_FAC.roughnessMap, roughness: 1 });
+  const glassFacMat = new THREE.MeshStandardMaterial({ map: GLASS_FAC.map, normalMap: GLASS_FAC.normalMap, roughnessMap: GLASS_FAC.roughnessMap, roughness: 1, metalness: 0.2 });
+
+  // Sesuaikan UV kotak agar pola jendela berukuran sama di setiap gedung
+  function fitUV(geo, w, h, d, tile) {
+    const uv = geo.attributes.uv, nrm = geo.attributes.normal;
+    for (let i = 0; i < uv.count; i++) {
+      const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i)), nz = Math.abs(nrm.getZ(i));
+      let su, sv;
+      if (ny > 0.5) { su = w; sv = d; }
+      else if (nz > 0.5) { su = w; sv = h; }
+      else { su = d; sv = h; }
+      uv.setXY(i, uv.getX(i) * su / tile, uv.getY(i) * sv / tile);
+    }
+    uv.needsUpdate = true;
+    return geo;
+  }
+  function makeBuilding(w, h, d, glass) {
+    const mesh = new THREE.Mesh(fitUV(new THREE.BoxGeometry(w, h, d), w, h, d, 4), glass ? glassFacMat : whiteFacMat);
+    mesh.position.y = GROUND_Y + h / 2;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    const g = new THREE.Group();
+    g.add(mesh);
+    return g;
+  }
+  for (const side of [-1, 1]) {
+    let cursor = URB_MIN;
+    while (cursor < 140) {
+      const w = 16 + Math.random() * 10;
+      const h = 12 + Math.random() * 14;
+      const d = 13.5;
+      const glass = side > 0 ? Math.random() < 0.7 : Math.random() < 0.1;
+      const b = makeBuilding(w, h, d, glass);
+      b.position.set(cursor + w / 2, 0, side * (13.5 + d / 2));
+      scene.add(b);
+      URBAN.push(b);
+      cursor += w + 1.5;
+    }
+  }
+
+  // Lampu jalan, lampu lalu lintas, dan rambu biru
+  const POLE_MAT = new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 0.5, metalness: 0.4 });
+  const LAMP_MAT = new THREE.MeshStandardMaterial({ color: 0xfff1c0, emissive: 0xffd27a, emissiveIntensity: 0.8 });
+  function makeLamp() {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 7, 8), POLE_MAT);
+    pole.position.y = 3.5;
+    pole.castShadow = true;
+    g.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.08), POLE_MAT);
+    arm.position.set(0.6, 6.9, 0);
+    g.add(arm);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), LAMP_MAT);
+    head.position.set(1.2, 6.8, 0);
+    g.add(head);
+    return g;
+  }
+  function makeTrafficLight() {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.5, 8), POLE_MAT);
+    pole.position.y = 2.25;
+    g.add(pole);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, 0.35), new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.6 }));
+    box.position.set(0, 4.3, 0);
+    g.add(box);
+    [[0xff3b30, 4.75], [0xffcc00, 4.3], [0x34c759, 3.85]].forEach(([c, y]) => {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.6 }));
+      bulb.position.set(0, y, 0.2);
+      g.add(bulb);
     });
-    document.getElementById('restartBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      startGame();
+    return g;
+  }
+  function makeSign() {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3, 6), POLE_MAT);
+    pole.position.y = 1.5;
+    g.add(pole);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.2, 0.9), new THREE.MeshStandardMaterial({ color: 0x1d6fd6, roughness: 0.5 }));
+    board.position.set(0, 2.8, 0);
+    g.add(board);
+    return g;
+  }
+  for (let x = URB_MIN; x < URB_MIN + URB_SPAN; x += 30) {
+    [-1, 1].forEach(side => {
+      const l = makeLamp();
+      l.position.set(x, GROUND_Y + 0.3, side * 9.5);
+      scene.add(l);
+      URBAN.push(l);
     });
-    document.getElementById('resetBestBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      highScore = 0;
-      localStorage.setItem(STORAGE_KEY_SCORE, '0');
-      hudBestEl.textContent = '0';
-    });
-    muteBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      isMuted = !isMuted;
-      muteBtn.textContent = isMuted ? '🔇' : '🔊';
-    });
+  }
 
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyX') {
-        e.preventDefault();
-        if (state === 'menu' || state === 'gameover') {
-          startGame();
+  // Zebra cross: garis putih melintang jalan + lampu lalu lintas + rambu
+  const STRIPE_MAT = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.6 });
+  const stripeGeo = new THREE.BoxGeometry(1.3, 0.03, 12);
+  function makeCrosswalk() {
+    const g = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      const st = new THREE.Mesh(stripeGeo, STRIPE_MAT);
+      st.position.set(i * 2.4 - 6, GROUND_Y + 0.22, 0);
+      st.receiveShadow = true;
+      g.add(st);
+    }
+    [-1, 1].forEach(side => {
+      const tl = makeTrafficLight();
+      tl.position.set(8, GROUND_Y + 0.3, side * 9.8);
+      g.add(tl);
+      const sg = makeSign();
+      sg.position.set(-8, GROUND_Y + 0.3, side * 9.8);
+      g.add(sg);
+    });
+    return g;
+  }
+  [-60, 20, 100].forEach(x => {
+    const cw = makeCrosswalk();
+    cw.position.x = x;
+    scene.add(cw);
+    URBAN.push(cw);
+  });
+
+  // ---------- GUNUNG BERAPI (lereng halus, hutan hijau di kaki, batu di puncak) ----------
+  const mountains = [];
+  const VOLC_DETAIL = rep(genTexture(256, (u, v) => {
+    const n = fbm(u, v, 8, 8, 4);
+    const k = 0.75 + 0.45 * n;
+    return [k, k, k, n, 0.9];
+  }, 2), 2, 2);
+  const volcanoMat = reg(new THREE.MeshStandardMaterial({
+    map: VOLC_DETAIL.map, normalMap: ROCK.normalMap, roughnessMap: ROCK.roughnessMap,
+    vertexColors: true, roughness: 1, normalScale: new THREE.Vector2(0.5, 0.5)
+  }));
+
+  function sstep(a, b, x) {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  }
+
+  // Geometri gunung: profil cekung (seperti kerucut gunung berapi) + gangguan noise
+  function makeVolcanoGeometry(R, H) {
+    const pts = [];
+    const N = 24;
+    for (let j = 0; j <= N; j++) {
+      const t = j / N;
+      pts.push(new THREE.Vector2(Math.max(R * Math.pow(1 - t, 1.35), 0.05), H * t));
+    }
+    const geo = new THREE.LatheGeometry(pts, 48);
+    const pos = geo.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const t = Math.min(1, Math.max(0, y / H));
+      const ang = Math.atan2(z, x);
+      const u = ang / (Math.PI * 2) + 0.5;
+      const tv = Math.min(t, 0.999);
+      const n = fbm(u, tv, 6, 6, 4);
+      const k = 1 + (n - 0.5) * 0.45 * (1 - t * 0.5);
+      pos.setXYZ(i, x * k, y + (n - 0.5) * H * 0.03, z * k);
+
+      // Warna: hijau hutan di kaki, batu cokelat-abu di puncak, lebih gelap di bawah (AO)
+      const ng = fbm(u, tv, 16, 16, 3);
+      const forest = mixc([0.10, 0.30, 0.11], [0.24, 0.48, 0.18], ng);
+      const rock = mixc([0.38, 0.36, 0.33], [0.52, 0.48, 0.44], ng);
+      const bl = sstep(0.42, 0.72, t + (ng - 0.5) * 0.3);
+      const ao = 0.55 + 0.45 * t;
+      cols[i * 3]     = (forest[0] + (rock[0] - forest[0]) * bl) * ao;
+      cols[i * 3 + 1] = (forest[1] + (rock[1] - forest[1]) * bl) * ao;
+      cols[i * 3 + 2] = (forest[2] + (rock[2] - forest[2]) * bl) * ao;
+    }
+    pos.needsUpdate = true;
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  const VOLCANOES = []; // Gunung dihapus dari semua chapter
+  VOLCANOES.forEach(v => {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(makeVolcanoGeometry(v.R, v.H), volcanoMat);
+    m.position.y = GROUND_Y;
+    m.receiveShadow = true;
+    g.add(m);
+    if (v.hero || Math.random() < 0.5) {
+      // Awan tipis di puncak
+      const cloud = new THREE.Group();
+      for (let p = 0; p < 5; p++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(v.R * 0.09 + Math.random() * v.R * 0.05, 12, 10), cloudMat);
+        puff.position.set((p - 2) * v.R * 0.12, Math.random() * 0.8, (Math.random() - 0.5) * v.R * 0.1);
+        puff.scale.y = 0.55;
+        cloud.add(puff);
+      }
+      cloud.position.set(v.R * 0.05, GROUND_Y + v.H * 0.92, 0);
+      g.add(cloud);
+    }
+    g.position.set(v.x, 0, v.z);
+    scene.add(g);
+    mountains.push(g);
+  });
+
+  // ---------- POHON BERDAUN LEBAR (gaya ilustrasi, tajuk dari helai daun) ----------
+  const trees = [];
+  const c255 = v => Math.max(0, Math.min(255, v));
+
+  // Tekstur daun RGBA: bentuk daun (alpha) + urat tengah + variasi warna
+  function makeLeafTexture(size = 128) {
+    const data = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const u = x / (size - 1);
+        const v = y / (size - 1);
+        const hw = Math.pow(Math.sin(Math.PI * v), 0.7) * 0.46;
+        const d = Math.abs(u - 0.5);
+        const i = (y * size + x) * 4;
+        if (d < hw) {
+          const vein = Math.exp(-Math.pow(d / 0.025, 2));
+          const n = fbm(u, v, 6, 6, 3);
+          const shade = 0.75 + 0.35 * n + 0.1 * (1 - v);
+          data[i]     = c255((40 + 30 * n + 25 * vein) * shade);
+          data[i + 1] = c255((110 + 60 * n + 40 * vein) * shade);
+          data[i + 2] = c255((35 + 20 * n + 10 * vein) * shade);
+          data[i + 3] = 255;
         } else {
-          flap();
+          data[i + 3] = 0;
         }
-      } else if (e.code === 'ArrowDown' && state === 'playing') {
-        velocityY = -11;
+      }
+    }
+    const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.encoding = THREE.sRGBEncoding;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = MAX_ANISO;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  const LEAF_TEX = makeLeafTexture();
+  const leafMat = new THREE.MeshStandardMaterial({ map: LEAF_TEX, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 });
+  const leafGeo = new THREE.PlaneGeometry(0.42, 0.6);
+  const _dummy = new THREE.Object3D();
+  const _col = new THREE.Color();
+  const _dark = new THREE.Color(0x2f6b2c);
+  const _light = new THREE.Color(0x9ccc4f);
+
+  function addBranch(g, from, dir, len, r0, r1) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 7), barkMat);
+    m.castShadow = true;
+    m.position.copy(from).addScaledVector(dir, len / 2);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    g.add(m);
+  }
+
+  function createTree() {
+    const g = new THREE.Group();
+
+    // Batang utama (meruncing) dengan tekstur kulit kayu
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.32, 3.4, 10), barkMat);
+    trunk.position.y = 1.7;
+    trunk.castShadow = true;
+    trunk.receiveShadow = true;
+    g.add(trunk);
+
+    // Cabang utama
+    for (let i = 0; i < 5; i++) {
+      const th = i * 1.25 + Math.random() * 0.6;
+      const dir = new THREE.Vector3(Math.cos(th) * 0.6, 0.6 + Math.random() * 0.4, Math.sin(th) * 0.6).normalize();
+      const from = new THREE.Vector3(0, 2.2 + i * 0.25, 0);
+      addBranch(g, from, dir, 1.6 + Math.random() * 0.8, 0.06, 0.16);
+    }
+
+    // Tajuk: kluster daun yang tersebar
+    const clusters = [{ x: 0, y: 5.0, z: 0, r: 1.3 }];
+    for (let c = 0; c < 8; c++) {
+      const a = Math.random() * Math.PI * 2;
+      const rr = 0.6 + Math.random() * 1.2;
+      clusters.push({ x: Math.cos(a) * rr, y: 4.0 + Math.random() * 1.6, z: Math.sin(a) * rr, r: 0.9 + Math.random() * 0.4 });
+    }
+    const perCluster = 34;
+    const leaves = new THREE.InstancedMesh(leafGeo, leafMat, clusters.length * perCluster);
+    leaves.receiveShadow = true;
+    let k = 0;
+    clusters.forEach(cl => {
+      for (let j = 0; j < perCluster; j++) {
+        const u = Math.random() * 2 - 1;
+        const th = Math.random() * Math.PI * 2;
+        const s = Math.sqrt(1 - u * u);
+        const rad = cl.r * Math.cbrt(Math.random());
+        _dummy.position.set(cl.x + s * Math.cos(th) * rad, cl.y + u * rad * 0.7, cl.z + s * Math.sin(th) * rad);
+        _dummy.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI * 2, Math.random() * Math.PI);
+        _dummy.scale.setScalar(0.7 + Math.random() * 0.6);
+        _dummy.updateMatrix();
+        leaves.setMatrixAt(k, _dummy.matrix);
+        _col.copy(_dark).lerp(_light, Math.random() * 0.9);
+        leaves.setColorAt(k, _col);
+        k++;
       }
     });
+    leaves.instanceMatrix.needsUpdate = true;
+    leaves.instanceColor.needsUpdate = true;
+    g.add(leaves);
 
-    window.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button') || e.target.closest('.panel')) return;
-      if (state === 'playing') flap();
+    // Rumput kecil di pangkal batang
+    const tuftCount = 12;
+    const tufts = new THREE.InstancedMesh(leafGeo, leafMat, tuftCount);
+    for (let t = 0; t < tuftCount; t++) {
+      const a = Math.random() * Math.PI * 2;
+      const rr = Math.random() * 0.9;
+      _dummy.position.set(Math.cos(a) * rr, 0.12, Math.sin(a) * rr);
+      _dummy.rotation.set(0, Math.random() * Math.PI, 0);
+      _dummy.scale.set(0.5, 0.45 + Math.random() * 0.3, 0.5);
+      _dummy.updateMatrix();
+      tufts.setMatrixAt(t, _dummy.matrix);
+      _col.set(0x6fae3c).lerp(new THREE.Color(0xc9d86a), Math.random() * 0.5);
+      tufts.setColorAt(t, _col);
+    }
+    tufts.instanceMatrix.needsUpdate = true;
+    tufts.instanceColor.needsUpdate = true;
+    g.add(tufts);
+
+    // Bayangan kontak di tanah
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.0), decalMat);
+    decal.rotation.x = -Math.PI / 2;
+    decal.position.y = 0.03;
+    g.add(decal);
+
+    g.scale.setScalar(0.85 + Math.random() * 0.5);
+    g.userData.ph = Math.random() * 6.28;
+    return g;
+  }
+
+  // Pohon untuk chapter 1
+  for (let i = 0; i < 40; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const tree = createTree();
+    tree.position.set(Math.random() * 120 - 15, GROUND_Y, side * (6.5 + Math.random() * 18));
+    scene.add(tree);
+    trees.push(tree);
+  }
+
+  const clouds = [];
+  for (let i = 0; i < 18; i++) {
+    const group = new THREE.Group();
+    const puffs = 3 + Math.floor(Math.random() * 3);
+    for (let p = 0; p < puffs; p++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(1.2 + Math.random() * 1.1, 14, 12), cloudMat);
+      puff.position.set((p - 1.5) * 1.5, Math.random() * 0.5, (Math.random() - 0.5) * 1.0);
+      puff.scale.y = 0.65;
+      group.add(puff);
+    }
+    group.position.set(Math.random() * 120 - 10, 8 + Math.random() * 12, (Math.random() - 0.5) * 55);
+    scene.add(group);
+    clouds.push(group);
+  }
+
+  // Sinar volumetrik (light shaft) — kerucut additive
+  const shafts = [];
+  for (let i = 0; i < 5; i++) {
+    const geo = new THREE.ConeGeometry(7 + i, 60, 32, 1, true);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color: 0xfff0c0, transparent: true, opacity: 0.05,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    }));
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), SUN_DIR);
+    const base = new THREE.Vector3(4 + i * 6, GROUND_Y, -12 + i * 6);
+    m.position.copy(base).addScaledVector(SUN_DIR, 30);
+    scene.add(m);
+    shafts.push(m);
+  }
+
+  // Glow matahari
+  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: radialTex(255, 236, 190, 128), blending: THREE.AdditiveBlending,
+    depthWrite: false, transparent: true, fog: false
+  }));
+  sunGlow.scale.set(40, 40, 1);
+  sunGlow.position.copy(SUN_DIR).multiplyScalar(200);
+  scene.add(sunGlow);
+
+  // =============================================================
+  // 8. MODEL BURUNG WALET (PBR)
+  // =============================================================
+  const birdGroup = new THREE.Group();
+  const birdParts = {};
+
+  function buildSwallow() {
+    const P = p => reg(new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, ...p }));
+
+    const navy  = P({ map: NAVY.map, normalMap: NAVY.normalMap, roughnessMap: NAVY.roughnessMap, roughness: 1, clearcoat: 0.4, clearcoatRoughness: 0.3 });
+    const belly = P({ map: BELLY.map, normalMap: BELLY.normalMap, roughnessMap: BELLY.roughnessMap, roughness: 1 });
+    const rust  = P({ color: 0xb5532b, roughness: 0.55 });
+    const wingM = P({ map: WING.map, normalMap: WING.normalMap, roughnessMap: WING.roughnessMap, roughness: 1 });
+    const tailM = P({ color: 0x3a3029, roughness: 0.6 });
+    const black = P({ color: 0x0d1015, roughness: 0.15, clearcoat: 0.6 });
+    const eyeWhite = P({ color: 0xffffff, roughness: 0.05 });
+
+    // Badan
+    const bellyBody = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 24), belly);
+    bellyBody.scale.set(1.45, 0.8, 0.78);
+    bellyBody.castShadow = true;
+    birdGroup.add(bellyBody);
+
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.505, 32, 24, 0, Math.PI * 2, 0, Math.PI / 2), navy);
+    back.scale.set(1.45, 0.8, 0.78);
+    back.position.y = 0.005;
+    back.castShadow = true;
+    birdGroup.add(back);
+
+    // Kepala
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 24), navy);
+    head.position.set(0.5, 0.22, 0);
+    head.castShadow = true;
+    birdGroup.add(head);
+
+    const throat = new THREE.Mesh(new THREE.SphereGeometry(0.25, 24, 18), rust);
+    throat.scale.set(0.9, 0.85, 1.25);
+    throat.position.set(0.6, -0.08, 0);
+    birdGroup.add(throat);
+
+    const forehead = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), rust);
+    forehead.scale.set(1, 0.7, 1.4);
+    forehead.position.set(0.78, 0.33, 0);
+    birdGroup.add(forehead);
+
+    [-1, 1].forEach(side => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 12), black);
+      eye.position.set(0.8, 0.27, side * 0.2);
+      birdGroup.add(eye);
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), eyeWhite);
+      shine.position.set(0.84, 0.29, side * 0.22);
+      birdGroup.add(shine);
     });
 
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.2, 16), black);
+    beak.rotation.z = -Math.PI / 2;
+    beak.position.set(0.93, 0.15, 0);
+    birdGroup.add(beak);
+
+    // Ekor garpu
+    const tailShape = new THREE.Shape();
+    tailShape.moveTo(0.1, 0.2);
+    tailShape.lineTo(-0.7, 0.32);
+    tailShape.lineTo(-1.9, 0.6);
+    tailShape.lineTo(-1.15, 0.1);
+    tailShape.lineTo(-1.75, -0.5);
+    tailShape.lineTo(-0.75, -0.2);
+    tailShape.lineTo(0.1, -0.22);
+    const tailGeo = new THREE.ExtrudeGeometry(tailShape, { depth: 0.05, bevelEnabled: false });
+    tailGeo.translate(0, 0, -0.025);
+    const tail = new THREE.Mesh(tailGeo, tailM);
+    tail.position.set(-0.55, 0.02, 0);
+    tail.castShadow = true;
+    birdGroup.add(tail);
+
+    // Sayap panjang runcing
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0.42, 0.0);
+    wingShape.quadraticCurveTo(0.2, 1.0, -0.5, 1.9);
+    wingShape.quadraticCurveTo(-0.15, 1.45, -0.25, 1.0);
+    wingShape.quadraticCurveTo(-0.22, 0.5, -0.38, 0.0);
+    wingShape.lineTo(0.42, 0.0);
+    const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.04, bevelEnabled: false });
+    wingGeo.rotateX(-Math.PI / 2);
+
+    const leftPivot = new THREE.Group();
+    leftPivot.position.set(0.12, 0.08, -0.2);
+    const leftWing = new THREE.Mesh(wingGeo, wingM);
+    leftWing.castShadow = true;
+    leftPivot.add(leftWing);
+    birdGroup.add(leftPivot);
+
+    const rightPivot = new THREE.Group();
+    rightPivot.position.set(0.12, 0.08, 0.2);
+    const mirror = new THREE.Group();
+    mirror.scale.z = -1;
+    const rightWing = new THREE.Mesh(wingGeo, wingM);
+    rightWing.castShadow = true;
+    mirror.add(rightWing);
+    rightPivot.add(mirror);
+    birdGroup.add(rightPivot);
+
+    birdParts.leftWing = leftPivot;
+    birdParts.rightWing = rightPivot;
+  }
+
+  buildSwallow();
+  birdGroup.scale.setScalar(0.9);
+  birdGroup.position.set(-2.5, 0.5, 0);
+  scene.add(birdGroup);
+
+  // =============================================================
+  // 8b. BURUNG TAMBAHAN (terbuka saat skor mencapai 50)
+  // =============================================================
+  const UNLOCK_SCORE = 50;
+  const STORAGE_KEY_UNLOCK = 'flappyWalet3DUnlockedBirds';
+  let unlockedBirds = highScore >= UNLOCK_SCORE;
+  try { if (localStorage.getItem(STORAGE_KEY_UNLOCK) === '1') unlockedBirds = true; } catch (e) {}
+  let selectedBird = 'walet';
+  const BIRD_ORDER = ['walet', 'gagak', 'kakatua', 'perkutut', 'elang', 'hantu'];
+  const SPECIES = {
+    walet:    { name: 'Walet', size: 1 },
+    gagak:    { name: 'Gagak', size: 0.95, body: 0x1b1d24, belly: 0x24272f, head: 0x15171c, wing: 0x121419, tail: 0x0f1116, beak: 0x2b2b2b, span: 1.0, wingW: 1.0, tailLen: 1.0, headScale: 1.05, bodyScale: [1.45, 0.8, 0.78], rough: 0.35, eye: 0x0b0b0b },
+    kakatua:  { name: 'Kakatua', size: 1.0, body: 0xf1efe8, belly: 0xf7f5ef, head: 0xf1efe8, wing: 0xe6e3da, tail: 0xe6e3da, beak: 0x4a4a4a, span: 1.0, wingW: 1.0, tailLen: 1.0, headScale: 1.05, bodyScale: [1.45, 0.8, 0.78], rough: 0.5, eye: 0x0b0b0b, crest: 0xf7d54a },
+    perkutut: { name: 'Perkutut', size: 0.85, body: 0x9c8b7b, belly: 0xd9b9aa, head: 0x8e7d6e, wing: 0x7f6f60, tail: 0x6b5b4d, beak: 0x3b2f2a, span: 0.95, wingW: 0.9, tailLen: 1.1, headScale: 0.95, bodyScale: [1.45, 0.8, 0.78], rough: 0.7, eye: 0xb3262b },
+    elang:    { name: 'Elang', size: 1.12, body: 0x4a3324, belly: 0x5e4330, head: 0xf5f2ea, wing: 0x3d2a1d, tail: 0x2f2216, beak: 0xe0b93a, span: 1.18, wingW: 1.25, tailLen: 0.85, headScale: 1.1, bodyScale: [1.35, 0.82, 0.82], rough: 0.6, eye: 0xf0c419, beakScale: 1.5 },
+    hantu:    { name: 'Burung Hantu', size: 1.0, body: 0x8c6c48, belly: 0xdcc7a3, head: 0xc7a983, wing: 0x6e5238, tail: 0x5a4530, beak: 0x3a3028, span: 0.95, wingW: 1.3, tailLen: 0.6, headScale: 1.15, bodyScale: [1.2, 0.95, 0.95], rough: 0.75, eye: 0xf5c33a, eyeR: 0.11, disc: 0xe9dcc2, tufts: true }
+  };
+
+  // Membangun burung dari konfigurasi (bentuk dasar sama dengan walet)
+  function buildSpecies(sp) {
+    const P = c => reg(new THREE.MeshStandardMaterial({ color: c, roughness: sp.rough, side: THREE.DoubleSide }));
+    const bodyM = P(sp.body), bellyM = P(sp.belly), headM = P(sp.head), wingM = P(sp.wing);
+    const tailM = P(sp.tail), beakM = P(sp.beak), eyeM = P(sp.eye), blackM = P(0x0b0b0b);
+    const [bx, by, bz] = sp.bodyScale;
+    const hs = sp.headScale;
+
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 24), bellyM);
+    belly.scale.set(bx, by, bz);
+    belly.castShadow = true;
+    birdGroup.add(belly);
+
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.505, 32, 24, 0, Math.PI * 2, 0, Math.PI / 2), bodyM);
+    back.scale.set(bx, by, bz);
+    back.position.y = 0.005;
+    back.castShadow = true;
+    birdGroup.add(back);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 24), headM);
+    head.scale.setScalar(hs);
+    head.position.set(0.5, 0.22, 0);
+    head.castShadow = true;
+    birdGroup.add(head);
+
+    if (sp.disc) {
+      const disc = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 18), P(sp.disc));
+      disc.scale.set(0.3, 1, 1);
+      disc.position.set(0.86, 0.22, 0);
+      birdGroup.add(disc);
+    }
+    if (sp.crest) {
+      const crest = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 16), P(sp.crest));
+      crest.scale.set(0.9, 1.7, 0.35);
+      crest.position.set(0.36, 0.5, 0);
+      crest.rotation.z = -0.5;
+      birdGroup.add(crest);
+    }
+    if (sp.tufts) {
+      [-1, 1].forEach(side => {
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 12), headM);
+        tuft.position.set(0.42, 0.56, side * 0.14);
+        tuft.rotation.z = side * 0.25;
+        birdGroup.add(tuft);
+      });
+    }
+
+    const eyeR = sp.eyeR || 0.058;
+    const ex = sp.disc ? 0.86 : 0.8;
+    [-1, 1].forEach(side => {
+      const ez = side * (sp.disc ? 0.12 : 0.2);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 16, 12), eyeM);
+      eye.position.set(ex, 0.27, ez);
+      birdGroup.add(eye);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.5, 12, 10), blackM);
+      pupil.position.set(ex + eyeR * 0.75, 0.27, ez);
+      birdGroup.add(pupil);
     });
 
-    // =============================================
-    // LOOP ANIMASI UTAMA
-    // =============================================
-    const clock = new THREE.Clock();
+    const bs = sp.beakScale || 1;
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.075 * bs, 0.2 * bs, 16), beakM);
+    beak.rotation.z = -Math.PI / 2;
+    beak.position.set(0.93, 0.15, 0);
+    birdGroup.add(beak);
 
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      flapTime += dt;
+    const tailShape = new THREE.Shape();
+    tailShape.moveTo(0.1, 0.2);
+    tailShape.lineTo(-0.7, 0.32);
+    tailShape.lineTo(-1.9, 0.6);
+    tailShape.lineTo(-1.15, 0.1);
+    tailShape.lineTo(-1.75, -0.5);
+    tailShape.lineTo(-0.75, -0.2);
+    tailShape.lineTo(0.1, -0.22);
+    const tailGeo = new THREE.ExtrudeGeometry(tailShape, { depth: 0.05, bevelEnabled: false });
+    tailGeo.translate(0, 0, -0.025);
+    const tail = new THREE.Mesh(tailGeo, tailM);
+    tail.position.set(-0.55, 0.02, 0);
+    tail.scale.set(sp.tailLen, 1, 1);
+    tail.castShadow = true;
+    birdGroup.add(tail);
 
-      const worldSpeed = state === 'gameover' ? 0 : PIPE_SPEED;
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0.42, 0.0);
+    wingShape.quadraticCurveTo(0.2, 1.0, -0.5, 1.9);
+    wingShape.quadraticCurveTo(-0.15, 1.45, -0.25, 1.0);
+    wingShape.quadraticCurveTo(-0.22, 0.5, -0.38, 0.0);
+    wingShape.lineTo(0.42, 0.0);
+    const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.04, bevelEnabled: false });
+    wingGeo.rotateX(-Math.PI / 2);
+    wingGeo.scale(sp.wingW, 1, sp.span);
 
-      // Gerakkan tekstur rumput, awan, pohon, dan gunung
-      if (state !== 'gameover') {
-        groundTex.offset.x += dt * 0.85;
+    const leftPivot = new THREE.Group();
+    leftPivot.position.set(0.12, 0.08, -0.2);
+    const leftWing = new THREE.Mesh(wingGeo, wingM);
+    leftWing.castShadow = true;
+    leftPivot.add(leftWing);
+    birdGroup.add(leftPivot);
+
+    const rightPivot = new THREE.Group();
+    rightPivot.position.set(0.12, 0.08, 0.2);
+    const mirror = new THREE.Group();
+    mirror.scale.z = -1;
+    const rightWing = new THREE.Mesh(wingGeo, wingM);
+    rightWing.castShadow = true;
+    mirror.add(rightWing);
+    rightPivot.add(mirror);
+    birdGroup.add(rightPivot);
+
+    birdParts.leftWing = leftPivot;
+    birdParts.rightWing = rightPivot;
+  }
+
+  function clearBird() {
+    while (birdGroup.children.length) {
+      const c = birdGroup.children.pop();
+      c.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    }
+  }
+
+  function chooseBird(id) {
+    if (id !== 'walet' && !unlockedBirds) return;
+    selectedBird = id;
+    clearBird();
+    if (id === 'walet') buildSwallow(); else buildSpecies(SPECIES[id]);
+    birdGroup.scale.setScalar(0.9 * SPECIES[id].size);
+    birdGroup.position.set(-2.5, 0.5, 0);
+    birdGroup.rotation.set(0, 0, 0);
+    renderBirdPicker();
+  }
+
+  function renderBirdPicker() {
+    const row = document.getElementById('birdRow');
+    if (!row) return;
+    row.innerHTML = '';
+    BIRD_ORDER.forEach(id => {
+      const locked = id !== 'walet' && !unlockedBirds;
+      const b = document.createElement('button');
+      b.className = 'bird-btn' + (id === selectedBird ? ' sel' : '');
+      b.disabled = locked;
+      b.innerHTML = locked ? SPECIES[id].name + '<small>🔒 Skor ' + UNLOCK_SCORE + '</small>' : SPECIES[id].name;
+      b.addEventListener('click', e => { e.stopPropagation(); chooseBird(id); });
+      row.appendChild(b);
+    });
+  }
+
+  function showToast(text) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2600);
+  }
+
+  // =============================================================
+  // 9. PIPA & PARTIKEL LEDAKAN
+  // =============================================================
+  let pipes = [];
+  function createPipePair(xPos) {
+    const group = new THREE.Group();
+    const centerGapY = (Math.random() - 0.5) * 5.2 + 0.5;
+    const buildPipeMesh = (isTop) => {
+      const pGroup = new THREE.Group();
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(PIPE_RADIUS, PIPE_RADIUS, PIPE_HEIGHT, 32), pipeMat);
+      cyl.castShadow = true;
+      cyl.receiveShadow = true;
+      pGroup.add(cyl);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(PIPE_RADIUS * 1.18, PIPE_RADIUS * 1.18, 0.7, 32), pipeMat);
+      rim.position.y = isTop ? -PIPE_HEIGHT / 2 + 0.3 : PIPE_HEIGHT / 2 - 0.3;
+      rim.castShadow = true;
+      pGroup.add(rim);
+      return pGroup;
+    };
+    const topPipe = buildPipeMesh(true);
+    topPipe.position.y = centerGapY + GAP_SIZE / 2 + PIPE_HEIGHT / 2;
+    group.add(topPipe);
+    const bottomPipe = buildPipeMesh(false);
+    bottomPipe.position.y = centerGapY - GAP_SIZE / 2 - PIPE_HEIGHT / 2;
+    group.add(bottomPipe);
+    group.position.x = xPos;
+    group.userData = { centerGapY, passed: false };
+    scene.add(group);
+    pipes.push(group);
+  }
+
+  const particles = [];
+  function spawnExplosion(pos) {
+    const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+    for (let i = 0; i < 24; i++) {
+      const p = new THREE.Mesh(geo, reg(new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xfbbf24 : 0xef4444, roughness: 0.4 })));
+      p.position.copy(pos);
+      p.userData.vel = new THREE.Vector3((Math.random() - 0.5) * 9, Math.random() * 8, (Math.random() - 0.5) * 9);
+      p.userData.life = 1.0;
+      scene.add(p);
+      particles.push(p);
+    }
+  }
+
+  // =============================================================
+  // 10. CUACA: HUJAN, SALJU, KILAT, KABUT
+  // =============================================================
+  const RAIN_N = 2200;
+  const rx = new Float32Array(RAIN_N), ry = new Float32Array(RAIN_N), rz = new Float32Array(RAIN_N);
+  const rainAttr = new THREE.BufferAttribute(new Float32Array(RAIN_N * 6), 3);
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', rainAttr);
+  const rainMat = new THREE.LineBasicMaterial({ color: 0xcfe3f5, transparent: true, opacity: 0, depthWrite: false, fog: true });
+  const rainMesh = new THREE.LineSegments(rainGeo, rainMat);
+  rainMesh.visible = false;
+  rainMesh.frustumCulled = false;
+  scene.add(rainMesh);
+
+  function rainRespawn(i, anyY) {
+    rx[i] = -16 + Math.random() * 64;
+    ry[i] = anyY ? GROUND_Y + Math.random() * 22 : 15;
+    rz[i] = -22 + Math.random() * 44;
+  }
+  for (let i = 0; i < RAIN_N; i++) rainRespawn(i, true);
+
+  function updateRain(dt, amt, wind) {
+    if (amt < 0.01) { rainMesh.visible = false; return; }
+    rainMesh.visible = true;
+    rainMat.opacity = amt * 0.4;
+    const p = rainAttr.array;
+    for (let i = 0; i < RAIN_N; i++) {
+      ry[i] -= (26 + wind * 4) * dt;
+      rx[i] -= wind * 2 * dt;
+      if (ry[i] < GROUND_Y) rainRespawn(i, false);
+      const b = i * 6;
+      p[b] = rx[i]; p[b + 1] = ry[i]; p[b + 2] = rz[i];
+      p[b + 3] = rx[i] + 0.25; p[b + 4] = ry[i] + 0.8; p[b + 5] = rz[i];
+    }
+    rainAttr.needsUpdate = true;
+  }
+
+  const SNOW_N = 1400;
+  const sx = new Float32Array(SNOW_N), sy = new Float32Array(SNOW_N), sz = new Float32Array(SNOW_N), sph = new Float32Array(SNOW_N);
+  const snowAttr = new THREE.BufferAttribute(new Float32Array(SNOW_N * 3), 3);
+  const snowGeo = new THREE.BufferGeometry();
+  snowGeo.setAttribute('position', snowAttr);
+  const snowMatPts = new THREE.PointsMaterial({
+    color: 0xffffff, size: 0.16, map: radialTex(255, 255, 255, 32), transparent: true,
+    opacity: 0, depthWrite: false, fog: true
+  });
+  const snowMesh = new THREE.Points(snowGeo, snowMatPts);
+  snowMesh.visible = false;
+  snowMesh.frustumCulled = false;
+  scene.add(snowMesh);
+  function snowRespawn(i, anyY) {
+    sx[i] = -16 + Math.random() * 64;
+    sy[i] = anyY ? GROUND_Y + Math.random() * 22 : 14;
+    sz[i] = -22 + Math.random() * 44;
+    sph[i] = Math.random() * 6.28;
+  }
+  for (let i = 0; i < SNOW_N; i++) snowRespawn(i, true);
+
+  function updateSnow(dt, amt, t) {
+    if (amt < 0.01) { snowMesh.visible = false; return; }
+    snowMesh.visible = true;
+    snowMatPts.opacity = amt * 0.9;
+    const p = snowAttr.array;
+    for (let i = 0; i < SNOW_N; i++) {
+      sy[i] -= (2.2 + (i % 5) * 0.3) * dt;
+      sx[i] += Math.sin(t * 0.8 + sph[i]) * 0.6 * dt;
+      if (sy[i] < GROUND_Y) snowRespawn(i, false);
+      const b = i * 3;
+      p[b] = sx[i]; p[b + 1] = sy[i]; p[b + 2] = sz[i];
+    }
+    snowAttr.needsUpdate = true;
+  }
+
+  // Parameter cuaca
+  const WEATHER_ORDER = ['clear', 'overcast', 'rain', 'snow', 'fog'];
+  const WEATHER = {
+    clear:    { label: '☀️ Cerah',    sun: 1.6, hemi: 0.3,  fogD: 0.009, overcast: 0,   rain: 0, snow: 0, sat: 1.10, shaft: 0.07, wind: 0.4, exp: 1.00, fog: '#9ed3f7', top: '#2f6fd0', hor: '#bfe3ff', cloud: '#ffffff' },
+    overcast: { label: '☁️ Mendung',  sun: 0.7, hemi: 0.3,  fogD: 0.018, overcast: 0.8, rain: 0, snow: 0, sat: 0.85, shaft: 0.02, wind: 0.8, exp: 1.00, fog: '#b8c4cc', top: '#7d8a9a', hor: '#c5ccd3', cloud: '#8a929c' },
+    rain:     { label: '🌧️ Hujan',    sun: 0.35, hemi: 0.25, fogD: 0.026, overcast: 0.9, rain: 1, snow: 0, sat: 0.75, shaft: 0.01, wind: 1.6, exp: 0.95, fog: '#7f8b96', top: '#4a5562', hor: '#8d98a3', cloud: '#5d6670' },
+    snow:     { label: '❄️ Salju',    sun: 0.7, hemi: 0.4,  fogD: 0.030, overcast: 0.6, rain: 0, snow: 1, sat: 0.6,  shaft: 0.03, wind: 0.6, exp: 1.05, fog: '#dfe8f0', top: '#9fb3c8', hor: '#eef3f7', cloud: '#f4f7fb' },
+    fog:      { label: '🌫️ Kabut',    sun: 0.35, hemi: 0.35, fogD: 0.060, overcast: 0.4, rain: 0, snow: 0, sat: 0.8,  shaft: 0.05, wind: 0.2, exp: 1.00, fog: '#c8d2d8', top: '#9aa7b3', hor: '#d6dde3', cloud: '#e4e9ee' }
+  };
+  const NUM_KEYS = ['sun', 'hemi', 'fogD', 'overcast', 'rain', 'snow', 'sat', 'shaft', 'wind', 'exp'];
+  const cur = {};
+  NUM_KEYS.forEach(k => cur[k] = WEATHER.clear[k]);
+  const curC = {
+    fog: new THREE.Color(WEATHER.clear.fog),
+    top: new THREE.Color(WEATHER.clear.top),
+    hor: new THREE.Color(WEATHER.clear.hor),
+    cloud: new THREE.Color(WEATHER.clear.cloud)
+  };
+  let weatherIdx = 0;
+  let target = WEATHER.clear;
+  let targetC = {
+    fog: new THREE.Color(target.fog), top: new THREE.Color(target.top),
+    hor: new THREE.Color(target.hor), cloud: new THREE.Color(target.cloud)
+  };
+  function setWeather(idx) {
+    weatherIdx = idx;
+    const key = WEATHER_ORDER[idx];
+    target = WEATHER[key];
+    targetC = {
+      fog: new THREE.Color(target.fog), top: new THREE.Color(target.top),
+      hor: new THREE.Color(target.hor), cloud: new THREE.Color(target.cloud)
+    };
+    weatherBtn.textContent = target.label;
+  }
+
+  // =============================================================
+  // 11. POST-PROCESSING (bloom, tone mapping ACES, color grading, vignette, grain)
+  // =============================================================
+  const GRADE = {
+    uniforms: {
+      tDiffuse: { value: null },
+      uTime: { value: 0 },
+      uRes: { value: new THREE.Vector2(window.innerWidth * PR, window.innerHeight * PR) },
+      uSat: { value: 1.1 },
+      uContrast: { value: 1.06 },
+      uVignette: { value: 0.45 },
+      uGrain: { value: 0.035 },
+      uExposure: { value: 1.0 }
+    },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      uniform float uTime, uSat, uContrast, uVignette, uGrain, uExposure;
+      uniform vec2 uRes;
+      varying vec2 vUv;
+      vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+      float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){
+        vec3 c = texture2D(tDiffuse, vUv).rgb * uExposure;
+        c = aces(c);
+        c = pow(c, vec3(1.0 / 2.2));
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = mix(vec3(l), c, uSat);
+        c = (c - 0.5) * uContrast + 0.5;
+        c += vec3(-0.012, 0.0, 0.018) * (1.0 - l) + vec3(0.03, 0.016, -0.02) * l;
+        vec2 d = vUv - 0.5;
+        c *= 1.0 - dot(d, d) * uVignette * 1.6;
+        c += (rnd(vUv * uRes + fract(uTime) * 100.0) - 0.5) * uGrain;
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+      }`
+  };
+
+  let composer = null, bloom = null, gradePass = null;
+  const HAS_POST = !!(THREE.EffectComposer && THREE.RenderPass && THREE.ShaderPass && THREE.UnrealBloomPass);
+  if (HAS_POST) {
+    const rtType = IS_WEBGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType;
+    composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: rtType }));
+    composer.setPixelRatio(PR);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    bloom = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth * PR, window.innerHeight * PR), 0.12, 0.45, 1.1);
+    // Bloom dihitung di setengah resolusi (cukup untuk efek glow, jauh lebih ringan)
+    const bloomSetSize = bloom.setSize.bind(bloom);
+    bloom.setSize = (w, h) => bloomSetSize(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
+    bloom.setSize(window.innerWidth * PR, window.innerHeight * PR);
+    composer.addPass(bloom);
+    gradePass = new THREE.ShaderPass(GRADE);
+    gradePass.renderToScreen = true;
+    composer.addPass(gradePass);
+  } else {
+    // Cadangan jika addon post-processing gagal dimuat
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+  }
+
+  // =============================================================
+  // 12. STATE & KONTROL
+  // =============================================================
+  let state = 'menu';
+  let velocityY = 0;
+  let score = 0;
+  let spawnTimer = 0;
+  let flapTime = 0;
+  let envTimer = 0;
+  let flash = 0;
+
+  const scoreEl = document.getElementById('score');
+  const hudBestEl = document.getElementById('hudBest');
+  const startPanel = document.getElementById('startPanel');
+  const gameOverPanel = document.getElementById('gameOverPanel');
+  const finalScoreEl = document.getElementById('finalScore');
+  const finalBestEl = document.getElementById('finalBest');
+  const newBadge = document.getElementById('newBadge');
+  const muteBtn = document.getElementById('muteBtn');
+  const weatherBtn = document.getElementById('weatherBtn');
+  hudBestEl.textContent = highScore;
+
+  function startGame() {
+    initAudio();
+    state = 'playing';
+    score = 0;
+    velocityY = JUMP_FORCE * 0.7;
+    spawnTimer = 0;
+    scoreEl.textContent = '0';
+    setWeather(0);
+    birdGroup.position.set(-2.5, 0.5, 0);
+    birdGroup.rotation.set(0, 0, 0);
+    pipes.forEach(p => scene.remove(p));
+    pipes = [];
+    createPipePair(22);
+    startPanel.classList.add('hidden');
+    gameOverPanel.classList.add('hidden');
+    sfx.wing();
+  }
+
+  function triggerGameOver() {
+    if (state === 'gameover') return;
+    state = 'gameover';
+    sfx.hit();
+    setTimeout(() => sfx.die(), 120);
+    spawnExplosion(birdGroup.position);
+    let isNewRecord = false;
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem(STORAGE_KEY_SCORE, String(highScore));
+      isNewRecord = true;
+    }
+    hudBestEl.textContent = highScore;
+    finalScoreEl.textContent = score;
+    finalBestEl.textContent = highScore;
+    newBadge.classList.toggle('hidden', !isNewRecord);
+    gameOverPanel.classList.remove('hidden');
+  }
+
+  function flap() {
+    if (state !== 'playing') return;
+    initAudio();
+    velocityY = JUMP_FORCE;
+    sfx.wing();
+  }
+
+  document.getElementById('chap1Btn').addEventListener('click', e => { e.stopPropagation(); setChapter(1); startGame(); });
+  document.getElementById('chap2Btn').addEventListener('click', e => { e.stopPropagation(); setChapter(2); startGame(); });
+  document.getElementById('chap3Btn').addEventListener('click', e => { e.stopPropagation(); setChapter(3); startGame(); });
+  document.getElementById('chapterBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    state = 'menu';
+    pipes.forEach(pp => scene.remove(pp));
+    pipes = [];
+    birdGroup.rotation.set(0, 0, 0);
+    gameOverPanel.classList.add('hidden');
+    startPanel.classList.remove('hidden');
+  });
+  document.getElementById('restartBtn').addEventListener('click', e => { e.stopPropagation(); startGame(); });
+  document.getElementById('resetBestBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    highScore = 0;
+    localStorage.setItem(STORAGE_KEY_SCORE, '0');
+    hudBestEl.textContent = '0';
+  });
+  muteBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    isMuted = !isMuted;
+    muteBtn.textContent = isMuted ? '🔇' : '🔊';
+  });
+  weatherBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    setWeather((weatherIdx + 1) % WEATHER_ORDER.length);
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyX') {
+      e.preventDefault();
+      if (state === 'menu' || state === 'gameover') startGame();
+      else flap();
+    } else if (e.code === 'ArrowDown' && state === 'playing') {
+      velocityY = -11;
+    } else if (e.code === 'KeyW') {
+      setWeather((weatherIdx + 1) % WEATHER_ORDER.length);
+    }
+  });
+  window.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || e.target.closest('.panel')) return;
+    if (state === 'playing') flap();
+  });
+  window.addEventListener('resize', () => {
+    const w = window.innerWidth, h = window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    if (composer) {
+      composer.setSize(w, h);
+      bloom.setSize(w * PR, h * PR);
+      gradePass.uniforms.uRes.value.set(w * PR, h * PR);
+    }
+  });
+
+  // =============================================================
+  // CHAPTER: 1 = gunung & pohon, 2 = kota, 3 = vulkan
+  // =============================================================
+  let CHAPTER = 1;
+  function setChapter(ch) {
+    CHAPTER = ch;
+    const nature = ch === 1;
+    const urban = ch === 2;
+    const vulkan = ch === 3;
+    trees.forEach(t => { t.visible = nature; });
+    path.visible = !urban;
+    path.material = vulkan ? lavaMat : dirtMat;
+    URBAN_STATIC.forEach(o => { o.visible = urban; });
+    URBAN.forEach(o => { o.visible = urban; });
+    const G = vulkan ? LAVA_GROUND : (nature ? GRASS : CONC);
+    groundMat.map = G.map;
+    groundMat.normalMap = G.normalMap;
+    groundMat.roughnessMap = G.roughnessMap;
+    groundMat.needsUpdate = true;
+    pipeMat.color.copy(vulkan ? PIPE_LAVA : PIPE_BASE);
+  }
+
+  // =============================================================
+  // 13. LOOP UTAMA
+  // =============================================================
+  const clock = new THREE.Clock();
+  const groundBaseColor = new THREE.Color(1, 1, 1);
+
+  // Penyesuaian kualitas otomatis: jika fps turun di bawah ~30, turunkan kualitas bertahap
+  let qualityLevel = 0;
+  let perfWarm = 0, perfT = 0, perfN = 0;
+  function applyQuality(level) {
+    qualityLevel = level;
+    const pr = level === 0 ? PR : 1;
+    renderer.setPixelRatio(pr);
+    if (composer) {
+      composer.setPixelRatio(pr);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    }
+    if (level >= 2 && bloom) bloom.enabled = false;
+  }
+  function checkPerf(rawDt) {
+    if (qualityLevel >= 2 || rawDt <= 0 || rawDt > 0.5) return;
+    if (perfWarm < 60) { perfWarm++; return; } // lewati frame awal (kompilasi shader)
+    perfT += rawDt;
+    perfN++;
+    if (perfN < 90) return;
+    const avg = perfT / perfN;
+    perfT = 0;
+    perfN = 0;
+    if (avg > 0.033) applyQuality(qualityLevel + 1);
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const rawDt = clock.getDelta();
+    checkPerf(rawDt);
+    const dt = Math.min(rawDt, 0.05);
+    flapTime += dt;
+    const worldSpeed = state === 'gameover' ? 0 : PIPE_SPEED;
+
+    // --- Transisi cuaca (lerp halus) ---
+    const k = 1 - Math.exp(-dt * 1.2);
+    NUM_KEYS.forEach(key => { cur[key] += (target[key] - cur[key]) * k; });
+    curC.fog.lerp(targetC.fog, k);
+    curC.top.lerp(targetC.top, k);
+    curC.hor.lerp(targetC.hor, k);
+    curC.cloud.lerp(targetC.cloud, k);
+
+    scene.fog.density = cur.fogD;
+    scene.fog.color.copy(curC.fog);
+    // Chapter vulkan: kabut dibuat hangat agar sungai lava tetap terlihat
+    if (CHAPTER === 3) scene.fog.color.lerp(VULKAN_FOG, 0.8);
+    SKY_UNI.uTop.value.copy(curC.top);
+    SKY_UNI.uHorizon.value.copy(curC.hor);
+    SKY_UNI.uOvercast.value = cur.overcast;
+    cloudMat.color.copy(curC.cloud);
+    sun.intensity = cur.sun;
+    sunDisc.visible = cur.overcast < 0.5;
+    sunGlow.material.opacity = Math.max(0, 0.3 - cur.overcast * 0.3);
+    shafts.forEach(m => { m.material.opacity = cur.shaft * 0.4; });
+    shafts.forEach(m => { m.visible = cur.overcast < 0.7; });
+
+    // Kilat saat hujan
+    if (cur.rain > 0.5 && Math.random() < 0.003) flash = 1;
+    flash = Math.max(0, flash - dt * 4);
+    hemi.intensity = cur.hemi + flash * 1.2;
+
+    // Tanah basah saat hujan, berselimut salju saat salju
+    const wet = cur.rain;
+    groundMat.roughness = 1 - wet * 0.45;
+    const gk = 1 - wet * 0.2 + cur.snow * 0.25;
+    groundBaseColor.setRGB(gk, gk, gk);
+    groundMat.color.copy(groundBaseColor);
+
+    // Environment map ikut berubah dengan langit (diperbarui berkala)
+
+    // --- Lingkungan bergerak ---
+    // Tanah & trotoar bergeser sesuai kecepatan dunia (sinkron dengan pipa)
+    const scrollU = worldSpeed * dt * 40 / 220; // repeat 40 di panjang 220 satuan
+    ['map', 'normalMap', 'roughnessMap'].forEach(k => {
+      GRASS[k].offset.x += scrollU;
+      DIRT[k].offset.x += scrollU;
+      CONC[k].offset.x += scrollU;
+      WALK[k].offset.x += scrollU;
+      LAVA_GROUND[k].offset.x += scrollU;
+      LAVA_RIVER[k].offset.x += scrollU;
+    });
+    // Gedung, lampu, dan zebra cross bergerak dengan dunia lalu berulang
+    URBAN.forEach(o => {
+      o.position.x -= worldSpeed * dt;
+      if (o.position.x < URB_MIN) o.position.x += URB_SPAN;
+    });
+    clouds.forEach(c => {
+      c.position.x -= dt * (1.4 + cur.wind * 0.8);
+      if (c.position.x < -25) c.position.x = 105;
+    });
+    trees.forEach(t => {
+      t.position.x -= worldSpeed * dt;
+      if (t.position.x < -20) t.position.x = 100 + Math.random() * 15;
+      t.rotation.z = Math.sin(flapTime * 0.9 + t.userData.ph) * 0.015 * (0.4 + cur.wind);
+    });
+    mountains.forEach(m => {
+      m.position.x -= worldSpeed * 0.35 * dt;
+      if (m.position.x < -40) m.position.x += 170;
+    });
+
+    // --- Burung ---
+    const flapFast = state === 'playing' ? 16 : 11;
+    if (state === 'menu') {
+      birdGroup.position.y = 0.5 + Math.sin(flapTime * 3) * 0.45;
+      birdGroup.rotation.z = Math.sin(flapTime * 3) * 0.1;
+      const a = Math.sin(flapTime * 11) * 0.55;
+      birdParts.leftWing.rotation.x = a;
+      birdParts.rightWing.rotation.x = -a;
+    } else if (state === 'playing') {
+      velocityY += GRAVITY * dt;
+      birdGroup.position.y += velocityY * dt;
+      const targetRot = THREE.MathUtils.clamp(velocityY * 0.075, -0.7, 0.5);
+      birdGroup.rotation.z = THREE.MathUtils.lerp(birdGroup.rotation.z, targetRot, dt * 10);
+      const a = Math.sin(flapTime * flapFast) * 0.65;
+      birdParts.leftWing.rotation.x = a;
+      birdParts.rightWing.rotation.x = -a;
+
+      if (birdGroup.position.y > 8.5) { birdGroup.position.y = 8.5; velocityY = 0; }
+      if (birdGroup.position.y - 0.55 <= GROUND_Y) {
+        birdGroup.position.y = GROUND_Y + 0.55;
+        triggerGameOver();
       }
 
-      clouds.forEach(c => {
-        c.position.x -= dt * 1.4;
-        if (c.position.x < -25) c.position.x = 105;
-      });
+      spawnTimer += dt;
+      if (spawnTimer >= 1.7) { spawnTimer = 0; createPipePair(48); }
 
-      trees.forEach(t => {
-        t.position.x -= worldSpeed * dt;
-        if (t.position.x < -20) {
-          t.position.x = 100 + Math.random() * 15;
-        }
-      });
-
-      mountains.forEach(m => {
-        m.position.x -= worldSpeed * 0.35 * dt;
-        if (m.position.x < -30) {
-          m.position.x = 140 + Math.random() * 15;
-        }
-      });
-
-      if (state === 'menu') {
-        birdGroup.position.y = 0.5 + Math.sin(flapTime * 3) * 0.45;
-        birdGroup.rotation.z = Math.sin(flapTime * 3) * 0.1;
-        if (birdParts.leftWing && birdParts.rightWing) {
-          const flapAngle = Math.sin(flapTime * 11) * 0.55;
-          birdParts.leftWing.rotation.x = flapAngle;
-          birdParts.rightWing.rotation.x = -flapAngle;
-        }
-      } else if (state === 'playing') {
-        velocityY += GRAVITY * dt;
-        birdGroup.position.y += velocityY * dt;
-
-        // Rotasi burung mengikuti kecepatan
-        const targetRot = THREE.MathUtils.clamp(velocityY * 0.075, -0.7, 0.5);
-        birdGroup.rotation.z = THREE.MathUtils.lerp(birdGroup.rotation.z, targetRot, dt * 10);
-
-        if (birdParts.leftWing && birdParts.rightWing) {
-          const flapAngle = Math.sin(flapTime * 16) * 0.65;
-          birdParts.leftWing.rotation.x = flapAngle;
-          birdParts.rightWing.rotation.x = -flapAngle;
-        }
-
-        // Batas atas & bawah
-        if (birdGroup.position.y > 8.5) {
-          birdGroup.position.y = 8.5;
-          velocityY = 0;
-        }
-        if (birdGroup.position.y - 0.55 <= GROUND_Y) {
-          birdGroup.position.y = GROUND_Y + 0.55;
-          triggerGameOver();
-        }
-
-        // Spawn pipa
-        spawnTimer += dt;
-        if (spawnTimer >= 1.7) {
-          spawnTimer = 0;
-          createPipePair(48);
-        }
-
-        // Update pipa & cek tabrakan
-        for (let i = pipes.length - 1; i >= 0; i--) {
-          const p = pipes[i];
-          p.position.x -= PIPE_SPEED * dt;
-
-          if (!p.userData.passed && p.position.x + PIPE_RADIUS < birdGroup.position.x) {
-            p.userData.passed = true;
-            score++;
-            scoreEl.textContent = score;
-            sfx.point();
+      for (let i = pipes.length - 1; i >= 0; i--) {
+        const p = pipes[i];
+        p.position.x -= PIPE_SPEED * dt;
+        if (!p.userData.passed && p.position.x + PIPE_RADIUS < birdGroup.position.x) {
+          p.userData.passed = true;
+          score++;
+          scoreEl.textContent = score;
+          sfx.point();
+          if (score % 10 === 0) setWeather((weatherIdx + 1) % WEATHER_ORDER.length);
+          if (score >= UNLOCK_SCORE && !unlockedBirds) {
+            unlockedBirds = true;
+            try { localStorage.setItem(STORAGE_KEY_UNLOCK, '1'); } catch (e) {}
+            showToast('Burung baru terbuka! Pilih di menu');
+            renderBirdPicker();
           }
-
-          const dx = Math.abs(birdGroup.position.x - p.position.x);
-          if (dx < PIPE_RADIUS + 0.48) {
-            const topLimit = p.userData.centerGapY + GAP_SIZE / 2 - 0.45;
-            const bottomLimit = p.userData.centerGapY - GAP_SIZE / 2 + 0.45;
-            if (birdGroup.position.y > topLimit || birdGroup.position.y < bottomLimit) {
-              triggerGameOver();
-            }
-          }
-
-          if (p.position.x < -18) {
-            scene.remove(p);
-            pipes.splice(i, 1);
-          }
+        }
+        const dx = Math.abs(birdGroup.position.x - p.position.x);
+        if (dx < PIPE_RADIUS + BIRD_RADIUS) {
+          const topLimit = p.userData.centerGapY + GAP_SIZE / 2 - 0.45;
+          const bottomLimit = p.userData.centerGapY - GAP_SIZE / 2 + 0.45;
+          if (birdGroup.position.y > topLimit || birdGroup.position.y < bottomLimit) triggerGameOver();
+        }
+        if (p.position.x < -18) {
+          scene.remove(p);
+          pipes.splice(i, 1);
         }
       }
+    }
 
-      // Update partikel
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const pt = particles[i];
-        pt.userData.vel.y -= 18 * dt;
-        pt.position.addScaledVector(pt.userData.vel, dt);
-        pt.rotation.x += dt * 6;
-        pt.rotation.y += dt * 6;
-        pt.userData.life -= dt * 1.4;
-        pt.scale.setScalar(Math.max(pt.userData.life, 0.01));
-        if (pt.userData.life <= 0) {
-          scene.remove(pt);
-          particles.splice(i, 1);
-        }
+    // --- Partikel ledakan ---
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.userData.vel.y -= 18 * dt;
+      pt.position.addScaledVector(pt.userData.vel, dt);
+      pt.rotation.x += dt * 6;
+      pt.rotation.y += dt * 6;
+      pt.userData.life -= dt * 1.4;
+      pt.scale.setScalar(Math.max(pt.userData.life, 0.01));
+      if (pt.userData.life <= 0) {
+        scene.remove(pt);
+        particles.splice(i, 1);
       }
+    }
 
-      // Kamera belakang (chase cam) mengikuti naik-turunnya burung secara mulus
-      const targetCamY = THREE.MathUtils.clamp(birdGroup.position.y + 1.4, GROUND_Y + 2.2, 10);
-      camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetCamY, dt * 4.5);
-      camera.lookAt(birdGroup.position.x + 12, birdGroup.position.y, 0);
+    // --- Cuaca partikel ---
+    updateRain(dt, cur.rain, cur.wind);
+    updateSnow(dt, cur.snow, flapTime);
 
+    // --- Kamera chase ---
+    const targetCamY = THREE.MathUtils.clamp(birdGroup.position.y + 1.4, GROUND_Y + 2.2, 10);
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetCamY, dt * 4.5);
+    camera.lookAt(birdGroup.position.x + 12, birdGroup.position.y, 0);
+
+    // --- Render ---
+    if (gradePass) {
+      gradePass.uniforms.uTime.value += dt;
+      gradePass.uniforms.uSat.value = cur.sat;
+      gradePass.uniforms.uExposure.value = cur.exp;
+      composer.render(dt);
+    } else {
       renderer.render(scene, camera);
     }
+  }
 
-    animate();
+
+  // Inisialisasi lingkungan pertama kali
+  setWeather(0);
+  setChapter(1);
+  renderBirdPicker();
+  animate();
   </script>
 </body>
 </html>
