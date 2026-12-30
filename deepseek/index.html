@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Typing Shark 3D — Realistic</title>
+<link rel="icon" type="image/x-icon" href="assets/icon.png">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #001a2e;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #fff;
+  }
+
+  #board {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    position: fixed;
+    inset: 0;
+  }
+
+  /* Overlay typing board */
+  .typingBoard {
+    position: fixed;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(720px, 92vw);
+    text-align: center;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .typingBoard > * { pointer-events: auto; }
+
+  .typingBoard h4 {
+    font-weight: 400;
+    font-size: 14px;
+    opacity: .8;
+    margin-bottom: 8px;
+    text-shadow: 0 2px 6px rgba(0,0,0,.7);
+  }
+
+  .typeData {
+    font-size: clamp(22px, 4vw, 40px);
+    font-family: 'Courier New', monospace;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #7fffd4;
+    text-shadow: 0 0 18px rgba(127,255,212,.7), 0 2px 8px #000;
+    min-height: 48px;
+    margin-bottom: 14px;
+  }
+
+  #inputBox {
+    width: 100%;
+    padding: 14px 18px;
+    font-size: 20px;
+    font-family: 'Courier New', monospace;
+    border-radius: 12px;
+    border: 2px solid rgba(127,255,212,.5);
+    background: rgba(0,20,35,.75);
+    color: #fff;
+    outline: none;
+    backdrop-filter: blur(6px);
+    transition: background .25s, border-color .25s, box-shadow .25s;
+    text-align: center;
+  }
+  #inputBox:focus {
+    border-color: #7fffd4;
+    box-shadow: 0 0 24px rgba(127,255,212,.45);
+  }
+  #inputBox.correct { background: rgba(0,180,90,.85); border-color: #0f9; }
+  #inputBox.wrong   { background: rgba(200,30,30,.85); border-color: #f33; }
+
+  .levelCard {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    padding: 14px 18px;
+    background: rgba(0,20,35,.65);
+    border-radius: 14px;
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(127,255,212,.25);
+  }
+  .levelCard label { font-size: 14px; opacity: .85; }
+  #level {
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(127,255,212,.5);
+    background: #00263b;
+    color: #fff;
+    font-size: 15px;
+  }
+
+  .btn-start {
+    padding: 10px 26px;
+    border-radius: 999px;
+    border: none;
+    background: linear-gradient(135deg, #00d2ff, #0077ff);
+    color: #fff;
+    font-weight: 700;
+    font-size: 16px;
+    cursor: pointer;
+    box-shadow: 0 6px 22px rgba(0,140,255,.5);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn-start:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0,140,255,.65); }
+  .btn-start:active { transform: translateY(0); }
+
+  /* HUD */
+  .hud {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 18px;
+    border-radius: 14px;
+    background: rgba(0,20,35,.6);
+    border: 1px solid rgba(127,255,212,.25);
+    backdrop-filter: blur(8px);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    text-shadow: 0 2px 4px #000;
+  }
+  .hud span { color: #7fffd4; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+  <canvas id="board"></canvas>
+
+  <div class="typingBoard">
+    <h4>Ketik teks di bawah lalu tekan <b>Enter</b></h4>
+    <h1 id="typeData" class="typeData">—</h1>
+    <input type="text" hidden id="inputBox" autocomplete="off" autocorrect="off"
+           autocapitalize="off" spellcheck="false" placeholder="Ketik di sini...">
+
+    <div id="levelCard" class="levelCard">
+      <label for="level">Pilih Level</label>
+      <select name="level" id="level">
+        <option value="2">Junior</option>
+        <option value="4">Middle</option>
+        <option value="6">Senior</option>
+        <option value="8">Expert</option>
+        <option value="10">God</option>
+      </select>
+      <button class="btn-start" id="start" onclick="start()">Start</button>
+    </div>
+
+    <button class="btn-start" hidden id="restart" onclick="restart()">Restart</button>
+  </div>
+
+  <div id="hud" class="hud">
+    <div>Score: <span id="scoreVal">0</span></div>
+    <div>High Score: <span id="highVal">0</span></div>
+    <div>Nyawa: <span id="nyawaVal">5</span></div>
+  </div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+   KONFIGURASI GAME
+   ============================================================ */
+let boardWidth  = window.innerWidth;
+let boardHeight = window.innerHeight;
+let velocityX   = 0;
+let addInterval = 6000;
+
+let textbox, score = 0, nyawa = 5, highScore = 0, gameOver = false;
+
+const sharkWidth  = 200;
+const sharkHeight = 100;
+
+/* ============================================================
+   SOUND SYSTEM
+   ============================================================ */
+const pointSound = new Audio('assets/sfx_point.wav');
+const wrongSound = new Audio('assets/sfx_die.wav');
+const bgm        = new Audio('assets/bgm.mp4');
+bgm.loop = true;
+
+/* ============================================================
+   THREE.JS SCENE
+   ============================================================ */
+let renderer, scene, camera, clock;
+let sharkArray = [];
+let sharkMeshes = [];
+let oceanParticles, causticsLight;
+
+let syntacs = [
+  `let a`, `const b`, `class person {}`, `setTimeout()`, `setInterval()`,
+  `for(i=0;i<5;i++){}`, `while(cond){}`, `do{}while(cond)`, `function hello(){}`,
+  `slice()`, `var c`, `break;`, `continue`, `str.length`, `String trim()`,
+  `console.log()`, `str.indexOf()`, `Math.random()`, `Math.floor()`,
+  `Math.ceil()`, `Math.round()`, `Math.sqrt()`, `Math.pow()`, `Math.abs()`,
+  `Math.max()`, `Math.min()`, `Math.sin()`, `Math.cos()`, `Math.tan()`,
+  `Math.asin()`, `Math.acos()`, `Math.atan()`, `Math.atan2()`, `Math.log()`,
+  `Math.exp()`, `Math.LN2`, `new Date()`, `getDate()`, `getDay()`,
+  `getFullYear()`, `getHours()`, `getMilliseconds()`, `getMinutes()`,
+  `getMonth()`, `getSeconds()`, `getTime()`, `eval()`, `String()`,
+  `toString()`, `parseInt()`, `parseFloat()`, `isNaN()`, `isFinite()`,
+  `Number()`, `Boolean()`, `Array()`, `array.toString()`, `array.join()`,
+  `array.push()`, `array.pop()`, `array.shift()`, `array.unshift()`,
+  `array.slice()`, `array.splice()`, `array.reverse()`, `array.sort()`,
+  `array.concat()`, `array.indexOf()`, `array.lastIndexOf()`, `array.forEach()`
+];
+
+/* ============================================================
+   INISIALISASI THREE.JS
+   ============================================================ */
+function initThree() {
+  const canvas = document.getElementById('board');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x021826);
+  scene.fog = new THREE.FogExp2(0x021826, 0.012);
+
+  camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 400);
+  camera.position.set(0, 9, 26);
+  camera.lookAt(0, 2, 0);
+
+  clock = new THREE.Clock();
+
+  /* ---------- CAHAYA ---------- */
+  const ambient = new THREE.AmbientLight(0x88ccee, 0.55);
+  scene.add(ambient);
+
+  const sun = new THREE.DirectionalLight(0xaef0ff, 1.4);
+  sun.position.set(-15, 30, 10);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -40;
+  sun.shadow.camera.right = 40;
+  sun.shadow.camera.top = 40;
+  sun.shadow.camera.bottom = -40;
+  scene.add(sun);
+
+  const warm = new THREE.PointLight(0xffdd88, 0.9, 80);
+  warm.position.set(8, 6, 14);
+  scene.add(warm);
+
+  causticsLight = new THREE.PointLight(0x66ffee, 0.8, 60);
+  causticsLight.position.set(0, 14, 0);
+  scene.add(causticsLight);
+
+  /* ---------- LAUT ---------- */
+  createOceanFloor();
+  createWaterSurface();
+  createLightRays();
+  createBubbles();
+
+  window.addEventListener('resize', onResize);
+}
+
+/* ============================================================
+   ELEMEN 3D
+   ============================================================ */
+function createOceanFloor() {
+  const geo = new THREE.PlaneGeometry(200, 200, 64, 64);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x1d3b4a,
+    roughness: 0.95,
+    metalness: 0.05
+  });
+  const floor = new THREE.Mesh(geo, mat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -6;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  for (let i = 0; i < 60; i++) {
+    const rockGeo = new THREE.DodecahedronGeometry(Math.random() * 0.6 + 0.2);
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color().setHSL(0.55, 0.2, 0.15 + Math.random() * 0.1),
+      roughness: 1
+    });
+    const rock = new THREE.Mesh(rockGeo, rockMat);
+    rock.position.set(
+      (Math.random() - 0.5) * 120,
+      -5.5 + Math.random() * 0.4,
+      (Math.random() - 0.5) * 120
+    );
+    rock.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    scene.add(rock);
+  }
+}
+
+function createWaterSurface() {
+  const geo = new THREE.PlaneGeometry(260, 260, 80, 80);
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0x0a5c7a,
+    transparent: true,
+    opacity: 0.35,
+    roughness: 0.15,
+    metalness: 0.6,
+    side: THREE.DoubleSide,
+    transmission: 0.4,
+    ior: 1.33
+  });
+  const surface = new THREE.Mesh(geo, mat);
+  surface.rotation.x = -Math.PI / 2;
+  surface.position.y = 16;
+  scene.add(surface);
+
+  window._waterSurface = surface;
+}
+
+function createLightRays() {
+  window._lightRays = [];
+  for (let i = 0; i < 8; i++) {
+    const geo = new THREE.ConeGeometry(3.5 + Math.random() * 2, 30, 16, 1, true);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x88ffee,
+      transparent: true,
+      opacity: 0.045,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const ray = new THREE.Mesh(geo, mat);
+    ray.position.set(
+      (Math.random() - 0.5) * 60,
+      4,
+      (Math.random() - 0.5) * 40
+    );
+    ray.rotation.x = Math.PI;
+    ray.userData.baseX = ray.position.x;
+    ray.userData.phase = Math.random() * Math.PI * 2;
+    scene.add(ray);
+    window._lightRays.push(ray);
+  }
+}
+
+function createBubbles() {
+  const count = 400;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    positions[i * 3]     = (Math.random() - 0.5) * 120;
+    positions[i * 3 + 1] = Math.random() * 24 - 4;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 80;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({
+    color: 0xaaffff,
+    size: 0.12,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  oceanParticles = new THREE.Points(geo, mat);
+  scene.add(oceanParticles);
+}
+
+/* ============================================================
+   HIU 3D PROCEDURAL
+   ============================================================ */
+function createSharkMesh() {
+  const group = new THREE.Group();
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8fa8b8, roughness: 0.55, metalness: 0.15 });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: 0xdfe9ee, roughness: 0.6, metalness: 0.05 });
+  const finMat = new THREE.MeshStandardMaterial({ color: 0x6d8a9c, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.1, metalness: 0.9, emissive: 0x220000 });
+
+  const bodyGeo = new THREE.SphereGeometry(1.6, 32, 24);
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.scale.set(2.2, 1.0, 0.9);
+  body.castShadow = true;
+  group.add(body);
+
+  const bellyGeo = new THREE.SphereGeometry(1.4, 24, 16, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55);
+  const belly = new THREE.Mesh(bellyGeo, bellyMat);
+  belly.scale.set(2.1, 0.9, 0.88);
+  belly.position.y = -0.15;
+  group.add(belly);
+
+  const dorsalGeo = new THREE.ConeGeometry(0.7, 1.6, 4);
+  const dorsal = new THREE.Mesh(dorsalGeo, finMat);
+  dorsal.scale.set(1, 1, 0.35);
+  dorsal.position.set(0.2, 1.1, 0);
+  dorsal.rotation.z = -0.15;
+  dorsal.castShadow = true;
+  group.add(dorsal);
+
+  const tailTopGeo = new THREE.ConeGeometry(0.55, 2.2, 4);
+  const tailTop = new THREE.Mesh(tailTopGeo, finMat);
+  tailTop.scale.set(1, 1, 0.3);
+  tailTop.position.set(-3.3, 0.5, 0);
+  tailTop.rotation.z = -0.5;
+  tailTop.castShadow = true;
+  group.add(tailTop);
+
+  const tailBotGeo = new THREE.ConeGeometry(0.4, 1.3, 4);
+  const tailBot = new THREE.Mesh(tailBotGeo, finMat);
+  tailBot.scale.set(1, 1, 0.3);
+  tailBot.position.set(-3.1, -0.4, 0);
+  tailBot.rotation.z = 2.6;
+  tailBot.castShadow = true;
+  group.add(tailBot);
+
+  const sideFinGeo = new THREE.ConeGeometry(0.6, 1.8, 4);
+  const finL = new THREE.Mesh(sideFinGeo, finMat);
+  finL.scale.set(1, 1, 0.25);
+  finL.position.set(0.4, -0.5, 1.4);
+  finL.rotation.x = 0.9;
+  finL.rotation.z = 0.4;
+  group.add(finL);
+
+  const finR = finL.clone();
+  finR.position.z = -1.4;
+  finR.rotation.x = -0.9;
+  group.add(finR);
+
+  const eyeGeo = new THREE.SphereGeometry(0.14, 12, 12);
+  const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+  eyeL.position.set(2.1, 0.35, 0.75);
+  group.add(eyeL);
+  const eyeR = eyeL.clone();
+  eyeR.position.z = -0.75;
+  group.add(eyeR);
+
+  const mouthGeo = new THREE.BoxGeometry(0.05, 0.08, 1.4);
+  const mouthMat = new THREE.MeshStandardMaterial({ color: 0x2a1a1a });
+  const mouth = new THREE.Mesh(mouthGeo, mouthMat);
+  mouth.position.set(3.0, -0.25, 0);
+  group.add(mouth);
+
+  return group;
+}
+
+/* ============================================================
+   SPAWN HIU
+   ============================================================ */
+function drawShark() {
+  const randomY = Math.random() * 8 - 2;
+  const randomZ = (Math.random() - 0.5) * 14;
+  const text = syntacs[Math.floor(Math.random() * syntacs.length)];
+
+  const mesh = createSharkMesh();
+  mesh.position.set(18, randomY, randomZ);
+  mesh.rotation.y = Math.PI;
+  scene.add(mesh);
+
+  const label = makeTextSprite(text);
+  label.position.set(0, 2.2, 0);
+  mesh.add(label);
+
+  const data = {
+    mesh,
+    label,
+    x: 18,
+    y: randomY,
+    z: randomZ,
+    text,
+    speed: 2.2,
+    wobble: Math.random() * Math.PI * 2
+  };
+
+  sharkArray.push(data);
+  sharkMeshes.push(mesh);
+}
+
+function makeTextSprite(text) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const fontSize = 44;
+  ctx.font = `bold ${fontSize}px "Courier New", monospace`;
+  const w = ctx.measureText(text).width + 40;
+  canvas.width = w;
+  canvas.height = fontSize + 30;
+
+  ctx.font = `bold ${fontSize}px "Courier New", monospace`;
+  ctx.fillStyle = 'rgba(0,20,35,0.65)';
+  roundRect(ctx, 0, 0, canvas.width, canvas.height, 14);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(127,255,212,0.9)';
+  ctx.lineWidth = 3;
+  roundRect(ctx, 1.5, 1.5, canvas.width - 3, canvas.height - 3, 14);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7fffd4';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(127,255,212,0.8)';
+  ctx.shadowBlur = 12;
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(canvas.width / 90, canvas.height / 90, 1);
+  return sprite;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/* ============================================================
+   LOOP ANIMASI
+   ============================================================ */
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t  = clock.elapsedTime;
+
+  if (window._waterSurface) {
+    const pos = window._waterSurface.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      pos.setZ(i, Math.sin(x * 0.08 + t * 1.2) * 0.6 + Math.cos(y * 0.08 + t) * 0.6);
+    }
+    pos.needsUpdate = true;
+    window._waterSurface.geometry.computeVertexNormals();
+  }
+
+  if (window._lightRays) {
+    window._lightRays.forEach(r => {
+      r.position.x = r.userData.baseX + Math.sin(t * 0.4 + r.userData.phase) * 3;
+      r.material.opacity = 0.04 + Math.sin(t * 0.8 + r.userData.phase) * 0.02;
+    });
+  }
+
+  if (causticsLight) {
+    causticsLight.intensity = 0.7 + Math.sin(t * 1.5) * 0.25;
+  }
+
+  if (oceanParticles) {
+    const pos = oceanParticles.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let y = pos.getY(i) + dt * 0.35;
+      if (y > 16) y = -4;
+      pos.setY(i, y);
+    }
+    pos.needsUpdate = true;
+  }
+
+  if (!gameOver) {
+    for (let i = sharkArray.length - 1; i >= 0; i--) {
+      const s = sharkArray[i];
+      s.mesh.position.x -= s.speed * dt * (1 + Math.abs(velocityX) * 0.15);
+      s.wobble += dt * 3;
+      s.mesh.position.y = s.y + Math.sin(s.wobble) * 0.35;
+      s.mesh.rotation.z = Math.sin(s.wobble) * 0.08;
+      s.mesh.rotation.x = Math.sin(s.wobble * 0.7) * 0.05;
+
+      if (s.mesh.position.x < -22) {
+        scene.remove(s.mesh);
+        sharkArray.splice(i, 1);
+        sharkMeshes.splice(sharkMeshes.indexOf(s.mesh), 1);
+        nyawa -= 1;
+        updateHUD();
+        wrongSound.play().catch(() => {});
+        flashScreen('rgba(255,0,0,0.25)');
+
+        if (nyawa <= 0) endGame();
+      }
+    }
+  }
+
+  const typeEl = document.getElementById('typeData');
+  if (typeEl) {
+    typeEl.textContent = sharkArray.length > 0 ? sharkArray[0].text : '—';
+  }
+
+  renderer.render(scene, camera);
+}
+
+/* ============================================================
+   EFEK FLASH
+   ============================================================ */
+function flashScreen(color) {
+  const el = document.createElement('div');
+  el.style.cssText = `
+    position:fixed;inset:0;background:${color};z-index:5;
+    pointer-events:none;transition:opacity .4s;opacity:1;
+  `;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => { el.style.opacity = '0'; });
+  setTimeout(() => el.remove(), 450);
+}
+
+/* ============================================================
+   INPUT & GAMEPLAY
+   ============================================================ */
+function ketik(e) {
+  if (bgm.paused) bgm.play().catch(() => {});
+
+  if (e.code === 'Enter') {
+    const val = textbox.value.trim();
+    if (!val) return;
+
+    let matched = false;
+    for (let i = 0; i < sharkArray.length; i++) {
+      if (val === sharkArray[i].text) {
+        spawnHitEffect(sharkArray[i].mesh.position);
+        scene.remove(sharkArray[i].mesh);
+        sharkArray.splice(i, 1);
+        score += 10;
+        updateHUD();
+        pointSound.play().catch(() => {});
+
+        textbox.value = '';
+        textbox.classList.add('correct');
+        setTimeout(() => textbox.classList.remove('correct'), 400);
+        matched = true;
+        break;
+      }
+    }
+
+    if (!matched) {
+      textbox.classList.add('wrong');
+      setTimeout(() => textbox.classList.remove('wrong'), 400);
+    }
+  }
+}
+
+function spawnHitEffect(pos) {
+  const count = 40;
+  const geo = new THREE.BufferGeometry();
+  const positions = new Float32Array(count * 3);
+  const velocities = [];
+  for (let i = 0; i < count; i++) {
+    positions[i * 3]     = pos.x;
+    positions[i * 3 + 1] = pos.y;
+    positions[i * 3 + 2] = pos.z;
+    velocities.push(new THREE.Vector3(
+      (Math.random() - 0.5) * 6,
+      (Math.random() - 0.5) * 6,
+      (Math.random() - 0.5) * 6
+    ));
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({
+    color: 0x7fffd4,
+    size: 0.35,
+    transparent: true,
+    opacity: 1,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const pts = new THREE.Points(geo, mat);
+  scene.add(pts);
+
+  let life = 0;
+  const maxLife = 0.8;
+  function upd() {
+    life += 0.016;
+    const p = pts.geometry.attributes.position;
+    for (let i = 0; i < count; i++) {
+      p.setX(i, p.getX(i) + velocities[i].x * 0.016);
+      p.setY(i, p.getY(i) + velocities[i].y * 0.016);
+      p.setZ(i, p.getZ(i) + velocities[i].z * 0.016);
+      velocities[i].multiplyScalar(0.96);
+    }
+    p.needsUpdate = true;
+    mat.opacity = 1 - life / maxLife;
+    if (life < maxLife) requestAnimationFrame(upd);
+    else {
+      scene.remove(pts);
+      geo.dispose();
+      mat.dispose();
+    }
+  }
+  upd();
+}
+
+/* ============================================================
+   HUD & GAME STATE
+   ============================================================ */
+function updateHUD() {
+  document.getElementById('scoreVal').textContent = score;
+  document.getElementById('highVal').textContent = highScore;
+  document.getElementById('nyawaVal').textContent = nyawa;
+}
+
+function endGame() {
+  bgm.pause();
+  gameOver = true;
+  if (score > highScore) {
+    highScore = score;
+    localStorage.setItem('highScoreTyping', score);
+  }
+  let rank = 'Junior Software Engineer';
+  if (score >= 1000) rank = 'Master of Software Engineer';
+  else if (score >= 500) rank = 'Senior Software Engineer';
+  else if (score >= 100) rank = 'Middle Software Engineer';
+
+  setTimeout(() => {
+    alert(`Game Over!\nScore: ${score}\nYou Are ${rank}`);
+    document.getElementById('restart').hidden = false;
+    document.getElementById('inputBox').hidden = true;
+  }, 200);
+}
+
+/* ============================================================
+   START / RESTART
+   ============================================================ */
+window.start = function () {
+  const input = document.getElementById('inputBox');
+  const level = document.getElementById('level').value;
+
+  velocityX = -parseInt(level);
+  addInterval = 6000 - parseInt(level) * 500;
+
+  document.getElementById('levelCard').hidden = true;
+  document.getElementById('start').hidden = true;
+  input.hidden = false;
+  input.focus();
+
+  bgm.play().catch(() => {});
+
+  drawShark();
+  window._spawnTimer = setInterval(drawShark, Math.max(1500, addInterval));
+};
+
+window.restart = function () {
+  window.location.reload();
+};
+
+/* ============================================================
+   RESIZE
+   ============================================================ */
+function onResize() {
+  boardWidth  = window.innerWidth;
+  boardHeight = window.innerHeight;
+  camera.aspect = boardWidth / boardHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(boardWidth, boardHeight);
+}
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+window.onload = function () {
+  textbox = document.getElementById('inputBox');
+  highScore = parseInt(localStorage.getItem('highScoreTyping')) || 0;
+  updateHUD();
+
+  initThree();
+  animate();
+
+  document.addEventListener('keydown', ketik);
+};
+</script>
+</body>
+</html>

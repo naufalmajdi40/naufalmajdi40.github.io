@@ -29,7 +29,11 @@
     .btn-link:hover { color: #fff; }
     .controls-hint { font-size: 12px; background: rgba(0,0,0,0.3); backdrop-filter: blur(6px); padding: 8px 16px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.15); }
     .hidden { display: none !important; }
-    .chapter-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; }
+    .chapter-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; }
+    .chapter-btn:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.6); }
+    .chapter-btn .chap-num { font-size: 10px; }
+    .chapter-btn .chap-name { font-size: 13px; }
+    #startPanel { max-height: 92vh; overflow-y: auto; }
     .chapter-btn { pointer-events: auto; background: linear-gradient(135deg, #f59e0b, #ea580c); border: none; color: #fff; border-radius: 14px; padding: 14px 10px; cursor: pointer; box-shadow: 0 8px 20px rgba(234,88,12,0.45); display: flex; flex-direction: column; gap: 4px; transition: transform 0.15s, filter 0.2s; }
     .chapter-btn.city { background: linear-gradient(135deg, #3b82f6, #1e40af); box-shadow: 0 8px 20px rgba(37,99,235,0.45); }
     .chapter-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
@@ -65,20 +69,7 @@
     <div id="startPanel" class="panel">
       <h1>Flappy Walet 3D</h1>
       <p class="subtitle">Pilih chapter untuk memulai</p>
-      <div class="chapter-row">
-        <button id="chap1Btn" class="chapter-btn">
-          <span class="chap-num">Chapter 1</span>
-          <span class="chap-name">Gunung &amp; Pohon</span>
-        </button>
-        <button id="chap2Btn" class="chapter-btn city">
-          <span class="chap-num">Chapter 2</span>
-          <span class="chap-name">Kota</span>
-        </button>
-        <button id="chap3Btn" class="chapter-btn lava">
-          <span class="chap-num">Chapter 3</span>
-          <span class="chap-name">Vulkan</span>
-        </button>
-      </div>
+      <div id="chapterRow" class="chapter-row"></div>
       <div class="bird-label">Pilih burung</div>
       <div id="birdRow" class="bird-row"></div>
       <button id="resetBestBtn" class="btn-link">Reset High Score</button>
@@ -477,8 +468,56 @@
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const path = new THREE.Mesh(new THREE.BoxGeometry(220, 0.1, 6.5), dirtMat);
-  path.position.set(30, GROUND_Y + 0.02, 0);
+  // Jalur yang berbelok: pita melengkung yang ikut bergerak bersama dunia
+  const PATH_HALF = 3.25, PATH_BEND_LEN = 46, PATH_BEND_AMP = 3.2, PATH_SEG = 220;
+  let pathOffset = 0;
+  let pathAmpCur = 0, pathAmpTarget = 0, pathTurnDir = 1;
+  const pathGeo = new THREE.BufferGeometry();
+  const pathPos = new Float32Array((PATH_SEG + 1) * 2 * 3);
+  const pathUV = new Float32Array((PATH_SEG + 1) * 2 * 2);
+  const pathIdx = [];
+  for (let i = 0; i <= PATH_SEG; i++) {
+    for (let side = 0; side < 2; side++) {
+      const k = i * 2 + side;
+      pathUV[k * 2] = (i / PATH_SEG) * 40;
+      pathUV[k * 2 + 1] = side * 2;
+    }
+    if (i < PATH_SEG) {
+      const a = i * 2;
+      pathIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    }
+  }
+  pathGeo.setAttribute('position', new THREE.BufferAttribute(pathPos, 3));
+  pathGeo.setAttribute('uv', new THREE.BufferAttribute(pathUV, 2));
+  pathGeo.setIndex(pathIdx);
+  const path = new THREE.Mesh(pathGeo, dirtMat);
+  path.frustumCulled = false;
+  // Garis tengah jalur pada posisi x dunia tertentu
+  function pathZ(x) {
+    return pathAmpCur * Math.sin(((x - pathOffset) / PATH_BEND_LEN) * Math.PI * 2);
+  }
+  // Belokan: hanya di chapter 5 ke atas, dan berganti arah setiap skor kelipatan 20
+  function turnPath() {
+    if (CHAPTER < 5) return;
+    pathTurnDir = -pathTurnDir;
+    pathAmpTarget = pathTurnDir * PATH_BEND_AMP;
+  }
+  function updatePath() {
+    for (let i = 0; i <= PATH_SEG; i++) {
+      const xl = -110 + i * (220 / PATH_SEG);
+      const xw = 30 + xl - pathOffset;
+      const z = pathAmpCur * Math.sin((xw / PATH_BEND_LEN) * Math.PI * 2);
+      for (let side = 0; side < 2; side++) {
+        const k = (i * 2 + side) * 3;
+        pathPos[k] = 30 + xl;
+        pathPos[k + 1] = GROUND_Y + 0.02;
+        pathPos[k + 2] = z + (side === 0 ? PATH_HALF : -PATH_HALF);
+      }
+    }
+    pathGeo.attributes.position.needsUpdate = true;
+    pathGeo.computeVertexNormals();
+  }
+  updatePath();
   path.receiveShadow = true;
   scene.add(path);
 
@@ -924,6 +963,7 @@
     const side = i % 2 === 0 ? -1 : 1;
     const tree = createTree();
     tree.position.set(Math.random() * 120 - 15, GROUND_Y, side * (6.5 + Math.random() * 18));
+    tree.userData.kind = 'trees';
     scene.add(tree);
     trees.push(tree);
   }
@@ -973,110 +1013,417 @@
   const birdGroup = new THREE.Group();
   const birdParts = {};
 
-  function buildSwallow() {
-    const P = p => reg(new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, ...p }));
+  scene.add(birdGroup);
 
-    const navy  = P({ map: NAVY.map, normalMap: NAVY.normalMap, roughnessMap: NAVY.roughnessMap, roughness: 1, clearcoat: 0.4, clearcoatRoughness: 0.3 });
-    const belly = P({ map: BELLY.map, normalMap: BELLY.normalMap, roughnessMap: BELLY.roughnessMap, roughness: 1 });
-    const rust  = P({ color: 0xb5532b, roughness: 0.55 });
-    const wingM = P({ map: WING.map, normalMap: WING.normalMap, roughnessMap: WING.roughnessMap, roughness: 1 });
-    const tailM = P({ color: 0x3a3029, roughness: 0.6 });
-    const black = P({ color: 0x0d1015, roughness: 0.15, clearcoat: 0.6 });
-    const eyeWhite = P({ color: 0xffffff, roughness: 0.05 });
+  // =============================================================
+  // 8c. MODEL BURUNG HIGH POLY (badan loft, bulu satu per satu, paruh, mata, kaki)
+  // =============================================================
+  // Bentuk khas tiap spesies
+  const SHAPES = {
+    'Walet':        { beak: { len: 0.17, h: 0.040, w: 0.062, curve: 0.020 }, prim: 1.32, primW: 0.150, fingers: 0,    sec: 0.46, fork: true,  tail: 0.50, legs: 0x2a1f1c, eyeR: 0.052 },
+    'Gagak':        { beak: { len: 0.31, h: 0.100, w: 0.082, curve: 0.055, taper: 0.65 }, prim: 1.08, primW: 0.165, fingers: 0.5,  sec: 0.54, fork: false, tail: 0.80, legs: 0x1c1c1e, eyeR: 0.048 },
+    'Kakatua':      { beak: { len: 0.20, h: 0.150, w: 0.100, curve: 0.190, taper: 0.45 }, prim: 1.05, primW: 0.185, fingers: 0.3,  sec: 0.56, fork: false, tail: 0.72, legs: 0x6b6863, eyeR: 0.050 },
+    'Perkutut':     { beak: { len: 0.20, h: 0.042, w: 0.045, curve: 0.030 }, prim: 1.00, primW: 0.160, fingers: 0,    sec: 0.50, fork: false, tail: 0.92, legs: 0xa8545a, eyeR: 0.048 },
+    'Elang':        { beak: { len: 0.23, h: 0.130, w: 0.088, curve: 0.140, taper: 0.48 }, prim: 1.20, primW: 0.160, fingers: 1.0,  sec: 0.68, fork: false, tail: 0.72, legs: 0xe0b23c, eyeR: 0.052 },
+    'Burung Hantu': { beak: { len: 0.11, h: 0.085, w: 0.060, curve: 0.140, taper: 0.55 }, prim: 1.02, primW: 0.215, fingers: 0.55, sec: 0.66, fork: false, tail: 0.55, legs: 0xcdb48a, eyeR: 0.085 }
+  };
 
-    // Badan
-    const bellyBody = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 24), belly);
-    bellyBody.scale.set(1.45, 0.8, 0.78);
-    bellyBody.castShadow = true;
-    birdGroup.add(bellyBody);
+  const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const birdStep = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-    const back = new THREE.Mesh(new THREE.SphereGeometry(0.505, 32, 24, 0, Math.PI * 2, 0, Math.PI / 2), navy);
-    back.scale.set(1.45, 0.8, 0.78);
-    back.position.y = 0.005;
-    back.castShadow = true;
-    birdGroup.add(back);
-
-    // Kepala
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 24), navy);
-    head.position.set(0.5, 0.22, 0);
-    head.castShadow = true;
-    birdGroup.add(head);
-
-    const throat = new THREE.Mesh(new THREE.SphereGeometry(0.25, 24, 18), rust);
-    throat.scale.set(0.9, 0.85, 1.25);
-    throat.position.set(0.6, -0.08, 0);
-    birdGroup.add(throat);
-
-    const forehead = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), rust);
-    forehead.scale.set(1, 0.7, 1.4);
-    forehead.position.set(0.78, 0.33, 0);
-    birdGroup.add(forehead);
-
-    [-1, 1].forEach(side => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 12), black);
-      eye.position.set(0.8, 0.27, side * 0.2);
-      birdGroup.add(eye);
-      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), eyeWhite);
-      shine.position.set(0.84, 0.29, side * 0.22);
-      birdGroup.add(shine);
-    });
-
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.2, 16), black);
-    beak.rotation.z = -Math.PI / 2;
-    beak.position.set(0.93, 0.15, 0);
-    birdGroup.add(beak);
-
-    // Ekor garpu
-    const tailShape = new THREE.Shape();
-    tailShape.moveTo(0.1, 0.2);
-    tailShape.lineTo(-0.7, 0.32);
-    tailShape.lineTo(-1.9, 0.6);
-    tailShape.lineTo(-1.15, 0.1);
-    tailShape.lineTo(-1.75, -0.5);
-    tailShape.lineTo(-0.75, -0.2);
-    tailShape.lineTo(0.1, -0.22);
-    const tailGeo = new THREE.ExtrudeGeometry(tailShape, { depth: 0.05, bevelEnabled: false });
-    tailGeo.translate(0, 0, -0.025);
-    const tail = new THREE.Mesh(tailGeo, tailM);
-    tail.position.set(-0.55, 0.02, 0);
-    tail.castShadow = true;
-    birdGroup.add(tail);
-
-    // Sayap panjang runcing
-    const wingShape = new THREE.Shape();
-    wingShape.moveTo(0.42, 0.0);
-    wingShape.quadraticCurveTo(0.2, 1.0, -0.5, 1.9);
-    wingShape.quadraticCurveTo(-0.15, 1.45, -0.25, 1.0);
-    wingShape.quadraticCurveTo(-0.22, 0.5, -0.38, 0.0);
-    wingShape.lineTo(0.42, 0.0);
-    const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.04, bevelEnabled: false });
-    wingGeo.rotateX(-Math.PI / 2);
-
-    const leftPivot = new THREE.Group();
-    leftPivot.position.set(0.12, 0.08, -0.2);
-    const leftWing = new THREE.Mesh(wingGeo, wingM);
-    leftWing.castShadow = true;
-    leftPivot.add(leftWing);
-    birdGroup.add(leftPivot);
-
-    const rightPivot = new THREE.Group();
-    rightPivot.position.set(0.12, 0.08, 0.2);
-    const mirror = new THREE.Group();
-    mirror.scale.z = -1;
-    const rightWing = new THREE.Mesh(wingGeo, wingM);
-    rightWing.castShadow = true;
-    mirror.add(rightWing);
-    rightPivot.add(mirror);
-    birdGroup.add(rightPivot);
-
-    birdParts.leftWing = leftPivot;
-    birdParts.rightWing = rightPivot;
+  const birdMatCache = {};
+  function birdMat(key, params, physical) {
+    if (!birdMatCache[key]) {
+      birdMatCache[key] = reg(physical ? new THREE.MeshPhysicalMaterial(params) : new THREE.MeshStandardMaterial(params));
+    }
+    return birdMatCache[key];
   }
 
-  buildSwallow();
-  birdGroup.scale.setScalar(0.9);
-  birdGroup.position.set(-2.5, 0.5, 0);
-  scene.add(birdGroup);
+  // Normal map bulu kontur: sisik membulat bertumpuk (periodik)
+  let plumeNormal = null;
+  function getPlumeNormal() {
+    if (plumeNormal) return plumeNormal;
+    plumeNormal = genTexture(256, (u, v) => {
+      const cols = 8, rows = 8;
+      const row = Math.floor(v * rows);
+      const fu = (u * cols + (row % 2) * 0.5) % 1, fv = (v * rows) % 1;
+      const d = Math.hypot((fu - 0.5) * 1.5, fv);
+      const barb = 0.5 + 0.5 * Math.sin((u * 72 + Math.abs(fu - 0.5) * 9) * Math.PI * 2);
+      const h = clamp01(1 - d) * 0.8 + barb * 0.12;
+      return [1, 1, 1, h, 0.7];
+    }, 2.2).normalMap;
+    plumeNormal.wrapS = plumeNormal.wrapT = THREE.RepeatWrapping;
+    return plumeNormal;
+  }
+
+  // Permukaan loft: f(t, a) mengembalikan titik; ring tertutup
+  function loftGeometry(nu, nv, pointFn, colorFn, uvScale) {
+    const pos = [], col = [], uv = [], idx = [];
+    for (let i = 0; i <= nu; i++) {
+      for (let j = 0; j <= nv; j++) {
+        const t = i / nu, a = (j / nv) * Math.PI * 2;
+        const p = pointFn(t, a);
+        pos.push(p[0], p[1], p[2]);
+        const c = colorFn(t, a, p);
+        col.push(c.r, c.g, c.b);
+        uv.push(t * (uvScale ? uvScale[0] : 1), (j / nv) * (uvScale ? uvScale[1] : 1));
+      }
+    }
+    for (let i = 0; i < nu; i++) {
+      for (let j = 0; j < nv; j++) {
+        const a = i * (nv + 1) + j, b = a + nv + 1;
+        idx.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    // Ratakan normal pada sambungan ring agar tidak ada garis
+    const n = g.attributes.normal;
+    for (let i = 0; i <= nu; i++) {
+      const a = i * (nv + 1), b = a + nv;
+      const x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b);
+      const l = Math.hypot(x, y, z) || 1;
+      n.setXYZ(a, x / l, y / l, z / l);
+      n.setXYZ(b, x / l, y / l, z / l);
+    }
+    return g;
+  }
+
+  // Interpolasi Catmull-Rom pada tabel penampang [x, cy, ry, rz]
+  function stationAt(st, x) {
+    let i = 0;
+    while (i < st.length - 2 && x > st[i + 1][0]) i++;
+    const p0 = st[Math.max(0, i - 1)], p1 = st[i], p2 = st[i + 1], p3 = st[Math.min(st.length - 1, i + 2)];
+    const t = clamp01((x - p1[0]) / (p2[0] - p1[0]));
+    const cr = k => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t * t * t);
+    return { cy: cr(1), ry: Math.max(0.004, cr(2)), rz: Math.max(0.004, cr(3)) };
+  }
+
+  // Satu helai bulu: sumbu +X, lebar Z, melengkung, dengan tulang bulu (rachis)
+  function addFeather(buf, opt) {
+    const L = opt.len, W = opt.wid, SU = 18, SV = 8;
+    const base = buf.pos.length / 3;
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(opt.x, opt.y, opt.z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(opt.roll || 0, opt.yaw || 0, opt.pitch || 0, 'YZX')),
+      new THREE.Vector3(1, 1, 1));
+    const v = new THREE.Vector3();
+    const tipPow = opt.sharp ? 0.85 : 0.42;
+    for (let i = 0; i <= SU; i++) {
+      const t = i / SU;
+      const w = W * 0.5 * Math.pow(Math.max(0, Math.sin(Math.PI * (0.08 + 0.92 * t))), tipPow) * (opt.finger ? 1 - 0.5 * birdStep(0.45, 0.75, t) : 1);
+      for (let j = 0; j <= SV; j++) {
+        const s = j / SV * 2 - 1;
+        const rachis = Math.max(0, 1 - Math.abs(s) * 5) * 0.006 * (1 - t);
+        const y = -s * s * w * 0.22 + rachis - (opt.droop || 0) * t * t * L;
+        v.set(t * L, y, s * w * (s > 0 ? 0.8 : 1.2)).applyMatrix4(m);
+        buf.pos.push(v.x, v.y, v.z);
+        const c = opt.color.clone().lerp(opt.tip || opt.color, birdStep(0.4, 1, t));
+        let k = 1 + 0.07 * Math.sin((t * 26 + Math.abs(s) * 5) * 2) - 0.12 * (1 - t);
+        if (Math.abs(s) > 0.9) k *= 1.35;           // tepi bulu lebih terang
+        if (j === SV / 2) k *= 0.45;                // tulang bulu gelap
+        buf.col.push(c.r * k + 0.002, c.g * k + 0.002, c.b * k + 0.002);
+      }
+    }
+    for (let i = 0; i < SU; i++) {
+      for (let j = 0; j < SV; j++) {
+        const a = base + i * (SV + 1) + j, b = a + SV + 1;
+        buf.idx.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    }
+  }
+
+  function featherMesh(buf, rough) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+    g.setIndex(buf.idx);
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, birdMat('feather|' + rough, { vertexColors: true, roughness: rough, metalness: 0.05, side: THREE.DoubleSide }));
+    mesh.castShadow = true;
+    return mesh;
+  }
+  const newBuf = () => ({ pos: [], col: [], idx: [] });
+  const yawFor = (dx, dz) => Math.atan2(-dz, dx);
+
+  function buildRealBird(sp) {
+    const sh = SHAPES[sp.name];
+    const rough = sp.rough;
+    const isWalet = sp.name === 'Walet', isOwl = sp.name === 'Burung Hantu', isDove = sp.name === 'Perkutut';
+    const hs = sp.headScale;
+    const wz = sp.bodyScale[2] / 0.78, hy = sp.bodyScale[1] / 0.8;
+    const C = {
+      mask: lin(0x0b0d12), back: lin(sp.body), belly: lin(sp.belly), head: lin(sp.head), wing: lin(sp.wing), cover: lin(sp.cover), tail: lin(sp.tail),
+      throat: sp.throat ? lin(sp.throat) : null, fore: sp.forehead ? lin(sp.forehead) : null, disc: sp.disc ? lin(sp.disc) : null
+    };
+
+    // ---------- Badan + kepala: satu permukaan halus ----------
+    const stations = [
+      [-0.98, 0.04, 0.020, 0.040], [-0.80, 0.03, 0.095, 0.130], [-0.52, 0.00, 0.215, 0.245],
+      [-0.18, -0.035, 0.335, 0.340], [0.14, -0.015, 0.350, 0.335], [0.36, 0.07, 0.280, 0.270],
+      [0.54, 0.17, 0.262, 0.255], [0.70, 0.195, 0.232, 0.225], [0.82, 0.180, 0.150, 0.135], [0.875, 0.170, 0.075, 0.070], [0.905, 0.168, 0.004, 0.004]
+    ];
+    const section = x => {
+      const s = stationAt(stations, x);
+      const head = birdStep(0.25, 0.55, x), body = 1 - head;
+      s.ry *= body * hy + head * hs;
+      s.rz *= body * wz + head * hs;
+      return s;
+    };
+    const headPoint = (x, phi, side, out) => {
+      const s = section(x);
+      return new THREE.Vector3(x, s.cy + Math.cos(phi) * s.ry * (out || 1), side * Math.sin(phi) * s.rz * (out || 1));
+    };
+    const tmp = new THREE.Color();
+    const plumage = (t, a, p) => {
+      const x = p[0], up = Math.cos(a), side = Math.abs(Math.sin(a));
+      const noise = (fbm((x + 1) * 0.47, a / (Math.PI * 2), 24, 24, 3) - 0.5);
+      const edge = -0.05 + (isWalet ? birdStep(-0.6, -0.95, x) * -0.4 : 0) + noise * 0.5;
+      tmp.copy(C.belly).lerp(C.back, birdStep(edge - 0.18, edge + 0.18, up));
+      // Kepala
+      const headW = birdStep(0.30, 0.46, x + noise * 0.12) * birdStep(-0.55, -0.15, up + noise * 0.3);
+      tmp.lerp(C.head, headW);
+      if (isWalet) {
+        tmp.lerp(C.head, birdStep(0.24, 0.33, x + noise * 0.1) * (1 - birdStep(0.42, 0.50, x + noise * 0.1)));   // pita dada gelap
+        const nx = x + noise * 0.06, nu = up + noise * 0.12;
+        tmp.lerp(C.throat, birdStep(0.46, 0.53, nx) * (1 - birdStep(-0.12, 0.08, nu)));                  // tenggorokan karat
+        tmp.lerp(C.fore, birdStep(0.79, 0.83, nx) * birdStep(0.30, 0.55, nu));                          // dahi
+        tmp.lerp(C.mask, birdStep(0.62, 0.70, nx) * birdStep(-0.10, 0.08, nu) * (1 - birdStep(0.30, 0.48, nu))); // topeng mata gelap
+      }
+      if (isDove) {
+        // Garis-garis halus perkutut di leher dan sisi badan
+        const bar = birdStep(0.35, 0.7, Math.sin(x * 62 + noise * 3)) * birdStep(0.55, 0.85, side) * birdStep(-0.25, 0.1, x);
+        tmp.multiplyScalar(1 - 0.55 * bar);
+      }
+      if (sp.name === 'Elang') tmp.lerp(C.head, birdStep(0.26, 0.38, x + noise * 0.25));
+      if (isOwl) {
+        const streak = birdStep(0.62, 0.8, fbm((x + 1) * 0.47, a / (Math.PI * 2), 48, 40, 2)) * (1 - birdStep(0.35, 0.55, x));
+        tmp.multiplyScalar(1 - 0.55 * streak);
+        const face = birdStep(0.58, 0.68, x) * birdStep(-0.75, -0.45, up) * (1 - birdStep(0.78, 0.95, up));
+        tmp.lerp(C.disc, face);
+        const rim = birdStep(0.54, 0.60, x) * (1 - birdStep(0.63, 0.69, x));
+        tmp.multiplyScalar(1 - 0.6 * rim);
+      }
+      tmp.multiplyScalar(1 + noise * 0.35);
+      return tmp;
+    };
+    const bodyGeo = loftGeometry(180, 112, (t, a) => {
+      const x = -0.98 + t * 1.88;
+      const s = section(x);
+      const fluff = 1 + (fbm(t, a / (Math.PI * 2), 40, 32, 2) - 0.5) * 0.045 * (1 - birdStep(0.7, 0.85, x));
+      return [x, s.cy + Math.cos(a) * s.ry * fluff, Math.sin(a) * s.rz * fluff];
+    }, plumage, [5, 4]);
+    const bodyMesh = new THREE.Mesh(bodyGeo, birdMat('body|' + rough, {
+      vertexColors: true, roughness: rough, metalness: 0.06, normalMap: getPlumeNormal(), normalScale: new THREE.Vector2(0.28, 0.28)
+    }));
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    birdGroup.add(bodyMesh);
+
+    // ---------- Paruh ----------
+    const bk = sh.beak;
+    const beakMat = birdMat('beak|' + sp.name, { vertexColors: true, roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.2 }, true);
+    const beakCol = lin(sp.beak);
+    const headS = section(0.82);
+    const bx0 = 0.855, by0 = headS.cy + 0.002;
+    const mandible = (dir, len, h, w, curve) => {
+      const g = loftGeometry(32, 40, (t, a) => {
+        const r = Math.pow(1 - t, bk.taper || 0.75);
+        const ry = h * r, rz = w * r;
+        const c = Math.cos(a) * dir;
+        const yy = c > 0 ? c * ry : c * ry * 0.22;
+        return [bx0 + len * t, by0 - curve * Math.pow(t, 2.6) + dir * yy - (dir < 0 ? 0.006 : -0.004), Math.sin(a) * rz * dir];
+      }, t => tmp.copy(beakCol).multiplyScalar(1.15 - 0.4 * t + (dir < 0 ? 0.1 : 0)));
+      const m = new THREE.Mesh(g, beakMat);
+      m.castShadow = true;
+      birdGroup.add(m);
+    };
+    mandible(1, bk.len, bk.h * 0.78, bk.w, bk.curve);
+    mandible(-1, bk.len * (bk.curve > 0.1 ? 0.62 : 0.88), bk.h * 0.55, bk.w * 0.85, bk.curve * 0.35);
+
+    // ---------- Mata ----------
+    const R = sh.eyeR;
+    const irisMat = birdMat('iris|' + sp.name, { color: lin(sp.eye), roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03 }, true);
+    const pupilMat = birdMat('pupil', { color: 0x010101, roughness: 0.05, clearcoat: 1 }, true);
+    const glintMat = birdMat('glint', { color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.55 });
+    const lidMat = birdMat('lid|' + sp.name, { color: lin(sp.ring || (isOwl ? 0x5a3f26 : 0x1a1512)), roughness: 0.6 });
+    const forward = new THREE.Vector3(0, 0, 1);
+    [-1, 1].forEach(side => {
+      const x = isOwl ? 0.755 : 0.695;
+      const phi = isOwl ? 0.78 : 1.12;
+      const surface = headPoint(x, phi, side);
+      const normal = isOwl
+        ? new THREE.Vector3(0.85, 0.18, side * 0.42).normalize()
+        : new THREE.Vector3(0.28, 0.25, side * 0.92).normalize();
+      const eye = new THREE.Group();
+      eye.position.copy(surface).addScaledVector(normal, -R * 0.42);
+      eye.quaternion.setFromUnitVectors(forward, normal);
+      eye.add(new THREE.Mesh(new THREE.SphereGeometry(R, 40, 32), irisMat));
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(R * (isOwl ? 0.6 : 0.68), 32, 24), pupilMat);
+      pupil.position.z = R * (isOwl ? 0.46 : 0.37);
+      eye.add(pupil);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(R * 0.15, 12, 10), glintMat);
+      glint.position.set(R * 0.3, R * 0.36, R * 1.0);
+      eye.add(glint);
+      const lid = new THREE.Mesh(new THREE.TorusGeometry(R * 0.93, R * (sp.ring ? 0.22 : 0.15), 16, 48), lidMat);
+      lid.position.z = R * 0.42;
+      eye.add(lid);
+      birdGroup.add(eye);
+    });
+
+    // ---------- Sayap: tulang depan + 4 lapis bulu ----------
+    const span = sp.span, chord = sp.wingW;
+    const wrist = 0.72 * span;
+    const bone = k => ({ x: 0.20 - 0.07 * k * k, z: -wrist * k });   // k: 0 bahu .. 1 pergelangan
+    const wingBuf = newBuf();
+    const dark = C.wing.clone().multiplyScalar(0.62);
+    // Sekunder
+    for (let i = 0; i < 12; i++) {
+      const k = i / 11, b = bone(k);
+      addFeather(wingBuf, { x: b.x - 0.03, y: -0.004 + i * 0.0016, z: b.z, yaw: yawFor(-1, -0.04 - 0.22 * k),
+        len: sh.sec * chord * (0.9 + 0.16 * k), wid: 0.15 * chord, color: C.wing, tip: dark, droop: 0.03 });
+    }
+    // Primer
+    const NP = 11;
+    for (let i = 0; i < NP; i++) {
+      const k = i / (NP - 1), b = bone(1);
+      const ang = 0.12 + 0.98 * Math.pow(k, 0.85);
+      const fingered = sh.fingers > 0 && k > 0.45;
+      const len = sh.sec * chord * 1.1 + (sh.prim * span - wrist - sh.sec * chord * 0.55) * Math.pow(k, 1.1)
+        - (k > 0.92 ? 0.05 * sh.fingers : 0);
+      addFeather(wingBuf, { x: b.x - 0.02 + 0.03 * k, y: 0.016 + i * 0.0022, z: b.z - 0.015 * i,
+        yaw: yawFor(-Math.cos(ang * (1 - 0.12 * sh.fingers * k)), -Math.sin(ang)),
+        len, wid: sh.primW * chord * (1 - 0.15 * k), color: C.wing, tip: dark,
+        sharp: sh.fingers === 0, finger: fingered && sh.fingers >= 0.5, droop: -0.02 * sh.fingers * k });
+    }
+    // Penutup besar
+    const cov2 = C.cover.clone().lerp(C.wing, 0.3);
+    for (let i = 0; i < 16; i++) {
+      const k = i / 15, b = bone(k * 1.06);
+      addFeather(wingBuf, { x: b.x, y: 0.044 + i * 0.0012, z: b.z, yaw: yawFor(-1, -0.12 - 0.5 * k * k),
+        len: sh.sec * chord * 0.62 * (1 - 0.45 * k * k), wid: 0.10 * chord, color: cov2, tip: C.wing });
+    }
+    // Penutup kecil (dua baris)
+    for (let row = 0; row < 2; row++) {
+      for (let i = 0; i < 20; i++) {
+        const k = (i + row * 0.5) / 20, b = bone(k * 1.04);
+        addFeather(wingBuf, { x: b.x + 0.035 + row * 0.03, y: 0.062 + row * 0.012 + i * 0.0006, z: b.z,
+          yaw: yawFor(-1, -0.2 - 0.35 * k), len: (0.24 - row * 0.07) * chord * (1 - 0.6 * k * k), wid: 0.085 * chord * (1 - 0.35 * k),
+          color: C.cover.clone().lerp(C.back, row * 0.55).lerp(C.wing, k * 0.6), tip: C.cover.clone().lerp(C.wing, k * 0.7) });
+      }
+    }
+    // Tulang sayap (tepi depan yang membulat)
+    const armGeo = loftGeometry(40, 32, (t, a) => {
+      const k = t * 1.12, b = bone(Math.min(1, k));
+      const r = 1 - 0.82 * t;
+      const extra = Math.max(0, k - 1);
+      return [b.x + 0.04 + Math.cos(a) * 0.055 * r - extra * 0.25, 0.042 + Math.sin(a) * 0.032 * r, b.z - extra * wrist];
+    }, t => tmp.copy(C.cover).multiplyScalar(0.9 + 0.2 * Math.abs(Math.sin(t * 40))));
+    const armMat = birdMat('arm|' + rough, { vertexColors: true, roughness: rough, side: THREE.DoubleSide, normalMap: getPlumeNormal(), normalScale: new THREE.Vector2(0.4, 0.4) });
+
+    const wingFeathers = featherMesh(wingBuf, Math.max(0.45, rough));
+    const buildWing = side => {
+      const pivot = new THREE.Group();
+      const holder = new THREE.Group();
+      holder.scale.z = side < 0 ? 1 : -1;
+      const f = wingFeathers.clone();
+      const arm = new THREE.Mesh(armGeo, armMat);
+      arm.castShadow = true;
+      holder.add(f, arm);
+      pivot.add(holder);
+      pivot.position.set(0.10, 0.12, side * 0.17 * wz);
+      birdGroup.add(pivot);
+      return pivot;
+    };
+    birdParts.leftWing = buildWing(-1);
+    birdParts.rightWing = buildWing(1);
+
+    // ---------- Ekor ----------
+    const tailBuf = newBuf();
+    const NT = 12;
+    for (let i = 0; i < NT; i++) {
+      const u = i / (NT - 1) * 2 - 1, au = Math.abs(u);
+      let len, spread, wid;
+      if (sh.fork) {
+        len = sh.tail + 0.42 * Math.pow(au, 1.6) + (au > 0.95 ? 0.55 : 0);
+        spread = u * 0.36;
+        wid = au > 0.95 ? 0.085 : 0.12;
+      } else {
+        len = sh.tail * (sp.tailLen < 0.9 ? 0.95 : 1) * (1 - 0.14 * au * au);
+        spread = u * 0.42;
+        wid = 0.17;
+      }
+      addFeather(tailBuf, { x: -0.80, y: 0.045 - au * 0.012 + (i % 2) * 0.002, z: u * 0.07, yaw: yawFor(-1, spread),
+        len, wid, color: C.tail, tip: C.tail.clone().multiplyScalar(0.7), sharp: sh.fork && au > 0.95 });
+    }
+    for (let i = 0; i < 9; i++) {
+      const u = i / 8 * 2 - 1;
+      addFeather(tailBuf, { x: -0.70, y: 0.085 - Math.abs(u) * 0.025, z: u * 0.10, yaw: yawFor(-1, u * 0.25),
+        len: 0.30, wid: 0.11, color: C.back, tip: C.back });
+      addFeather(tailBuf, { x: -0.68, y: -0.035 + Math.abs(u) * 0.02, z: u * 0.10, yaw: yawFor(-1, u * 0.25),
+        len: 0.28, wid: 0.11, color: C.belly, tip: C.belly });
+    }
+    birdGroup.add(featherMesh(tailBuf, Math.max(0.45, rough)));
+
+    // ---------- Jambul kakatua & jumbai telinga burung hantu ----------
+    if (sp.crest || sp.tufts) {
+      const buf = newBuf();
+      if (sp.crest) {
+        const c = lin(sp.crest);
+        for (let i = 0; i < 7; i++) {
+          const x = 0.72 - i * 0.045, p = headPoint(x, 0, 1, 0.92);
+          addFeather(buf, { x, y: p.y, z: (i % 2 ? 0.02 : -0.02), yaw: Math.PI, pitch: 1.2 - i * 0.1,
+            len: 0.44 - Math.abs(i - 2) * 0.035, wid: 0.085, color: c, tip: c, droop: -0.22, sharp: true });
+        }
+      }
+      if (sp.tufts) {
+        [-1, 1].forEach(side => {
+          for (let i = 0; i < 5; i++) {
+            const p = headPoint(0.64 - i * 0.015, 0.55 + i * 0.04, side, 0.95);
+            addFeather(buf, { x: p.x, y: p.y, z: p.z, yaw: yawFor(-0.5, side * 0.45), pitch: 1.15 - i * 0.12,
+              len: 0.30 - i * 0.022, wid: 0.085, color: C.back, tip: C.tail, sharp: true });
+          }
+        });
+      }
+      birdGroup.add(featherMesh(buf, 0.6));
+    }
+
+    // ---------- Kaki (terlipat di bawah perut) ----------
+    const legMat = birdMat('leg|' + sp.name, { color: lin(sh.legs), roughness: 0.55 });
+    const clawMat = birdMat('claw', { color: lin(0x17120f), roughness: 0.35 });
+    const big = sp.name === 'Elang' || isOwl ? 1.35 : (isWalet ? 0.8 : 1);
+    const up = new THREE.Vector3(0, 1, 0);
+    const addPart = (geo, mat, pos, dir) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(pos);
+      if (dir) m.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+      m.castShadow = true;
+      birdGroup.add(m);
+    };
+    const bellyY = -0.035 - 0.335 * hy;
+    [-1, 1].forEach(side => {
+      const hip = new THREE.Vector3(-0.14, bellyY + 0.05, side * 0.12);
+      const foot = new THREE.Vector3(-0.27, bellyY - 0.06, side * 0.13);
+      const legDir = foot.clone().sub(hip);
+      addPart(new THREE.CylinderGeometry(0.022 * big, 0.030 * big, legDir.length(), 16), legMat, hip.clone().add(foot).multiplyScalar(0.5), legDir);
+      [[1, -0.35, -0.55], [1, -0.45, 0], [1, -0.35, 0.55], [-1, -0.45, 0]].forEach(d => {
+        const dir = new THREE.Vector3(d[0], d[1], d[2]).normalize();
+        const L = 0.10 * big;
+        const mid = foot.clone().addScaledVector(dir, L * 0.55).add(new THREE.Vector3(0, 0.012, 0));
+        const end = foot.clone().addScaledVector(dir, L).add(new THREE.Vector3(0, -0.022, 0));
+        const curve = new THREE.QuadraticBezierCurve3(foot, mid, end);
+        addPart(new THREE.TubeGeometry(curve, 16, 0.012 * big, 12, false), legMat, new THREE.Vector3());
+        const tan = curve.getTangent(1);
+        addPart(new THREE.ConeGeometry(0.011 * big, 0.045 * big, 12), clawMat,
+          end.clone().addScaledVector(tan, 0.018 * big), tan);
+      });
+    });
+  }
 
   // =============================================================
   // 8b. BURUNG TAMBAHAN (terbuka saat skor mencapai 50)
@@ -1088,125 +1435,13 @@
   let selectedBird = 'walet';
   const BIRD_ORDER = ['walet', 'gagak', 'kakatua', 'perkutut', 'elang', 'hantu'];
   const SPECIES = {
-    walet:    { name: 'Walet', size: 1 },
-    gagak:    { name: 'Gagak', size: 0.95, body: 0x1b1d24, belly: 0x24272f, head: 0x15171c, wing: 0x121419, tail: 0x0f1116, beak: 0x2b2b2b, span: 1.0, wingW: 1.0, tailLen: 1.0, headScale: 1.05, bodyScale: [1.45, 0.8, 0.78], rough: 0.35, eye: 0x0b0b0b },
-    kakatua:  { name: 'Kakatua', size: 1.0, body: 0xf1efe8, belly: 0xf7f5ef, head: 0xf1efe8, wing: 0xe6e3da, tail: 0xe6e3da, beak: 0x4a4a4a, span: 1.0, wingW: 1.0, tailLen: 1.0, headScale: 1.05, bodyScale: [1.45, 0.8, 0.78], rough: 0.5, eye: 0x0b0b0b, crest: 0xf7d54a },
-    perkutut: { name: 'Perkutut', size: 0.85, body: 0x9c8b7b, belly: 0xd9b9aa, head: 0x8e7d6e, wing: 0x7f6f60, tail: 0x6b5b4d, beak: 0x3b2f2a, span: 0.95, wingW: 0.9, tailLen: 1.1, headScale: 0.95, bodyScale: [1.45, 0.8, 0.78], rough: 0.7, eye: 0xb3262b },
-    elang:    { name: 'Elang', size: 1.12, body: 0x4a3324, belly: 0x5e4330, head: 0xf5f2ea, wing: 0x3d2a1d, tail: 0x2f2216, beak: 0xe0b93a, span: 1.18, wingW: 1.25, tailLen: 0.85, headScale: 1.1, bodyScale: [1.35, 0.82, 0.82], rough: 0.6, eye: 0xf0c419, beakScale: 1.5 },
-    hantu:    { name: 'Burung Hantu', size: 1.0, body: 0x8c6c48, belly: 0xdcc7a3, head: 0xc7a983, wing: 0x6e5238, tail: 0x5a4530, beak: 0x3a3028, span: 0.95, wingW: 1.3, tailLen: 0.6, headScale: 1.15, bodyScale: [1.2, 0.95, 0.95], rough: 0.75, eye: 0xf5c33a, eyeR: 0.11, disc: 0xe9dcc2, tufts: true }
+    walet:    { name: 'Walet', size: 1, body: 0x1f2b3d, belly: 0xeee4d2, head: 0x1f2b3d, throat: 0xb5532b, forehead: 0xb5532b, wing: 0x6e5f4e, cover: 0x413f45, tail: 0x453a31, beak: 0x111111, eye: 0x0d0d0d, span: 1.0, wingW: 1.0, tailLen: 1.0, headScale: 1.0, bodyScale: [1.45, 0.8, 0.78], rough: 0.6, eyeR: 0.058 },
+    gagak:    { name: 'Gagak', size: 0.95, body: 0x1b1d24, belly: 0x24272f, head: 0x15171c, wing: 0x121419, cover: 0x1a1c22, tail: 0x0f1116, beak: 0x2b2b2b, eye: 0x3a3320, span: 1.0, wingW: 1.0, tailLen: 1.0, headScale: 1.05, bodyScale: [1.45, 0.8, 0.78], rough: 0.4, eyeR: 0.055 },
+    kakatua:  { name: 'Kakatua', size: 1.0, body: 0xf1efe8, belly: 0xf7f5ef, head: 0xf1efe8, wing: 0xe6e3da, cover: 0xefece4, tail: 0xe6e3da, beak: 0x4a4a4a, eye: 0x0b0b0b, span: 1.0, wingW: 1.0, tailLen: 1.0, headScale: 1.05, bodyScale: [1.45, 0.8, 0.78], rough: 0.5, crest: 0xf7d54a },
+    perkutut: { name: 'Perkutut', size: 0.85, body: 0x9c8b7b, belly: 0xd9b9aa, head: 0x8e7d6e, wing: 0x7f6f60, cover: 0x7a6a5b, tail: 0x6b5b4d, beak: 0x3b2f2a, eye: 0xb3262b, ring: 0xc8323a, span: 0.95, wingW: 0.9, tailLen: 1.1, headScale: 0.95, bodyScale: [1.45, 0.8, 0.78], rough: 0.7 },
+    elang:    { name: 'Elang', size: 1.12, body: 0x4a3324, belly: 0x5e4330, head: 0xf5f2ea, wing: 0x3d2a1d, cover: 0x33241a, tail: 0x2f2216, beak: 0xe0b93a, eye: 0xf0c419, beakScale: 1.5, hook: true, span: 1.18, wingW: 1.25, tailLen: 0.85, headScale: 1.1, bodyScale: [1.35, 0.82, 0.82], rough: 0.6 },
+    hantu:    { name: 'Burung Hantu', size: 1.0, body: 0x8c6c48, belly: 0xdcc7a3, head: 0xc7a983, wing: 0x6e5238, cover: 0x6a4e34, tail: 0x5a4530, beak: 0x3a3028, eye: 0xf5c33a, eyeR: 0.11, disc: 0xe9dcc2, tufts: true, span: 0.95, wingW: 1.3, tailLen: 0.6, headScale: 1.36, bodyScale: [1.2, 0.95, 0.95], rough: 0.75 }
   };
-
-  // Membangun burung dari konfigurasi (bentuk dasar sama dengan walet)
-  function buildSpecies(sp) {
-    const P = c => reg(new THREE.MeshStandardMaterial({ color: c, roughness: sp.rough, side: THREE.DoubleSide }));
-    const bodyM = P(sp.body), bellyM = P(sp.belly), headM = P(sp.head), wingM = P(sp.wing);
-    const tailM = P(sp.tail), beakM = P(sp.beak), eyeM = P(sp.eye), blackM = P(0x0b0b0b);
-    const [bx, by, bz] = sp.bodyScale;
-    const hs = sp.headScale;
-
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 24), bellyM);
-    belly.scale.set(bx, by, bz);
-    belly.castShadow = true;
-    birdGroup.add(belly);
-
-    const back = new THREE.Mesh(new THREE.SphereGeometry(0.505, 32, 24, 0, Math.PI * 2, 0, Math.PI / 2), bodyM);
-    back.scale.set(bx, by, bz);
-    back.position.y = 0.005;
-    back.castShadow = true;
-    birdGroup.add(back);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 24), headM);
-    head.scale.setScalar(hs);
-    head.position.set(0.5, 0.22, 0);
-    head.castShadow = true;
-    birdGroup.add(head);
-
-    if (sp.disc) {
-      const disc = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 18), P(sp.disc));
-      disc.scale.set(0.3, 1, 1);
-      disc.position.set(0.86, 0.22, 0);
-      birdGroup.add(disc);
-    }
-    if (sp.crest) {
-      const crest = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 16), P(sp.crest));
-      crest.scale.set(0.9, 1.7, 0.35);
-      crest.position.set(0.36, 0.5, 0);
-      crest.rotation.z = -0.5;
-      birdGroup.add(crest);
-    }
-    if (sp.tufts) {
-      [-1, 1].forEach(side => {
-        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 12), headM);
-        tuft.position.set(0.42, 0.56, side * 0.14);
-        tuft.rotation.z = side * 0.25;
-        birdGroup.add(tuft);
-      });
-    }
-
-    const eyeR = sp.eyeR || 0.058;
-    const ex = sp.disc ? 0.86 : 0.8;
-    [-1, 1].forEach(side => {
-      const ez = side * (sp.disc ? 0.12 : 0.2);
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 16, 12), eyeM);
-      eye.position.set(ex, 0.27, ez);
-      birdGroup.add(eye);
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.5, 12, 10), blackM);
-      pupil.position.set(ex + eyeR * 0.75, 0.27, ez);
-      birdGroup.add(pupil);
-    });
-
-    const bs = sp.beakScale || 1;
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.075 * bs, 0.2 * bs, 16), beakM);
-    beak.rotation.z = -Math.PI / 2;
-    beak.position.set(0.93, 0.15, 0);
-    birdGroup.add(beak);
-
-    const tailShape = new THREE.Shape();
-    tailShape.moveTo(0.1, 0.2);
-    tailShape.lineTo(-0.7, 0.32);
-    tailShape.lineTo(-1.9, 0.6);
-    tailShape.lineTo(-1.15, 0.1);
-    tailShape.lineTo(-1.75, -0.5);
-    tailShape.lineTo(-0.75, -0.2);
-    tailShape.lineTo(0.1, -0.22);
-    const tailGeo = new THREE.ExtrudeGeometry(tailShape, { depth: 0.05, bevelEnabled: false });
-    tailGeo.translate(0, 0, -0.025);
-    const tail = new THREE.Mesh(tailGeo, tailM);
-    tail.position.set(-0.55, 0.02, 0);
-    tail.scale.set(sp.tailLen, 1, 1);
-    tail.castShadow = true;
-    birdGroup.add(tail);
-
-    const wingShape = new THREE.Shape();
-    wingShape.moveTo(0.42, 0.0);
-    wingShape.quadraticCurveTo(0.2, 1.0, -0.5, 1.9);
-    wingShape.quadraticCurveTo(-0.15, 1.45, -0.25, 1.0);
-    wingShape.quadraticCurveTo(-0.22, 0.5, -0.38, 0.0);
-    wingShape.lineTo(0.42, 0.0);
-    const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.04, bevelEnabled: false });
-    wingGeo.rotateX(-Math.PI / 2);
-    wingGeo.scale(sp.wingW, 1, sp.span);
-
-    const leftPivot = new THREE.Group();
-    leftPivot.position.set(0.12, 0.08, -0.2);
-    const leftWing = new THREE.Mesh(wingGeo, wingM);
-    leftWing.castShadow = true;
-    leftPivot.add(leftWing);
-    birdGroup.add(leftPivot);
-
-    const rightPivot = new THREE.Group();
-    rightPivot.position.set(0.12, 0.08, 0.2);
-    const mirror = new THREE.Group();
-    mirror.scale.z = -1;
-    const rightWing = new THREE.Mesh(wingGeo, wingM);
-    rightWing.castShadow = true;
-    mirror.add(rightWing);
-    rightPivot.add(mirror);
-    birdGroup.add(rightPivot);
-
-    birdParts.leftWing = leftPivot;
-    birdParts.rightWing = rightPivot;
-  }
 
   function clearBird() {
     while (birdGroup.children.length) {
@@ -1219,7 +1454,7 @@
     if (id !== 'walet' && !unlockedBirds) return;
     selectedBird = id;
     clearBird();
-    if (id === 'walet') buildSwallow(); else buildSpecies(SPECIES[id]);
+    buildRealBird(SPECIES[id]);
     birdGroup.scale.setScalar(0.9 * SPECIES[id].size);
     birdGroup.position.set(-2.5, 0.5, 0);
     birdGroup.rotation.set(0, 0, 0);
@@ -1492,6 +1727,7 @@
     spawnTimer = 0;
     scoreEl.textContent = '0';
     setWeather(0);
+    pathAmpTarget = 0;
     birdGroup.position.set(-2.5, 0.5, 0);
     birdGroup.rotation.set(0, 0, 0);
     pipes.forEach(p => scene.remove(p));
@@ -1528,9 +1764,6 @@
     sfx.wing();
   }
 
-  document.getElementById('chap1Btn').addEventListener('click', e => { e.stopPropagation(); setChapter(1); startGame(); });
-  document.getElementById('chap2Btn').addEventListener('click', e => { e.stopPropagation(); setChapter(2); startGame(); });
-  document.getElementById('chap3Btn').addEventListener('click', e => { e.stopPropagation(); setChapter(3); startGame(); });
   document.getElementById('chapterBtn').addEventListener('click', e => {
     e.stopPropagation();
     state = 'menu';
@@ -1539,6 +1772,8 @@
     birdGroup.rotation.set(0, 0, 0);
     gameOverPanel.classList.add('hidden');
     startPanel.classList.remove('hidden');
+    renderChapterPicker();
+    renderBirdPicker();
   });
   document.getElementById('restartBtn').addEventListener('click', e => { e.stopPropagation(); startGame(); });
   document.getElementById('resetBestBtn').addEventListener('click', e => {
@@ -1585,27 +1820,151 @@
   });
 
   // =============================================================
-  // CHAPTER: 1 = gunung & pohon, 2 = kota, 3 = vulkan
+  // CHAPTER: 1 = gunung & pohon, 2 = kota, 3 = vulkan, 4-13 = tema tambahan
   // =============================================================
-  let CHAPTER = 1;
+  const CHAPTER_NAMES = {
+    1: 'Gunung & Pohon', 2: 'Kota', 3: 'Vulkan', 4: 'Gurun', 5: 'Kutub Es',
+    6: 'Hutan Gelap', 7: 'Musim Gugur', 8: 'Pantai', 9: 'Galaksi', 10: 'Rawa',
+    11: 'Padang Emas', 12: 'Malam Berbintang', 13: 'Pelangi'
+  };
+  const THEMES = {
+    4:  { decor: 'cactus', pipe: 0xc9a46a, g1: [0.82, 0.66, 0.42], g2: [0.92, 0.78, 0.55], top: '#4f9ad8', hor: '#f3d9a4', fog: '#e9cfa0' },
+    5:  { decor: 'trees',  leaf: 0xeaf4ff, pipe: 0x9fd8f0, g1: [0.88, 0.92, 0.96], g2: [0.97, 0.98, 1.0], top: '#7fb6e6', hor: '#e8f2fb', fog: '#dfeaf3' },
+    6:  { decor: 'trees',  leaf: 0x3c5a3c, pipe: 0x4a3a2a, g1: [0.1, 0.17, 0.1], g2: [0.16, 0.25, 0.13], top: '#1c2a33', hor: '#4d5f63', fog: '#3a4a4d' },
+    7:  { decor: 'trees',  leaf: 0xd9822b, pipe: 0x8b5a2b, g1: [0.42, 0.36, 0.16], g2: [0.58, 0.48, 0.2], top: '#5e8fb8', hor: '#f0c08a', fog: '#e8b985' },
+    8:  { decor: 'trees',  leaf: 0x7fd17a, pipe: 0xf7c59f, g1: [0.9, 0.84, 0.6], g2: [0.96, 0.9, 0.7], top: '#2aa8e0', hor: '#bfeeff', fog: '#b8ecff' },
+    9:  { decor: 'none',   stars: true, pipe: 0x39e3ff, g1: [0.12, 0.06, 0.25], g2: [0.2, 0.1, 0.35], top: '#0b0420', hor: '#3a1f5c', fog: '#2a1648' },
+    10: { decor: 'trees',  leaf: 0x4d6b3a, pipe: 0x5b4a2e, g1: [0.14, 0.22, 0.12], g2: [0.2, 0.28, 0.1], top: '#4c6b5e', hor: '#8aa389', fog: '#6e8c74' },
+    11: { decor: 'trees',  leaf: 0xc9a227, pipe: 0xd4a72c, g1: [0.55, 0.6, 0.2], g2: [0.7, 0.7, 0.3], top: '#6aa6d8', hor: '#f6e6a0', fog: '#f0e0a0' },
+    12: { decor: 'trees',  leaf: 0x2a3d5a, stars: true, pipe: 0x2b3a55, g1: [0.05, 0.09, 0.12], g2: [0.08, 0.13, 0.16], top: '#05081a', hor: '#1d2a4a', fog: '#18223a' },
+    13: { decor: 'none',   pipe: 0xff6fb5, g1: [0.85, 0.7, 0.9], g2: [0.7, 0.9, 0.95], top: '#86c5ff', hor: '#ffe6f7', fog: '#f2d7ef' }
+  };
+  let THEME = null;
+
+  // Tekstur tanah per tema (dibuat saat pertama dipakai)
+  const THEME_GROUND = {};
+  function themeGround(ch) {
+    if (THEME_GROUND[ch]) return THEME_GROUND[ch];
+    const t = THEMES[ch];
+    const g1 = t.g1, g2 = t.g2;
+    THEME_GROUND[ch] = rep(genTexture(128, (u, v) => {
+      const n = fbm(u, v, 8, 8, 3);
+      const c = mixc(g1, g2, n);
+      return [c[0], c[1], c[2], n, 0.9];
+    }, 2), 40, 28);
+    return THEME_GROUND[ch];
+  }
+
+  // Kaktus untuk tema gurun (ikut bergerak seperti pohon)
+  function makeCactus() {
+    const g = new THREE.Group();
+    const m = reg(new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.6 }));
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 3.2, 20), m);
+    body.position.y = 1.6;
+    body.castShadow = true;
+    g.add(body);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 12), m);
+    cap.position.y = 3.2;
+    g.add(cap);
+    [-1, 1].forEach(s => {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.9, 16), m);
+      arm.position.set(s * 0.55, 1.5, 0);
+      arm.rotation.z = s * Math.PI / 2;
+      arm.castShadow = true;
+      g.add(arm);
+      const up = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.9, 16), m);
+      up.position.set(s * 1.0, 1.95, 0);
+      up.castShadow = true;
+      g.add(up);
+    });
+    g.scale.setScalar(0.7 + Math.random() * 0.5);
+    g.userData.ph = Math.random() * 6.28;
+    g.userData.kind = 'cactus';
+    return g;
+  }
+  for (let i = 0; i < 16; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const c = makeCactus();
+    c.position.set(Math.random() * 120 - 15, GROUND_Y, side * (5.5 + Math.random() * 16));
+    scene.add(c);
+    trees.push(c);
+  }
+
+  // Bintang untuk tema malam/galaksi
+  const starGeo = new THREE.BufferGeometry();
+  const starArr = new Float32Array(420 * 3);
+  for (let i = 0; i < 420; i++) {
+    starArr[i * 3] = 60 + Math.random() * 130;
+    starArr[i * 3 + 1] = 18 + Math.random() * 80;
+    starArr[i * 3 + 2] = (Math.random() - 0.5) * 240;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starArr, 3));
+  const starMesh = new THREE.Points(starGeo, new THREE.PointsMaterial({
+    color: 0xffffff, size: 1.8, sizeAttenuation: false, transparent: true, opacity: 0.9,
+    depthWrite: false, depthTest: false, fog: false
+  }));
+  starMesh.renderOrder = 1;
+  starMesh.visible = false;
+  scene.add(starMesh);
+
+  // Chapter yang terbuka: 1-3 selalu terbuka, 4-13 terbuka setelah skor 50 di chapter sebelumnya
+  const CH_STORAGE_KEY = 'flappyWalet3DChapters';
+  const unlockedCh = { 1: true, 2: true, 3: true };
+  try {
+    JSON.parse(localStorage.getItem(CH_STORAGE_KEY) || '[]').forEach(c => { unlockedCh[c] = true; });
+  } catch (e) {}
+  function isChapterOpen(c) { return !!unlockedCh[c]; }
+  function unlockChapter(c) {
+    unlockedCh[c] = true;
+    try {
+      localStorage.setItem(CH_STORAGE_KEY, JSON.stringify(Object.keys(unlockedCh).filter(k => unlockedCh[k]).map(Number)));
+    } catch (e) {}
+  }
+
   function setChapter(ch) {
     CHAPTER = ch;
     const nature = ch === 1;
     const urban = ch === 2;
     const vulkan = ch === 3;
-    trees.forEach(t => { t.visible = nature; });
+    THEME = THEMES[ch] || null;
+    const decor = THEME ? THEME.decor : (nature ? 'trees' : 'none');
+    trees.forEach(t => { t.visible = t.userData.kind === decor; });
     path.visible = !urban;
     path.material = vulkan ? lavaMat : dirtMat;
     URBAN_STATIC.forEach(o => { o.visible = urban; });
     URBAN.forEach(o => { o.visible = urban; });
-    const G = vulkan ? LAVA_GROUND : (nature ? GRASS : CONC);
+    const G = vulkan ? LAVA_GROUND : (THEME ? themeGround(ch) : (nature ? GRASS : CONC));
     groundMat.map = G.map;
     groundMat.normalMap = G.normalMap;
     groundMat.roughnessMap = G.roughnessMap;
     groundMat.needsUpdate = true;
-    pipeMat.color.copy(vulkan ? PIPE_LAVA : PIPE_BASE);
+    if (THEME) pipeMat.color.set(THEME.pipe);
+    else pipeMat.color.copy(vulkan ? PIPE_LAVA : PIPE_BASE);
+    leafMat.color.set(THEME && THEME.leaf ? THEME.leaf : 0xffffff);
+    starMesh.visible = !!(THEME && THEME.stars);
+    pathAmpTarget = 0;
   }
 
+  function renderChapterPicker() {
+    const row = document.getElementById('chapterRow');
+    if (!row) return;
+    row.innerHTML = '';
+    for (let c = 1; c <= 13; c++) {
+      const open = isChapterOpen(c);
+      const b = document.createElement('button');
+      const hue = (c * 47) % 360;
+      b.className = 'chapter-btn';
+      b.style.background = 'linear-gradient(135deg, hsl(' + hue + ',70%,50%), hsl(' + hue + ',70%,32%))';
+      b.disabled = !open;
+      b.innerHTML = '<span class="chap-num">Chapter ' + c + '</span>' +
+        '<span class="chap-name">' + CHAPTER_NAMES[c] + '</span>' +
+        (open ? '' : '<span class="chap-num">🔒 Skor 50</span>');
+      b.addEventListener('click', e => { e.stopPropagation(); setChapter(c); startGame(); });
+      row.appendChild(b);
+    }
+  }
+
+  // =============================================================
   // =============================================================
   // 13. LOOP UTAMA
   // =============================================================
@@ -1644,6 +2003,15 @@
     const dt = Math.min(rawDt, 0.05);
     flapTime += dt;
     const worldSpeed = state === 'gameover' ? 0 : PIPE_SPEED;
+    pathOffset = (((pathOffset - worldSpeed * dt) % PATH_BEND_LEN) + PATH_BEND_LEN) % PATH_BEND_LEN;
+    pathAmpCur += (pathAmpTarget - pathAmpCur) * (1 - Math.exp(-dt * 1.5));
+    updatePath();
+    // Burung dan kamera ikut berbelok mengikuti jalur
+    const bx = birdGroup.position.x;
+    birdGroup.position.z = pathZ(bx);
+    const slope = pathAmpCur * (Math.PI * 2 / PATH_BEND_LEN) * Math.cos(((bx - pathOffset) / PATH_BEND_LEN) * Math.PI * 2);
+    birdGroup.rotation.y = THREE.MathUtils.lerp(birdGroup.rotation.y, -Math.atan(slope), 1 - Math.exp(-dt * 6));
+    camera.position.z = birdGroup.position.z * 0.5;
 
     // --- Transisi cuaca (lerp halus) ---
     const k = 1 - Math.exp(-dt * 1.2);
@@ -1660,6 +2028,11 @@
     SKY_UNI.uTop.value.copy(curC.top);
     SKY_UNI.uHorizon.value.copy(curC.hor);
     SKY_UNI.uOvercast.value = cur.overcast;
+    if (THEME) {
+      SKY_UNI.uTop.value.set(THEME.top);
+      SKY_UNI.uHorizon.value.set(THEME.hor);
+      scene.fog.color.set(THEME.fog);
+    }
     cloudMat.color.copy(curC.cloud);
     sun.intensity = cur.sun;
     sunDisc.visible = cur.overcast < 0.5;
@@ -1691,6 +2064,7 @@
       WALK[k].offset.x += scrollU;
       LAVA_GROUND[k].offset.x += scrollU;
       LAVA_RIVER[k].offset.x += scrollU;
+      Object.keys(THEME_GROUND).forEach(c => { THEME_GROUND[c][k].offset.x += scrollU; });
     });
     // Gedung, lampu, dan zebra cross bergerak dengan dunia lalu berulang
     URBAN.forEach(o => {
@@ -1740,17 +2114,30 @@
       for (let i = pipes.length - 1; i >= 0; i--) {
         const p = pipes[i];
         p.position.x -= PIPE_SPEED * dt;
+        p.position.z = pathZ(p.position.x);
         if (!p.userData.passed && p.position.x + PIPE_RADIUS < birdGroup.position.x) {
           p.userData.passed = true;
           score++;
           scoreEl.textContent = score;
           sfx.point();
+          if (score % 20 === 0) turnPath();
           if (score % 10 === 0) setWeather((weatherIdx + 1) % WEATHER_ORDER.length);
-          if (score >= UNLOCK_SCORE && !unlockedBirds) {
-            unlockedBirds = true;
-            try { localStorage.setItem(STORAGE_KEY_UNLOCK, '1'); } catch (e) {}
-            showToast('Burung baru terbuka! Pilih di menu');
-            renderBirdPicker();
+          if (score >= UNLOCK_SCORE) {
+            const msgs = [];
+            if (!unlockedBirds) {
+              unlockedBirds = true;
+              try { localStorage.setItem(STORAGE_KEY_UNLOCK, '1'); } catch (e) {}
+              msgs.push('Burung baru terbuka!');
+            }
+            if (CHAPTER < 13 && !isChapterOpen(CHAPTER + 1)) {
+              unlockChapter(CHAPTER + 1);
+              msgs.push('Chapter ' + (CHAPTER + 1) + ' (' + CHAPTER_NAMES[CHAPTER + 1] + ') terbuka!');
+            }
+            if (msgs.length) {
+              showToast(msgs.join(' '));
+              renderBirdPicker();
+              renderChapterPicker();
+            }
           }
         }
         const dx = Math.abs(birdGroup.position.x - p.position.x);
@@ -1788,7 +2175,7 @@
     // --- Kamera chase ---
     const targetCamY = THREE.MathUtils.clamp(birdGroup.position.y + 1.4, GROUND_Y + 2.2, 10);
     camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetCamY, dt * 4.5);
-    camera.lookAt(birdGroup.position.x + 12, birdGroup.position.y, 0);
+    camera.lookAt(birdGroup.position.x + 12, birdGroup.position.y, birdGroup.position.z * 0.5);
 
     // --- Render ---
     if (gradePass) {
@@ -1805,7 +2192,8 @@
   // Inisialisasi lingkungan pertama kali
   setWeather(0);
   setChapter(1);
-  renderBirdPicker();
+  chooseBird('walet');
+  renderChapterPicker();
   animate();
   </script>
 </body>
