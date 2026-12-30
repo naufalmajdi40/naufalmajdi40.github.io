@@ -41,6 +41,13 @@ const game = [
         icon: "assets/3dflappy.png",
         link: "flappybird3dfront/index.html"
     },
+    {
+        title: "Snake  3d",
+        desc: "thid person Snake",
+        icon: "assets/3dflappy.png",
+        link: "snake3d/index.html"
+    },
+
 ]
 const software = [
     {

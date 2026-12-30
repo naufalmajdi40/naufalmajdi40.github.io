@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Snake 3D Modern</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter & Orbitron -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050811;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-display {
+            font-family: 'Orbitron', sans-serif;
+        }
+        #game-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass-panel {
+            background: rgba(10, 15, 30, 0.65);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 255, 170, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+        .btn-neon {
+            transition: all 0.2s ease;
+        }
+        .btn-neon:active {
+            transform: scale(0.94);
+        }
+        .dpad-btn {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+            transition: all 0.1s ease;
+        }
+        .dpad-btn:active {
+            background: rgba(16, 185, 129, 0.4);
+            border-color: rgba(110, 231, 183, 0.9);
+            transform: scale(0.92);
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- Kanvas Three.js -->
+    <div id="game-container"></div>
+
+    <!-- HUD Atas -->
+    <header class="fixed top-0 left-0 right-0 z-10 p-3 sm:p-5 flex items-start justify-between pointer-events-none">
+        <!-- Skor & High Score -->
+        <div class="glass-panel rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 flex items-center gap-4 sm:gap-6 pointer-events-auto">
+            <div>
+                <p class="text-[10px] sm:text-xs uppercase tracking-widest text-emerald-400/80 font-semibold">Skor</p>
+                <p id="score-display" class="font-display text-xl sm:text-2xl font-extrabold text-white drop-shadow-[0_0_8px_rgba(16,185,129,0.7)]">0</p>
+            </div>
+            <div class="h-8 w-px bg-emerald-500/20"></div>
+            <div>
+                <p class="text-[10px] sm:text-xs uppercase tracking-widest text-cyan-400/80 font-semibold">Terbaik</p>
+                <p id="highscore-display" class="font-display text-xl sm:text-2xl font-extrabold text-cyan-300">0</p>
+            </div>
+        </div>
+
+        <!-- Tombol Kontrol HUD -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <!-- Tombol Mute/Unmute -->
+            <button id="btn-mute" title="Suara" class="btn-neon glass-panel rounded-xl p-2.5 sm:p-3 text-slate-200 hover:text-emerald-300 hover:border-emerald-400/50">
+                <!-- Icon Unmuted -->
+                <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                <!-- Icon Muted -->
+                <svg id="icon-sound-off" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+            </button>
+
+            <!-- Tombol Pause/Resume -->
+            <button id="btn-pause" title="Jeda (Spasi / P)" class="btn-neon glass-panel rounded-xl p-2.5 sm:p-3 text-slate-200 hover:text-emerald-300 hover:border-emerald-400/50">
+                <svg id="icon-pause" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                    <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                </svg>
+                <svg id="icon-play" class="w-5 h-5 hidden text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+            </button>
+
+            <!-- Tombol Restart -->
+            <button id="btn-restart" title="Mulai Ulang (R)" class="btn-neon glass-panel rounded-xl p-2.5 sm:p-3 text-slate-200 hover:text-emerald-300 hover:border-emerald-400/50">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Petunjuk Singkat (Desktop) -->
+    <div class="hidden md:flex fixed bottom-5 left-5 z-10 glass-panel rounded-xl px-4 py-2 text-xs text-slate-300/80 gap-3 pointer-events-none">
+        <span><strong class="text-emerald-400">Arrow / WASD</strong> Gerak</span>
+        <span>•</span>
+        <span><strong class="text-emerald-400">Spasi</strong> Jeda</span>
+        <span>•</span>
+        <span><strong class="text-emerald-400">R</strong> Restart</span>
+    </div>
+
+    <!-- D-Pad Layar Sentuh -->
+    <div class="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-10 grid grid-cols-3 grid-rows-3 gap-2 w-36 h-36 sm:w-40 sm:h-40">
+        <div></div>
+        <button data-dir="up" aria-label="Atas" class="dpad-btn rounded-xl flex items-center justify-center text-emerald-300">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"></path>
+            </svg>
+        </button>
+        <div></div>
+        <button data-dir="left" aria-label="Kiri" class="dpad-btn rounded-xl flex items-center justify-center text-emerald-300">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path>
+            </svg>
+        </button>
+        <div class="rounded-xl bg-slate-900/30 border border-emerald-500/10"></div>
+        <button data-dir="right" aria-label="Kanan" class="dpad-btn rounded-xl flex items-center justify-center text-emerald-300">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+            </svg>
+        </button>
+        <div></div>
+        <button data-dir="down" aria-label="Bawah" class="dpad-btn rounded-xl flex items-center justify-center text-emerald-300">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+            </svg>
+        </button>
+        <div></div>
+    </div>
+
+    <!-- Overlay Mulai / Jeda / Game Over -->
+    <div id="overlay" class="fixed inset-0 z-20 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300 hidden">
+        <div class="glass-panel rounded-3xl p-8 max-w-sm w-full text-center border border-emerald-400/30 shadow-[0_0_50px_rgba(16,185,129,0.2)]">
+            <h2 id="overlay-title" class="font-display text-3xl sm:text-4xl font-extrabold tracking-wider text-rose-400 drop-shadow-[0_0_12px_rgba(244,63,94,0.6)] mb-2">
+                GAME OVER
+            </h2>
+            <p id="overlay-subtitle" class="text-slate-300 text-sm mb-6">
+                Skor Akhir Kamu: <span id="final-score" class="font-display font-bold text-white text-lg">0</span>
+            </p>
+            <button id="overlay-btn" class="btn-neon w-full py-3.5 px-6 rounded-xl font-display font-bold tracking-wider text-slate-950 bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 shadow-[0_0_20px_rgba(16,185,129,0.4)]">
+                MAIN LAGI
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ==========================================
+         * KONFIGURASI & VARIABEL GLOBAL
+         * ==========================================
+         */
+        const GRID_SIZE = 20;          // Arena 20x20
+        const HALF_GRID = GRID_SIZE / 2;
+        const CELL_SIZE = 1;
+        const BASE_SPEED = 140;        // ms per langkah (awal)
+        const MIN_SPEED = 70;          // ms per langkah (tercepat)
+
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('snake3d_highscore') || '0', 10);
+        let gameState = 'playing';     // 'playing' | 'paused' | 'gameover'
+        let isMuted = false;
+
+        // Logika ular berbasis koordinat grid (0 .. GRID_SIZE - 1)
+        let snake = [];
+        let direction = { x: 1, z: 0 };
+        let inputQueue = [];           // Antrean input agar tidak ada bug berbalik arah
+        let food = { x: 15, z: 10 };
+
+        // Timer loop logika
+        let lastMoveTime = 0;
+        let currentSpeed = BASE_SPEED;
+        let animTime = 0;
+
+        // Objek Three.js
+        let scene, camera, renderer;
+        let snakeMeshes = [];
+        let foodGroup, foodMesh, foodLight;
+        let particles = [];
+        let headGroup;
+
+        // Audio Context (Web Audio API)
+        let audioCtx = null;
+
+        // Elemen DOM
+        const scoreEl = document.getElementById('score-display');
+        const highScoreEl = document.getElementById('highscore-display');
+        const overlayEl = document.getElementById('overlay');
+        const overlayTitleEl = document.getElementById('overlay-title');
+        const overlaySubtitleEl = document.getElementById('overlay-subtitle');
+        const overlayBtnEl = document.getElementById('overlay-btn');
+        const finalScoreEl = document.getElementById('final-score');
+        const iconPause = document.getElementById('icon-pause');
+        const iconPlay = document.getElementById('icon-play');
+        const iconSoundOn = document.getElementById('icon-sound-on');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+
+        highScoreEl.textContent = highScore;
+
+        /**
+         * ==========================================
+         * WEB AUDIO API (Suara Sintetis)
+         * ==========================================
+         */
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    audioCtx = new AudioContext();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playEatSound() {
+            if (isMuted) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.16);
+        }
+
+        function playGameOverSound() {
+            if (isMuted) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.exponentialRampToValueAtTime(55, now + 0.45);
+
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.52);
+        }
+
+        /**
+         * ==========================================
+         * INISIALISASI THREE.JS & ARENA
+         * ==========================================
+         */
+        function gridToWorld(gx, gz) {
+            return {
+                x: gx - HALF_GRID + 0.5,
+                z: gz - HALF_GRID + 0.5
+            };
+        }
+
+        function initScene() {
+            const container = document.getElementById('game-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050811);
+            scene.fog = new THREE.FogExp2(0x050811, 0.018);
+
+            // Kamera perspektif atas-depan
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            updateCameraPosition();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Pencahayaan
+            const ambientLight = new THREE.AmbientLight(0x88aaff, 0.55);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            dirLight.position.set(12, 26, 14);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 5;
+            dirLight.shadow.camera.far = 60;
+            const d = 14;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            createArena();
+            createFoodMesh();
+            resetGame();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function updateCameraPosition() {
+            const aspect = window.innerWidth / window.innerHeight;
+            if (aspect < 0.8) {
+                // Layar potret / mobile
+                camera.position.set(0, 29, 25);
+            } else {
+                // Layar lanskap / desktop
+                camera.position.set(0, 21, 18);
+            }
+            camera.lookAt(0, -1, 0);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            updateCameraPosition();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function createArena() {
+            // Lantai gelap
+            const floorGeo = new THREE.PlaneGeometry(GRID_SIZE, GRID_SIZE);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0x0a0f1e,
+                roughness: 0.75,
+                metalness: 0.25
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = 0;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Garis grid neon halus
+            const gridHelper = new THREE.GridHelper(GRID_SIZE, GRID_SIZE, 0x00ffaa, 0x162844);
+            gridHelper.position.y = 0.01;
+            gridHelper.material.opacity = 0.45;
+            gridHelper.material.transparent = true;
+            scene.add(gridHelper);
+
+            // Dinding pembatas transparan bercahaya
+            const wallHeight = 0.9;
+            const wallThickness = 0.25;
+            const wallMat = new THREE.MeshStandardMaterial({
+                color: 0x00e5ff,
+                emissive: 0x00b8d4,
+                emissiveIntensity: 0.45,
+                transparent: true,
+                opacity: 0.28,
+                roughness: 0.2
+            });
+
+            const wallConfigs = [
+                { w: GRID_SIZE + wallThickness * 2, d: wallThickness, x: 0, z: -HALF_GRID - wallThickness / 2 },
+                { w: GRID_SIZE + wallThickness * 2, d: wallThickness, x: 0, z: HALF_GRID + wallThickness / 2 },
+                { w: wallThickness, d: GRID_SIZE, x: -HALF_GRID - wallThickness / 2, z: 0 },
+                { w: wallThickness, d: GRID_SIZE, x: HALF_GRID + wallThickness / 2, z: 0 }
+            ];
+
+            wallConfigs.forEach(cfg => {
+                const geo = new THREE.BoxGeometry(cfg.w, wallHeight, cfg.d);
+                const wall = new THREE.Mesh(geo, wallMat);
+                wall.position.set(cfg.x, wallHeight / 2, cfg.z);
+                scene.add(wall);
+            });
+
+            // Frame garis neon atas dinding
+            const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(GRID_SIZE + 0.05, 0.02, GRID_SIZE + 0.05));
+            const edgeMat = new THREE.LineBasicMaterial({ color: 0x00ffaa, transparent: true, opacity: 0.85 });
+            const borderTop = new THREE.LineSegments(edgeGeo, edgeMat);
+            borderTop.position.y = wallHeight;
+            scene.add(borderTop);
+        }
+
+        /**
+         * ==========================================
+         * ULAR 3D & MAKANAN 3D
+         * ==========================================
+         */
+        function createSnakeHeadMesh() {
+            const group = new THREE.Group();
+
+            // Kepala utama hijau neon terang
+            const headGeo = new THREE.BoxGeometry(0.88, 0.88, 0.88);
+            const headMat = new THREE.MeshStandardMaterial({
+                color: 0x22ff88,
+                emissive: 0x059669,
+                emissiveIntensity: 0.45,
+                roughness: 0.3,
+                metalness: 0.1
+            });
+            const headMesh = new THREE.Mesh(headGeo, headMat);
+            headMesh.castShadow = true;
+            headMesh.receiveShadow = true;
+            group.add(headMesh);
+
+            // Mata kecil (menghadap ke +Z secara default)
+            const eyeGeo = new THREE.SphereGeometry(0.11, 12, 12);
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x050811 });
+
+            const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+            leftEye.position.set(-0.22, 0.18, 0.42);
+            group.add(leftEye);
+
+            const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+            rightEye.position.set(0.22, 0.18, 0.42);
+            group.add(rightEye);
+
+            // Highlight putih kecil di mata
+            const glintGeo = new THREE.SphereGeometry(0.04, 8, 8);
+            const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const leftGlint = new THREE.Mesh(glintGeo, glintMat);
+            leftGlint.position.set(-0.2, 0.21, 0.5);
+            group.add(leftGlint);
+
+            const rightGlint = new THREE.Mesh(glintGeo, glintMat);
+            rightGlint.position.set(0.24, 0.21, 0.5);
+            group.add(rightGlint);
+
+            return group;
+        }
+
+        function createBodySegmentMesh(index, total) {
+            // Efek gradasi hijau dari terang ke hijau zamrud gelap
+            const t = total > 1 ? index / total : 0;
+            const color = new THREE.Color().setHSL(0.42 - t * 0.05, 0.85, 0.48 - t * 0.22);
+
+            const geo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+            const mat = new THREE.MeshStandardMaterial({
+                color: color,
+                emissive: color,
+                emissiveIntensity: 0.15,
+                roughness: 0.4,
+                metalness: 0.1
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            return mesh;
+        }
+
+        function syncSnakeMeshes() {
+            // Hapus mesh lama
+            snakeMeshes.forEach(m => scene.remove(m));
+            snakeMeshes = [];
+
+            const total = snake.length;
+            snake.forEach((seg, idx) => {
+                const pos = gridToWorld(seg.x, seg.z);
+                let mesh;
+                if (idx === 0) {
+                    if (!headGroup) headGroup = createSnakeHeadMesh();
+                    mesh = headGroup;
+                    // Rotasi kepala mengikuti arah
+                    if (direction.x === 1) mesh.rotation.y = Math.PI / 2;
+                    else if (direction.x === -1) mesh.rotation.y = -Math.PI / 2;
+                    else if (direction.z === 1) mesh.rotation.y = 0;
+                    else if (direction.z === -1) mesh.rotation.y = Math.PI;
+                } else {
+                    mesh = createBodySegmentMesh(idx, total);
+                }
+                mesh.position.set(pos.x, 0.45, pos.z);
+                scene.add(mesh);
+                snakeMeshes.push(mesh);
+            });
+        }
+
+        function createFoodMesh() {
+            foodGroup = new THREE.Group();
+
+            const geo = new THREE.OctahedronGeometry(0.44, 0);
+            const mat = new THREE.MeshStandardMaterial({
+                color: 0xff2a55,
+                emissive: 0xff1144,
+                emissiveIntensity: 0.9,
+                roughness: 0.15,
+                metalness: 0.3
+            });
+            foodMesh = new THREE.Mesh(geo, mat);
+            foodMesh.castShadow = true;
+            foodGroup.add(foodMesh);
+
+            // Point light merah di sekitar makanan
+            foodLight = new THREE.PointLight(0xff2a55, 2.2, 6);
+            foodLight.position.set(0, 0.2, 0);
+            foodGroup.add(foodLight);
+
+            scene.add(foodGroup);
+        }
+
+        function updateFoodPosition() {
+            const pos = gridToWorld(food.x, food.z);
+            foodGroup.position.set(pos.x, 0.6, pos.z);
+        }
+
+        function placeFood() {
+            const freeCells = [];
+            for (let x = 0; x < GRID_SIZE; x++) {
+                for (let z = 0; z < GRID_SIZE; z++) {
+                    const occupied = snake.some(s => s.x === x && s.z === z);
+                    if (!occupied) {
+                        freeCells.push({ x, z });
+                    }
+                }
+            }
+            if (freeCells.length > 0) {
+                const choice = freeCells[Math.floor(Math.random() * freeCells.length)];
+                food.x = choice.x;
+                food.z = choice.z;
+                updateFoodPosition();
+            }
+        }
+
+        /**
+         * ==========================================
+         * EFEK PARTIKEL
+         * ==========================================
+         */
+        function spawnParticles(gx, gz) {
+            const worldPos = gridToWorld(gx, gz);
+            const count = 14;
+            const geo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+
+            for (let i = 0; i < count; i++) {
+                const mat = new THREE.MeshBasicMaterial({
+                    color: i % 2 === 0 ? 0xff2a55 : 0xffaa00,
+                    transparent: true,
+                    opacity: 1
+                });
+                const p = new THREE.Mesh(geo, mat);
+                p.position.set(worldPos.x, 0.55, worldPos.z);
+
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2.5 + Math.random() * 3.5;
+                particles.push({
+                    mesh: p,
+                    vx: Math.cos(angle) * speed,
+                    vy: 2.5 + Math.random() * 3,
+                    vz: Math.sin(angle) * speed,
+                    life: 1.0
+                });
+                scene.add(p);
+            }
+        }
+
+        function updateParticles(dt) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt * 2.2;
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    p.mesh.geometry.dispose();
+                    p.mesh.material.dispose();
+                    particles.splice(i, 1);
+                } else {
+                    p.vy -= 9.8 * dt;
+                    p.mesh.position.x += p.vx * dt;
+                    p.mesh.position.y += p.vy * dt;
+                    p.mesh.position.z += p.vz * dt;
+                    p.mesh.rotation.x += dt * 5;
+                    p.mesh.rotation.y += dt * 5;
+                    p.mesh.material.opacity = p.life;
+                    p.mesh.scale.setScalar(Math.max(0.1, p.life));
+                }
+            }
+        }
+
+        /**
+         * ==========================================
+         * LOGIKA GAME & INPUT QUEUE
+         * ==========================================
+         */
+        function queueDirection(newDir) {
+            if (gameState !== 'playing') return;
+            initAudio();
+
+            // Bandingkan dengan arah terakhir yang ada di antrean (atau arah saat ini)
+            const lastDir = inputQueue.length > 0 ? inputQueue[inputQueue.length - 1] : direction;
+
+            // Cegah berbalik arah 180 derajat dan cegah duplikasi arah yang sama
+            if ((newDir.x === -lastDir.x && newDir.z === -lastDir.z) ||
+                (newDir.x === lastDir.x && newDir.z === lastDir.z)) {
+                return;
+            }
+
+            if (inputQueue.length < 3) {
+                inputQueue.push(newDir);
+            }
+        }
+
+        function resetGame() {
+            score = 0;
+            scoreEl.textContent = score;
+            currentSpeed = BASE_SPEED;
+            direction = { x: 1, z: 0 };
+            inputQueue = [];
+            gameState = 'playing';
+
+            // Posisi awal ular di tengah
+            const startX = Math.floor(GRID_SIZE / 2) - 2;
+            const startZ = Math.floor(GRID_SIZE / 2);
+            snake = [
+                { x: startX, z: startZ },
+                { x: startX - 1, z: startZ },
+                { x: startX - 2, z: startZ }
+            ];
+
+            placeFood();
+            syncSnakeMeshes();
+            hideOverlay();
+            updatePauseIcon();
+            lastMoveTime = performance.now();
+        }
+
+        function togglePause() {
+            if (gameState === 'gameover') return;
+            if (gameState === 'playing') {
+                gameState = 'paused';
+                showOverlay('JEDA', 'Permainan sedang dijeda', 'LANJUTKAN', 'text-cyan-400');
+            } else {
+                gameState = 'playing';
+                hideOverlay();
+                lastMoveTime = performance.now();
+            }
+            updatePauseIcon();
+        }
+
+        function updatePauseIcon() {
+            if (gameState === 'paused') {
+                iconPause.classList.add('hidden');
+                iconPlay.classList.remove('hidden');
+            } else {
+                iconPause.classList.remove('hidden');
+                iconPlay.classList.add('hidden');
+            }
+        }
+
+        function showOverlay(title, subtitleHtml, btnText, titleColorClass = 'text-rose-400') {
+            overlayTitleEl.textContent = title;
+            overlayTitleEl.className = `font-display text-3xl sm:text-4xl font-extrabold tracking-wider mb-2 ${titleColorClass}`;
+            overlaySubtitleEl.innerHTML = subtitleHtml;
+            overlayBtnEl.textContent = btnText;
+            overlayEl.classList.remove('hidden');
+        }
+
+        function hideOverlay() {
+            overlayEl.classList.add('hidden');
+        }
+
+        function triggerGameOver() {
+            gameState = 'gameover';
+            playGameOverSound();
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('snake3d_highscore', String(highScore));
+                highScoreEl.textContent = highScore;
+            }
+            showOverlay(
+                'GAME OVER',
+                `Skor Akhir Kamu: <span class="font-display font-bold text-white text-lg">${score}</span>`,
+                'MAIN LAGI',
+                'text-rose-400'
+            );
+        }
+
+        function stepGame() {
+            if (gameState !== 'playing') return;
+
+            // Ambil arah berikutnya dari antrean jika ada
+            if (inputQueue.length > 0) {
+                direction = inputQueue.shift();
+            }
+
+            const head = snake[0];
+            const newHead = {
+                x: head.x + direction.x,
+                z: head.z + direction.z
+            };
+
+            // 1. Deteksi tabrakan dinding
+            if (newHead.x < 0 || newHead.x >= GRID_SIZE || newHead.z < 0 || newHead.z >= GRID_SIZE) {
+                triggerGameOver();
+                return;
+            }
+
+            // 2. Deteksi tabrakan badan sendiri
+            const isEating = (newHead.x === food.x && newHead.z === food.z);
+            const bodyToCheck = isEating ? snake : snake.slice(0, snake.length - 1);
+            if (bodyToCheck.some(seg => seg.x === newHead.x && seg.z === newHead.z)) {
+                triggerGameOver();
+                return;
+            }
+
+            // Gerakkan ular
+            snake.unshift(newHead);
+
+            if (isEating) {
+                score += 10;
+                scoreEl.textContent = score;
+                if (score > highScore) {
+                    highScore = score;
+                    localStorage.setItem('snake3d_highscore', String(highScore));
+                    highScoreEl.textContent = highScore;
+                }
+                playEatSound();
+                spawnParticles(food.x, food.z);
+                placeFood();
+                // Tambah kecepatan secara bertahap
+                currentSpeed = Math.max(MIN_SPEED, BASE_SPEED - Math.floor(score / 50) * 8);
+            } else {
+                snake.pop();
+            }
+
+            syncSnakeMeshes();
+        }
+
+        /**
+         * ==========================================
+         * ANIMATION LOOP
+         * ==========================================
+         */
+        let prevFrameTime = 0;
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = prevFrameTime ? Math.min((now - prevFrameTime) / 1000, 0.1) : 0.016;
+            prevFrameTime = now;
+            animTime += dt;
+
+            // Animasi makanan berputar & mengambang
+            if (foodMesh && foodGroup) {
+                foodMesh.rotation.y += dt * 2.2;
+                foodMesh.rotation.x += dt * 1.1;
+                foodMesh.position.y = Math.sin(animTime * 4) * 0.15;
+            }
+
+            // Update partikel
+            updateParticles(dt);
+
+            // Jalankan step logika berdasarkan kecepatan
+            if (gameState === 'playing' && now - lastMoveTime >= currentSpeed) {
+                lastMoveTime = now;
+                stepGame();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        /**
+         * ==========================================
+         * EVENT LISTENER
+         * ==========================================
+         */
+        window.addEventListener('keydown', (e) => {
+            const key = e.code;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(key)) {
+                e.preventDefault();
+            }
+
+            if (key === 'ArrowUp' || key === 'KeyW') queueDirection({ x: 0, z: -1 });
+            else if (key === 'ArrowDown' || key === 'KeyS') queueDirection({ x: 0, z: 1 });
+            else if (key === 'ArrowLeft' || key === 'KeyA') queueDirection({ x: -1, z: 0 });
+            else if (key === 'ArrowRight' || key === 'KeyD') queueDirection({ x: 1, z: 0 });
+            else if (key === 'Space' || key === 'KeyP') togglePause();
+            else if (key === 'KeyR') resetGame();
+        });
+
+        // Tombol D-Pad layar sentuh
+        document.querySelectorAll('.dpad-btn').forEach(btn => {
+            const handleDir = (e) => {
+                e.preventDefault();
+                const dir = btn.dataset.dir;
+                if (dir === 'up') queueDirection({ x: 0, z: -1 });
+                else if (dir === 'down') queueDirection({ x: 0, z: 1 });
+                else if (dir === 'left') queueDirection({ x: -1, z: 0 });
+                else if (dir === 'right') queueDirection({ x: 1, z: 0 });
+            };
+            btn.addEventListener('touchstart', handleDir, { passive: false });
+            btn.addEventListener('mousedown', handleDir);
+        });
+
+        // Tombol HUD
+        document.getElementById('btn-restart').addEventListener('click', resetGame);
+        document.getElementById('btn-pause').addEventListener('click', togglePause);
+        document.getElementById('btn-mute').addEventListener('click', () => {
+            isMuted = !isMuted;
+            iconSoundOn.classList.toggle('hidden', isMuted);
+            iconSoundOff.classList.toggle('hidden', !isMuted);
+        });
+
+        overlayBtnEl.addEventListener('click', () => {
+            if (gameState === 'paused') {
+                togglePause();
+            } else {
+                resetGame();
+            }
+        });
+
+        // Mulai aplikasi setelah halaman selesai dimuat
+        window.onload = function () {
+            initScene();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>

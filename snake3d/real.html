@@ -1,0 +1,2139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Snake 3D Realistis — 12 Level</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: #0b1311;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            touch-action: none;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-display { font-family: 'Outfit', sans-serif; }
+
+        #game-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100dvh;
+            z-index: 1;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        .glass {
+            background: rgba(10, 18, 18, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
+        }
+        .glass-light {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+
+        .custom-scroll {
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+        }
+        .custom-scroll::-webkit-scrollbar { width: 5px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); border-radius: 99px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 99px; }
+
+        /* Safe area padding helpers */
+        .hud-safe-top {
+            padding-top: max(10px, env(safe-area-inset-top));
+            padding-left: max(10px, env(safe-area-inset-left));
+            padding-right: max(10px, env(safe-area-inset-right));
+        }
+        .hud-safe-bottom {
+            padding-bottom: max(14px, env(safe-area-inset-bottom));
+            padding-left: max(14px, env(safe-area-inset-left));
+            padding-right: max(14px, env(safe-area-inset-right));
+        }
+        .menu-safe-wrap {
+            padding-top: max(10px, env(safe-area-inset-top));
+            padding-bottom: max(10px, env(safe-area-inset-bottom));
+            padding-left: max(10px, env(safe-area-inset-left));
+            padding-right: max(10px, env(safe-area-inset-right));
+        }
+
+        input[type="color"] {
+            -webkit-appearance: none;
+            appearance: none;
+            border: none;
+            padding: 0;
+            width: 100%;
+            height: 40px;
+            border-radius: 10px;
+            cursor: pointer;
+            background: transparent;
+            overflow: hidden;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch {
+            border: 2px solid rgba(255,255,255,0.35);
+            border-radius: 10px;
+        }
+
+        /* Touch controls */
+        .touch-btn {
+            background: rgba(12, 24, 22, 0.56);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1.5px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease;
+            touch-action: none;
+        }
+        .touch-btn.pressed {
+            transform: scale(0.92);
+            background: rgba(16, 185, 129, 0.52);
+            border-color: rgba(167, 243, 208, 0.95);
+        }
+        .touch-boost.pressed {
+            background: rgba(245, 158, 11, 0.58);
+            border-color: rgba(254, 240, 138, 0.95);
+        }
+
+        #joystick-zone {
+            touch-action: none;
+            background: rgba(12, 24, 22, 0.35);
+            border: 1.5px dashed rgba(255, 255, 255, 0.28);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+        #joystick-knob {
+            transition: transform 0.06s linear;
+            background: radial-gradient(circle at 35% 35%, rgba(110, 231, 183, 0.9), rgba(16, 185, 129, 0.72));
+            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.45);
+        }
+
+        /* Responsive menu sheet: Bottom sheet in portrait, Left drawer in landscape/desktop */
+        #menu-panel {
+            width: 100%;
+            max-height: 60dvh;
+        }
+        @media (min-width: 768px), (orientation: landscape) and (min-width: 640px) {
+            #menu-overlay {
+                flex-direction: row !important;
+                align-items: center !important;
+                justify-content: flex-start !important;
+            }
+            #menu-panel {
+                width: 400px;
+                max-width: 46vw;
+                max-height: 92dvh;
+            }
+        }
+        @media (orientation: landscape) and (max-height: 500px) {
+            #menu-panel {
+                width: 360px;
+                max-height: 94dvh;
+            }
+            .touch-btn-size {
+                width: 62px !important;
+                height: 62px !important;
+            }
+        }
+
+        @keyframes toastSlide {
+            0% { opacity: 0; transform: translateY(-16px) scale(0.94); }
+            12% { opacity: 1; transform: translateY(0) scale(1); }
+            88% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-10px) scale(0.96); }
+        }
+        .toast-item {
+            animation: toastSlide 4.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- Kanvas Three.js -->
+    <div id="game-container"></div>
+
+    <!-- Container Toast Notifikasi -->
+    <div id="toast-container" class="fixed top-16 left-0 right-0 z-50 flex flex-col items-center gap-2 px-3 pointer-events-none"></div>
+
+    <!-- ================= HUD SAAT BERMAIN ================= -->
+    <div id="game-hud" class="hidden fixed inset-0 z-20 pointer-events-none">
+        <!-- Bar Atas Kompak -->
+        <div class="hud-safe-top flex items-start justify-between gap-2">
+            <!-- Skor, Level, Target 200 -->
+            <div class="glass rounded-2xl px-3 py-2 pointer-events-auto min-w-[155px] sm:min-w-[225px]">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-[9px] sm:text-[10px] uppercase tracking-wider text-emerald-300 font-bold leading-none">Skor</p>
+                        <p id="hud-score" class="font-display text-xl sm:text-2xl font-extrabold leading-tight text-white">0</p>
+                    </div>
+                    <div class="text-right">
+                        <p id="hud-level-badge" class="text-[10px] sm:text-[11px] font-bold text-amber-300 leading-tight">Lv.1 Padang</p>
+                        <p class="text-[10px] text-slate-300">Terbaik: <span id="hud-best" class="text-white font-bold">0</span></p>
+                    </div>
+                </div>
+                <div class="mt-1.5">
+                    <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-semibold mb-0.5">
+                        <span id="hud-unlock-label" class="text-slate-200">Target Lv.2: 0/200</span>
+                        <span id="hud-unlock-star" class="text-amber-300 hidden">★</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
+                        <div id="hud-unlock-bar" class="h-full bg-gradient-to-r from-emerald-400 to-amber-300 rounded-full transition-all duration-300" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Ikon Kanan Atas (>= 44px tap target) -->
+            <div class="flex items-center gap-1.5 pointer-events-auto flex-wrap justify-end">
+                <button id="btn-cam" aria-label="Ganti Kamera" title="Ganti Kamera (C)" class="glass hover:bg-white/15 rounded-xl min-w-[44px] h-[44px] px-2.5 flex items-center justify-center gap-1.5 text-xs font-bold transition">
+                    <svg class="w-4 h-4 text-emerald-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                    </svg>
+                    <span id="hud-cam-label" class="hidden sm:inline">Sedang</span>
+                </button>
+                <button id="btn-mute" aria-label="Suara" title="Suara" class="glass hover:bg-white/15 rounded-xl w-[44px] h-[44px] flex items-center justify-center transition">
+                    <svg class="icon-sound-on w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"></path>
+                    </svg>
+                    <svg class="icon-sound-off w-5 h-5 text-rose-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                </button>
+                <button id="btn-fullscreen" aria-label="Layar Penuh" title="Layar Penuh" class="glass hover:bg-white/15 rounded-xl w-[44px] h-[44px] flex items-center justify-center transition hidden">
+                    <svg class="w-5 h-5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"></path>
+                    </svg>
+                </button>
+                <button id="btn-pause" aria-label="Jeda" title="Jeda (Spasi / P)" class="glass hover:bg-white/15 rounded-xl w-[44px] h-[44px] flex items-center justify-center transition">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                        <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Indikator Boost (Tengah Bawah) -->
+        <div class="fixed left-1/2 -translate-x-1/2 bottom-3 sm:bottom-5 hud-safe-bottom flex flex-col items-center gap-1 pointer-events-none">
+            <div class="glass rounded-full px-3 py-1 flex items-center gap-2">
+                <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-amber-300">⚡ Boost</span>
+                <div class="w-24 sm:w-36 h-1.5 sm:h-2 bg-white/15 rounded-full overflow-hidden">
+                    <div id="hud-boost-bar" class="h-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 rounded-full" style="width: 100%;"></div>
+                </div>
+            </div>
+            <p class="hidden lg:block text-[11px] text-white/75 font-medium drop-shadow">
+                <b class="text-white">A/←</b> Kiri • <b class="text-white">D/→</b> Kanan • <b class="text-white">W/↑/Shift</b> Boost • <b class="text-white">C</b> Kamera • <b class="text-white">Spasi/P</b> Jeda
+            </p>
+        </div>
+
+        <!-- ================= KONTROL SENTUH (MOBILE) ================= -->
+        <div id="touch-controls" class="hidden fixed bottom-0 left-0 right-0 hud-safe-bottom flex items-end justify-between pointer-events-none z-20">
+            <!-- Mode 1: Tombol Kiri / Kanan -->
+            <div id="touch-buttons-wrap" class="flex items-center gap-3 pointer-events-auto">
+                <button id="touch-left" aria-label="Belok Kiri" class="touch-btn touch-btn-size w-[68px] h-[68px] rounded-2xl flex items-center justify-center text-white">
+                    <svg class="w-8 h-8 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path>
+                    </svg>
+                </button>
+                <button id="touch-right" aria-label="Belok Kanan" class="touch-btn touch-btn-size w-[68px] h-[68px] rounded-2xl flex items-center justify-center text-white">
+                    <svg class="w-8 h-8 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Mode 2: Joystick / Geser -->
+            <div id="joystick-wrap" class="hidden pointer-events-auto">
+                <div id="joystick-zone" class="w-[128px] h-[128px] rounded-full relative flex items-center justify-center">
+                    <div class="w-2 h-2 rounded-full bg-white/30 pointer-events-none"></div>
+                    <div id="joystick-knob" class="w-12 h-12 rounded-full absolute pointer-events-none flex items-center justify-center text-slate-950 font-black text-xs">
+                        ◄►
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Boost (Kanan Bawah) -->
+            <button id="touch-boost" aria-label="Boost" class="touch-btn touch-boost touch-btn-size pointer-events-auto w-[72px] h-[72px] rounded-full flex flex-col items-center justify-center text-amber-300 border-amber-300/45">
+                <svg class="w-7 h-7 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                </svg>
+                <span class="text-[9px] font-extrabold uppercase tracking-wider pointer-events-none">Boost</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= MENU UTAMA & KUSTOMISASI ================= -->
+    <div id="menu-overlay" class="fixed inset-0 z-30 menu-safe-wrap flex flex-col justify-end pointer-events-none">
+        <div id="menu-panel" class="glass rounded-3xl flex flex-col overflow-hidden pointer-events-auto">
+            <!-- Header Menu -->
+            <div class="px-4 pt-3.5 pb-2.5 flex items-center justify-between border-b border-white/10 shrink-0">
+                <div class="min-w-0">
+                    <h1 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-white leading-none">
+                        SNAKE <span class="text-emerald-400">3D</span> <span class="text-[11px] font-bold text-amber-300 align-top">12 LVL</span>
+                    </h1>
+                    <p id="menu-subtitle" class="text-[11px] text-slate-300 mt-0.5 truncate">Piton • Zamrud • Lv.1 Padang Rumput</p>
+                </div>
+                <button id="btn-mute-menu" aria-label="Suara" class="glass-light hover:bg-white/20 rounded-xl w-[44px] h-[44px] flex items-center justify-center shrink-0 transition">
+                    <svg class="icon-sound-on w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"></path>
+                    </svg>
+                    <svg class="icon-sound-off w-5 h-5 text-rose-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Tabs Menu -->
+            <div class="px-3.5 pt-2.5 pb-1.5 shrink-0">
+                <div class="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded-2xl">
+                    <button data-tab="level" class="tab-btn min-h-[40px] rounded-xl text-[11px] sm:text-xs font-bold transition bg-emerald-400 text-slate-950">Main / Level</button>
+                    <button data-tab="snake" class="tab-btn min-h-[40px] rounded-xl text-[11px] sm:text-xs font-bold transition text-slate-300 hover:text-white">Ular & Warna</button>
+                    <button data-tab="settings" class="tab-btn min-h-[40px] rounded-xl text-[11px] sm:text-xs font-bold transition text-slate-300 hover:text-white">Pengaturan</button>
+                </div>
+            </div>
+
+            <!-- Konten Tab (Scrollable) -->
+            <div class="px-3.5 py-2 custom-scroll flex-1">
+                <!-- TAB 1: 12 LEVEL GRID -->
+                <div id="tab-level" class="tab-panel space-y-2.5">
+                    <div class="flex items-center justify-between text-[11px] px-0.5">
+                        <span class="text-slate-300 font-medium">Pilih Arena (Unlock skor <b class="text-amber-300">200</b>)</span>
+                        <span id="unlocked-counter" class="text-emerald-300 font-bold">1/12 Terbuka</span>
+                    </div>
+                    <div id="level-grid" class="grid grid-cols-3 gap-2"></div>
+                </div>
+
+                <!-- TAB 2: ULAR & WARNA -->
+                <div id="tab-snake" class="tab-panel hidden space-y-3.5 pb-2">
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-2">Jenis Ular (5 Spesies)</p>
+                        <div id="species-list" class="grid grid-cols-1 gap-1.5"></div>
+                    </div>
+                    <div class="pt-2 border-t border-white/10">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-2">Preset Warna</p>
+                        <div id="color-presets" class="grid grid-cols-2 gap-1.5"></div>
+                    </div>
+                    <div class="pt-2 border-t border-white/10">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-2">Warna Kustom (Live Preview)</p>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-[10px] text-slate-300 mb-1 text-center font-semibold">Utama</label>
+                                <input type="color" id="picker-primary" value="#2d6a3e">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-300 mb-1 text-center font-semibold">Pola</label>
+                                <input type="color" id="picker-accent" value="#12381e">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-300 mb-1 text-center font-semibold">Perut</label>
+                                <input type="color" id="picker-belly" value="#d7d2a8">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: PENGATURAN (MOBILE & GRAFIS) -->
+                <div id="tab-settings" class="tab-panel hidden space-y-3 pb-2">
+                    <div class="glass-light rounded-2xl p-3 space-y-2">
+                        <p class="text-xs font-bold text-white">Mode Kontrol Sentuh</p>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button id="set-ctrl-buttons" class="min-h-[44px] rounded-xl text-xs font-bold border transition">Tombol ◄ ►</button>
+                            <button id="set-ctrl-joystick" class="min-h-[44px] rounded-xl text-xs font-bold border transition">Joystick / Geser</button>
+                        </div>
+                    </div>
+
+                    <div class="glass-light rounded-2xl p-3 space-y-2">
+                        <p class="text-xs font-bold text-white">Tampilkan Kontrol Sentuh</p>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button data-touchvis="auto" class="touchvis-btn min-h-[44px] rounded-xl text-[11px] font-bold border transition">Otomatis</button>
+                            <button data-touchvis="show" class="touchvis-btn min-h-[44px] rounded-xl text-[11px] font-bold border transition">Tampil</button>
+                            <button data-touchvis="hide" class="touchvis-btn min-h-[44px] rounded-xl text-[11px] font-bold border transition">Sembunyi</button>
+                        </div>
+                    </div>
+
+                    <div class="glass-light rounded-2xl p-3 space-y-2">
+                        <p class="text-xs font-bold text-white">Kualitas Grafis</p>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button data-gfx="low" class="gfx-btn min-h-[44px] rounded-xl text-[11px] font-bold border transition">Rendah</button>
+                            <button data-gfx="medium" class="gfx-btn min-h-[44px] rounded-xl text-[11px] font-bold border transition">Sedang</button>
+                            <button data-gfx="high" class="gfx-btn min-h-[44px] rounded-xl text-[11px] font-bold border transition">Tinggi</button>
+                        </div>
+                    </div>
+
+                    <div class="glass-light rounded-2xl p-3 flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-bold text-white">Getar Haptik</p>
+                            <p class="text-[10px] text-slate-300">Getaran ringan saat tekan tombol & makan</p>
+                        </div>
+                        <button id="btn-toggle-haptic" class="min-w-[68px] min-h-[44px] px-3 rounded-xl text-xs font-bold border transition">Aktif</button>
+                    </div>
+
+                    <div class="glass-light rounded-2xl p-3 flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-bold text-white">Efek Suara</p>
+                            <p class="text-[10px] text-slate-300">Audio sintetis Web Audio API</p>
+                        </div>
+                        <button id="btn-toggle-sound-set" class="min-w-[68px] min-h-[44px] px-3 rounded-xl text-xs font-bold border transition">Aktif</button>
+                    </div>
+
+                    <div class="glass-light rounded-2xl p-3 flex items-center justify-between gap-2 border-rose-400/20">
+                        <div>
+                            <p class="text-xs font-bold text-rose-300">Reset Progres</p>
+                            <p class="text-[10px] text-slate-300">Kunci ulang level & hapus skor terbaik</p>
+                        </div>
+                        <button id="btn-reset-progress" class="min-h-[44px] px-3.5 rounded-xl text-xs font-bold text-rose-200 bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 transition">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CTA Utama -->
+            <div class="p-3.5 pt-2.5 border-t border-white/10 shrink-0">
+                <button id="btn-play-game" class="w-full min-h-[50px] rounded-2xl font-display text-base sm:text-lg font-extrabold tracking-wider text-slate-950 bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300 hover:brightness-110 active:scale-[0.98] transition shadow-[0_8px_24px_rgba(16,185,129,0.4)]">
+                    MULAI MAIN
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= OVERLAY JEDA & GAME OVER ================= -->
+    <div id="state-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
+        <div class="glass rounded-3xl p-6 max-w-sm w-full text-center">
+            <h2 id="state-title" class="font-display text-3xl font-extrabold text-white mb-1">GAME OVER</h2>
+            <p id="state-subtitle" class="text-xs sm:text-sm text-slate-300 mb-4">Skor akhir kamu di level ini</p>
+
+            <div class="grid grid-cols-2 gap-2.5 mb-3">
+                <div class="bg-white/10 rounded-2xl p-3">
+                    <p class="text-[10px] uppercase tracking-wider text-slate-300">Skor</p>
+                    <p id="state-score" class="font-display text-2xl font-extrabold text-white">0</p>
+                </div>
+                <div class="bg-white/10 rounded-2xl p-3">
+                    <p class="text-[10px] uppercase tracking-wider text-slate-300">Terbaik</p>
+                    <p id="state-best" class="font-display text-2xl font-extrabold text-amber-300">0</p>
+                </div>
+            </div>
+
+            <!-- Progress bar ke 200 di modal -->
+            <div id="state-progress-wrap" class="mb-4 px-1">
+                <div class="flex justify-between text-[11px] font-semibold mb-1">
+                    <span id="state-progress-label" class="text-slate-200">Progres Unlock: 0/200</span>
+                    <span id="state-progress-pct" class="text-amber-300">0%</span>
+                </div>
+                <div class="w-full h-2 bg-white/15 rounded-full overflow-hidden">
+                    <div id="state-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 to-amber-300 rounded-full" style="width:0%"></div>
+                </div>
+            </div>
+
+            <!-- Quick toggles saat Pause -->
+            <div id="pause-quick-toggles" class="hidden grid grid-cols-3 gap-1.5 mb-4">
+                <button id="pq-cam" class="min-h-[44px] rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 transition">Kamera</button>
+                <button id="pq-sound" class="min-h-[44px] rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 transition">Suara</button>
+                <button id="pq-ctrl" class="min-h-[44px] rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 transition">Kontrol</button>
+            </div>
+
+            <div class="space-y-2">
+                <button id="btn-state-next" class="hidden w-full min-h-[48px] rounded-xl font-display font-bold tracking-wide text-slate-950 bg-gradient-to-r from-amber-300 to-emerald-400 hover:brightness-110 transition">
+                    Level Berikutnya
+                </button>
+                <button id="btn-state-primary" class="w-full min-h-[48px] rounded-xl font-display font-bold tracking-wide text-slate-950 bg-emerald-400 hover:bg-emerald-300 transition">
+                    MAIN LAGI
+                </button>
+                <button id="btn-state-restart-pause" class="hidden w-full min-h-[44px] rounded-xl text-sm font-bold text-white bg-white/10 hover:bg-white/20 transition">
+                    Ulang Level
+                </button>
+                <button id="btn-state-menu" class="w-full min-h-[44px] rounded-xl text-sm font-semibold text-slate-200 bg-white/10 hover:bg-white/20 transition">
+                    Menu Utama
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           KONFIGURASI 12 LEVEL, 5 SPESIES, & 7 PRESET WARNA
+           ===================================================================== */
+        const UNLOCK_TARGET = 200;
+        const ARENA_HALF = 22;
+        const STORAGE_KEY = 'snake3d_realistis_12lvl_v1';
+        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+        const LEVELS = [
+            {
+                id: 1, name: 'Padang Rumput', shortName: 'Padang', desc: 'Terbuka & cerah',
+                speedMult: 1.00, bonusScore: 0, obstacleCount: 0, obstacleType: 'none',
+                skyColor: 0x87ceeb, fogColor: 0x9ed4f0, fogDensity: 0.010,
+                ambientColor: 0xffffff, ambientInt: 0.65, sunColor: 0xfff5db, sunInt: 1.05, sunPos: [22, 36, 18],
+                hemiSky: 0xbce6ff, hemiGround: 0x4f7a38,
+                groundBase: '#4d8c3a', groundAlt: '#3f792f', groundAccent: '#69a84d',
+                wallColor: 0x8b5a2b, wallEmissive: 0x000000, particleMode: 'none', accentHex: '#4ade80'
+            },
+            {
+                id: 2, name: 'Hutan Pinus', shortName: 'Pinus', desc: 'Berkabut, batang pinus',
+                speedMult: 1.08, bonusScore: 0, obstacleCount: 6, obstacleType: 'pine',
+                skyColor: 0x4d7354, fogColor: 0x527858, fogDensity: 0.018,
+                ambientColor: 0xdcf2d2, ambientInt: 0.56, sunColor: 0xffe9ad, sunInt: 0.90, sunPos: [18, 28, -14],
+                hemiSky: 0xaad996, hemiGround: 0x2b3d24,
+                groundBase: '#3c5e34', groundAlt: '#4a4132', groundAccent: '#588240',
+                wallColor: 0x5c4228, wallEmissive: 0x0d170b, particleMode: 'none', accentHex: '#86efac'
+            },
+            {
+                id: 3, name: 'Gurun Pasir', shortName: 'Gurun', desc: 'Kaktus & batu pasir',
+                speedMult: 1.15, bonusScore: 0, obstacleCount: 8, obstacleType: 'desert',
+                skyColor: 0xe8a463, fogColor: 0xe3a066, fogDensity: 0.014,
+                ambientColor: 0xffe1bf, ambientInt: 0.62, sunColor: 0xffb366, sunInt: 1.15, sunPos: [-28, 22, 16],
+                hemiSky: 0xffcf99, hemiGround: 0x8f5d32,
+                groundBase: '#d4a35d', groundAlt: '#c28f48', groundAccent: '#e2b974',
+                wallColor: 0xa36436, wallEmissive: 0x241204, particleMode: 'dust', accentHex: '#fbbf24'
+            },
+            {
+                id: 4, name: 'Oase Tropis', shortName: 'Oase', desc: 'Toska & pohon palem',
+                speedMult: 1.22, bonusScore: 0, obstacleCount: 8, obstacleType: 'oasis',
+                skyColor: 0x45c4d6, fogColor: 0x62d0e0, fogDensity: 0.013,
+                ambientColor: 0xe0fcff, ambientInt: 0.64, sunColor: 0xfff8d6, sunInt: 1.08, sunPos: [20, 32, 20],
+                hemiSky: 0x99f2ff, hemiGround: 0x2a7a7a,
+                groundBase: '#5ba89e', groundAlt: '#488f86', groundAccent: '#82cfc4',
+                wallColor: 0xc2b280, wallEmissive: 0x062121, particleMode: 'none', accentHex: '#2dd4bf'
+            },
+            {
+                id: 5, name: 'Rawa Berkabut', shortName: 'Rawa', desc: 'Tunggul & kunang-kunang',
+                speedMult: 1.28, bonusScore: 0, obstacleCount: 9, obstacleType: 'swamp',
+                skyColor: 0x2d3f3d, fogColor: 0x314542, fogDensity: 0.024,
+                ambientColor: 0x98c2b3, ambientInt: 0.50, sunColor: 0xbde6c9, sunInt: 0.72, sunPos: [-18, 22, -16],
+                hemiSky: 0x6b8f82, hemiGround: 0x1d2b24,
+                groundBase: '#2d4034', groundAlt: '#24332a', groundAccent: '#48634d',
+                wallColor: 0x3e4238, wallEmissive: 0x0d1f18, particleMode: 'fireflies', accentHex: '#a3e635'
+            },
+            {
+                id: 6, name: 'Taman Bambu', shortName: 'Bambu', desc: 'Lentera & rumpun bambu',
+                speedMult: 1.34, bonusScore: 0, obstacleCount: 10, obstacleType: 'bamboo',
+                skyColor: 0xcbe8c8, fogColor: 0xcbe6c8, fogDensity: 0.015,
+                ambientColor: 0xf0fff0, ambientInt: 0.65, sunColor: 0xfff5d4, sunInt: 0.96, sunPos: [25, 30, 12],
+                hemiSky: 0xe6ffe6, hemiGround: 0x5c7a52,
+                groundBase: '#b8b29e', groundAlt: '#9c9684', groundAccent: '#6fa35a',
+                wallColor: 0x993d2d, wallEmissive: 0x1a0804, particleMode: 'none', accentHex: '#f87171'
+            },
+            {
+                id: 7, name: 'Ngarai Merah', shortName: 'Ngarai', desc: 'Pilar merah senja',
+                speedMult: 1.40, bonusScore: 0, obstacleCount: 10, obstacleType: 'canyon',
+                skyColor: 0xc95f3c, fogColor: 0xb85535, fogDensity: 0.016,
+                ambientColor: 0xffd0b5, ambientInt: 0.56, sunColor: 0xff8a4d, sunInt: 1.12, sunPos: [-26, 18, 18],
+                hemiSky: 0xff9e70, hemiGround: 0x6b2c1a,
+                groundBase: '#a84f32', groundAlt: '#8c3d24', groundAccent: '#c96f4b',
+                wallColor: 0x6e2b18, wallEmissive: 0x210802, particleMode: 'dust', accentHex: '#fb923c'
+            },
+            {
+                id: 8, name: 'Gunung Salju', shortName: 'Salju', desc: 'Kristal es & salju',
+                speedMult: 1.46, bonusScore: 0, obstacleCount: 11, obstacleType: 'snow',
+                skyColor: 0xaad8f5, fogColor: 0xc2e2f7, fogDensity: 0.015,
+                ambientColor: 0xffffff, ambientInt: 0.72, sunColor: 0xe6f7ff, sunInt: 1.10, sunPos: [20, 34, -18],
+                hemiSky: 0xffffff, hemiGround: 0x7ea5bd,
+                groundBase: '#e6f2f8', groundAlt: '#cfe4f0', groundAccent: '#8ac7e8',
+                wallColor: 0x6fa8cc, wallEmissive: 0x112d42, particleMode: 'snow', accentHex: '#7dd3fc'
+            },
+            {
+                id: 9, name: 'Reruntuhan Kuno', shortName: 'Kuno', desc: 'Pilar batu berlumut',
+                speedMult: 1.52, bonusScore: 0, obstacleCount: 11, obstacleType: 'ruins',
+                skyColor: 0xc4a265, fogColor: 0xb5955c, fogDensity: 0.016,
+                ambientColor: 0xffeec2, ambientInt: 0.58, sunColor: 0xffd27a, sunInt: 1.05, sunPos: [28, 20, -20],
+                hemiSky: 0xffe5ad, hemiGround: 0x4f4d3b,
+                groundBase: '#8a8268', groundAlt: '#6e6854', groundAccent: '#5a7846',
+                wallColor: 0x5c584c, wallEmissive: 0x14120c, particleMode: 'dust', accentHex: '#eab308'
+            },
+            {
+                id: 10, name: 'Gua Kristal', shortName: 'Kristal', desc: 'Spire neon & cepat',
+                speedMult: 1.58, bonusScore: 0, obstacleCount: 12, obstacleType: 'crystal',
+                skyColor: 0x161233, fogColor: 0x1b1540, fogDensity: 0.022,
+                ambientColor: 0x8f7eff, ambientInt: 0.48, sunColor: 0x59e6ff, sunInt: 0.95, sunPos: [14, 24, 14],
+                hemiSky: 0x7c4dff, hemiGround: 0x110f26,
+                groundBase: '#1d1b38', groundAlt: '#151329', groundAccent: '#38bdf8',
+                wallColor: 0x26204f, wallEmissive: 0x1e3a8a, particleMode: 'crystal', accentHex: '#38bdf8'
+            },
+            {
+                id: 11, name: 'Kaldera Lava', shortName: 'Lava', desc: 'Basalt & bara (+3 skor)',
+                speedMult: 1.65, bonusScore: 3, obstacleCount: 12, obstacleType: 'volcanic',
+                skyColor: 0x2e120d, fogColor: 0x3d160e, fogDensity: 0.020,
+                ambientColor: 0xff9466, ambientInt: 0.46, sunColor: 0xff5a24, sunInt: 1.05, sunPos: [15, 22, 15],
+                hemiSky: 0xff6b35, hemiGround: 0x26100e,
+                groundBase: '#2b2424', groundAlt: '#1c1616', groundAccent: '#ff4d12',
+                wallColor: 0x241a1a, wallEmissive: 0x6b1700, particleMode: 'embers', accentHex: '#fb7185'
+            },
+            {
+                id: 12, name: 'Kuil Aurora', shortName: 'Aurora', desc: 'Langit aurora (+5 skor)',
+                speedMult: 1.72, bonusScore: 5, obstacleCount: 13, obstacleType: 'aurora',
+                skyColor: 0x091021, fogColor: 0x0b172e, fogDensity: 0.017,
+                ambientColor: 0x99ffe0, ambientInt: 0.52, sunColor: 0x66ffcc, sunInt: 0.95, sunPos: [-16, 28, -22],
+                hemiSky: 0x34d399, hemiGround: 0x161233,
+                groundBase: '#1b2236', groundAlt: '#121829', groundAccent: '#2dd4bf',
+                wallColor: 0x27324d, wallEmissive: 0x0f766e, particleMode: 'aurora', accentHex: '#2dd4bf'
+            }
+        ];
+
+        const SPECIES = [
+            { id: 'python', name: 'Piton', trait: 'Stabil & seimbang', bodyRadius: 0.62, segCount: 24, segSpacing: 0.62, turnMult: 0.95, boostMult: 1.55, eatBonusRadius: 0, bonusScore: 0, pattern: 'reticulated', roughness: 0.48, bumpScale: 0.045, hasHood: false, hasRattle: false, hasHorns: false },
+            { id: 'cobra', name: 'Kobra', trait: 'Tudung & boost cepat', bodyRadius: 0.48, segCount: 25, segSpacing: 0.60, turnMult: 1.05, boostMult: 1.88, eatBonusRadius: 0, bonusScore: 0, pattern: 'chevron', roughness: 0.36, bumpScale: 0.035, hasHood: true, hasRattle: false, hasHorns: false },
+            { id: 'viper', name: 'Viper Derik', trait: 'Radius makan lebar', bodyRadius: 0.54, segCount: 22, segSpacing: 0.58, turnMult: 1.00, boostMult: 1.60, eatBonusRadius: 0.72, bonusScore: 0, pattern: 'diamond', roughness: 0.62, bumpScale: 0.075, hasHood: false, hasRattle: true, hasHorns: true },
+            { id: 'mamba', name: 'Mamba', trait: 'Belok paling lincah', bodyRadius: 0.39, segCount: 28, segSpacing: 0.57, turnMult: 1.28, boostMult: 1.72, eatBonusRadius: 0.12, bonusScore: 0, pattern: 'smooth', roughness: 0.24, bumpScale: 0.022, hasHood: false, hasRattle: false, hasHorns: false },
+            { id: 'coral', name: 'Karang', trait: 'Bonus +2 skor/makan', bodyRadius: 0.44, segCount: 25, segSpacing: 0.56, turnMult: 1.08, boostMult: 1.65, eatBonusRadius: 0.15, bonusScore: 2, pattern: 'bands', roughness: 0.28, bumpScale: 0.028, hasHood: false, hasRattle: false, hasHorns: false }
+        ];
+
+        const COLOR_PRESETS = [
+            { id: 'emerald', name: 'Zamrud', primary: '#2d6a3e', accent: '#12381e', belly: '#d7d2a8' },
+            { id: 'albino', name: 'Emas Albino', primary: '#f0b933', accent: '#d16b15', belly: '#fff6de' },
+            { id: 'crimson', name: 'Merah Bara', primary: '#b92b27', accent: '#1f1b1b', belly: '#f0c4bc' },
+            { id: 'sapphire', name: 'Biru Safir', primary: '#1e5aa8', accent: '#33c4d4', belly: '#c6dff2' },
+            { id: 'royal', name: 'Ungu Royal', primary: '#6c3483', accent: '#2c164d', belly: '#e3d1f0' },
+            { id: 'obsidian', name: 'Obsidian', primary: '#1f2328', accent: '#7c858f', belly: '#525963' },
+            { id: 'sand', name: 'Pasir Gurun', primary: '#b89463', accent: '#5e4326', belly: '#eadbc0' }
+        ];
+
+        const CAM_MODES = [
+            { id: 'close', label: 'Dekat', dist: 6.8, height: 3.3, lookAhead: 3.2, baseFov: 56 },
+            { id: 'medium', label: 'Sedang', dist: 10.6, height: 5.8, lookAhead: 2.5, baseFov: 52 },
+            { id: 'top', label: 'Atas', dist: 9.0, height: 15.2, lookAhead: 1.0, baseFov: 50 }
+        ];
+
+        /* =====================================================================
+           SAVE DATA & PENGATURAN
+           ===================================================================== */
+        function defaultSave() {
+            const best = {};
+            for (let i = 1; i <= 12; i++) best[i] = 0;
+            return {
+                unlockedLevels: 1,
+                bestScores: best,
+                selectedLevel: 1,
+                selectedSpecies: 'python',
+                colors: { primary: '#2d6a3e', accent: '#12381e', belly: '#d7d2a8' },
+                muted: false,
+                haptic: true,
+                touchMode: 'buttons', // 'buttons' | 'joystick'
+                touchVisibility: 'auto', // 'auto' | 'show' | 'hide'
+                graphics: isTouchDevice ? 'medium' : 'high' // 'low' | 'medium' | 'high'
+            };
+        }
+
+        let saveData = loadSaveData();
+        function loadSaveData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return defaultSave();
+                const p = JSON.parse(raw);
+                const def = defaultSave();
+                return Object.assign(def, p, {
+                    bestScores: Object.assign(def.bestScores, p.bestScores || {}),
+                    colors: Object.assign(def.colors, p.colors || {})
+                });
+            } catch (e) {
+                return defaultSave();
+            }
+        }
+        function persistSave() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (e) {}
+        }
+        const getLevelCfg = () => LEVELS.find(l => l.id === saveData.selectedLevel) || LEVELS[0];
+        const getSpeciesCfg = () => SPECIES.find(s => s.id === saveData.selectedSpecies) || SPECIES[0];
+
+        /* =====================================================================
+           VARIABEL THREE.JS & GAME STATE
+           ===================================================================== */
+        let scene, camera, renderer;
+        let ambientLight, sunLight, hemiLight;
+        let arenaGroup, decorGroup, obstacleGroup, snakeGroup, foodGroup, ambientParticlesGroup, auroraGroup;
+        let foodMesh, foodLight, foodRing;
+        let envParticles = [];
+        let burstParticles = [];
+        let obstacles = [];
+
+        let headGroup, tongueGroup, hoodLeft, hoodRight, rattleGroup;
+        let bodySegments = [];
+        let scaleTexture = null, bumpTexture = null;
+
+        let mode = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover'
+        let score = 0;
+        let energy = 100;
+        let camModeIdx = 1;
+        let orbitAngle = 0.65;
+        let animTime = 0;
+        let currentFov = 52;
+
+        let headPos = new THREE.Vector3(0, 0.55, 0);
+        let headAngle = 0;
+        let pathHistory = [];
+        let snakeLengthBonus = 0;
+        let foodPos = new THREE.Vector3(8, 0.72, 8);
+        let foodIsGolden = false;
+
+        // Multi-touch & input state
+        const keys = { left: false, right: false, boost: false };
+        const touchSteer = { left: false, right: false, boost: false, joyX: 0 };
+        const activePointers = new Map(); // pointerId -> role
+        let joystickPointerId = null;
+        let joystickOrigin = { x: 0, y: 0 };
+        let rattleTimer = 0;
+
+        /* =====================================================================
+           AUDIO WEB API (SAFE UNLOCK UNTUK iOS SAFARI)
+           ===================================================================== */
+        let audioCtx = null;
+        function unlockAudio() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+        }
+        window.addEventListener('pointerdown', unlockAudio, { passive: true, once: false });
+        window.addEventListener('touchstart', unlockAudio, { passive: true, once: false });
+
+        function playTone(f1, f2, dur, type = 'sine', vol = 0.12, delay = 0) {
+            if (saveData.muted) return;
+            unlockAudio();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime + delay;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(f1, now);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+        }
+        const sfxClick = () => playTone(540, 700, 0.05, 'triangle', 0.07);
+        const sfxEat = (gold) => {
+            if (gold) {
+                playTone(587, 880, 0.11, 'sine', 0.15, 0);
+                playTone(880, 1175, 0.16, 'triangle', 0.14, 0.06);
+                playTone(1175, 1568, 0.24, 'sine', 0.12, 0.12);
+            } else {
+                playTone(430, 760, 0.10, 'sine', 0.14, 0);
+                playTone(620, 920, 0.08, 'triangle', 0.08, 0.05);
+            }
+        };
+        const sfxUnlock = () => {
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, f * 1.02, 0.22, 'triangle', 0.15, i * 0.09));
+        };
+        const sfxGameOver = () => {
+            playTone(220, 75, 0.42, 'sawtooth', 0.15, 0);
+            playTone(150, 50, 0.48, 'triangle', 0.13, 0.11);
+        };
+        function sfxRattle() {
+            if (saveData.muted || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const size = Math.floor(audioCtx.sampleRate * 0.035);
+            const buf = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < size; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / size);
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            const flt = audioCtx.createBiquadFilter();
+            flt.type = 'bandpass';
+            flt.frequency.value = 5000;
+            const g = audioCtx.createGain();
+            g.gain.value = 0.04;
+            src.connect(flt); flt.connect(g); g.connect(audioCtx.destination);
+            src.start(now);
+        }
+        function haptic(ms = 12) {
+            if (saveData.haptic && navigator.vibrate) {
+                try { navigator.vibrate(ms); } catch (e) {}
+            }
+        }
+
+        function showToast(msg, isUnlock = false, nextLvlId = null) {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = `toast-item pointer-events-auto max-w-[92vw] px-4 py-2.5 rounded-2xl font-display font-bold text-xs sm:text-sm shadow-2xl border flex items-center gap-3 ${
+                isUnlock
+                    ? 'bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 border-white/70'
+                    : 'glass text-white border-white/25'
+            }`;
+            const span = document.createElement('span');
+            span.textContent = msg;
+            el.appendChild(span);
+
+            if (isUnlock && nextLvlId) {
+                const btn = document.createElement('button');
+                btn.className = 'px-2.5 py-1 rounded-lg bg-slate-950 text-emerald-300 text-[11px] font-extrabold shrink-0';
+                btn.textContent = `Main Lv.${nextLvlId}`;
+                btn.addEventListener('click', () => {
+                    saveData.selectedLevel = nextLvlId;
+                    persistSave();
+                    startGame();
+                    el.remove();
+                });
+                el.appendChild(btn);
+            }
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 4300);
+        }
+
+        /* =====================================================================
+           MEMORY CLEANUP (PENTING UNTUK SMARTPHONE)
+           ===================================================================== */
+        function disposeGroup(group) {
+            while (group.children.length > 0) {
+                const obj = group.children[0];
+                group.remove(obj);
+                obj.traverse(child => {
+                    if (child.geometry) child.geometry.dispose();
+                    if (child.material) {
+                        const mats = Array.isArray(child.material) ? child.material : [child.material];
+                        mats.forEach(m => {
+                            if (m.map && m.map !== scaleTexture) m.map.dispose();
+                            if (m.bumpMap && m.bumpMap !== bumpTexture) m.bumpMap.dispose();
+                            m.dispose();
+                        });
+                    }
+                });
+            }
+        }
+
+        /* =====================================================================
+           TEKSTUR PROSEDURAL ULAR & TANAH
+           ===================================================================== */
+        function generateSnakeTextures(species, colors) {
+            const size = 256;
+            const c = document.createElement('canvas'); c.width = size; c.height = size;
+            const ctx = c.getContext('2d');
+            const b = document.createElement('canvas'); b.width = size; b.height = size;
+            const bctx = b.getContext('2d');
+
+            ctx.fillStyle = colors.primary;
+            ctx.fillRect(0, 0, size, size);
+            bctx.fillStyle = '#707070';
+            bctx.fillRect(0, 0, size, size);
+
+            if (species.pattern === 'reticulated') {
+                ctx.fillStyle = colors.accent;
+                for (let y = 0; y < size; y += 32) {
+                    for (let x = 0; x < size; x += 32) {
+                        const ox = ((y / 32) % 2) * 16;
+                        ctx.beginPath();
+                        ctx.ellipse(x + ox, y + 16, 13, 8, 0.25, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.strokeStyle = colors.belly;
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    }
+                }
+            } else if (species.pattern === 'chevron') {
+                for (let y = -16; y < size + 32; y += 44) {
+                    ctx.strokeStyle = colors.accent;
+                    ctx.lineWidth = 14;
+                    ctx.beginPath(); ctx.moveTo(0, y + 26); ctx.lineTo(size / 2, y); ctx.lineTo(size, y + 26); ctx.stroke();
+                    ctx.strokeStyle = colors.belly;
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                }
+            } else if (species.pattern === 'diamond') {
+                for (let y = 0; y < size; y += 42) {
+                    for (let x = 0; x < size; x += 42) {
+                        ctx.fillStyle = colors.belly;
+                        ctx.beginPath(); ctx.moveTo(x + 21, y + 2); ctx.lineTo(x + 40, y + 21); ctx.lineTo(x + 21, y + 40); ctx.lineTo(x + 2, y + 21); ctx.closePath(); ctx.fill();
+                        ctx.fillStyle = colors.accent;
+                        ctx.beginPath(); ctx.moveTo(x + 21, y + 7); ctx.lineTo(x + 35, y + 21); ctx.lineTo(x + 21, y + 35); ctx.lineTo(x + 7, y + 21); ctx.closePath(); ctx.fill();
+                    }
+                }
+            } else if (species.pattern === 'bands') {
+                const bh = 26;
+                for (let y = 0; y < size; y += bh * 3) {
+                    ctx.fillStyle = colors.primary; ctx.fillRect(0, y, size, bh);
+                    ctx.fillStyle = colors.belly; ctx.fillRect(0, y + bh, size, bh * 0.5);
+                    ctx.fillStyle = colors.accent; ctx.fillRect(0, y + bh * 1.5, size, bh);
+                    ctx.fillStyle = colors.belly; ctx.fillRect(0, y + bh * 2.5, size, bh * 0.5);
+                }
+            } else {
+                const grad = ctx.createLinearGradient(0, 0, size, 0);
+                grad.addColorStop(0, colors.accent);
+                grad.addColorStop(0.5, colors.primary);
+                grad.addColorStop(1, colors.accent);
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, size, size);
+            }
+
+            const stepX = 16, stepY = 14;
+            for (let y = 0; y < size + stepY; y += stepY) {
+                const off = (Math.floor(y / stepY) % 2) * (stepX / 2);
+                for (let x = -stepX; x < size + stepX; x += stepX) {
+                    const cx = x + off;
+                    ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath(); ctx.arc(cx, y, 8.5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+                    const g = bctx.createRadialGradient(cx, y - 2, 1, cx, y, 9);
+                    g.addColorStop(0, '#ffffff'); g.addColorStop(0.75, '#888888'); g.addColorStop(1, '#222222');
+                    bctx.fillStyle = g;
+                    bctx.beginPath(); bctx.arc(cx, y, 8.5, 0, Math.PI * 2); bctx.fill();
+                }
+            }
+
+            if (scaleTexture) scaleTexture.dispose();
+            if (bumpTexture) bumpTexture.dispose();
+            scaleTexture = new THREE.CanvasTexture(c);
+            scaleTexture.wrapS = scaleTexture.wrapT = THREE.RepeatWrapping;
+            bumpTexture = new THREE.CanvasTexture(b);
+            bumpTexture.wrapS = bumpTexture.wrapT = THREE.RepeatWrapping;
+        }
+
+        function createGroundTexture(level) {
+            const size = 256;
+            const c = document.createElement('canvas'); c.width = size; c.height = size;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = level.groundBase;
+            ctx.fillRect(0, 0, size, size);
+
+            if (level.id === 3 || level.id === 7) {
+                for (let y = 0; y < size; y += 20) {
+                    ctx.strokeStyle = (y % 40 === 0) ? level.groundAlt : level.groundAccent;
+                    ctx.lineWidth = 8; ctx.globalAlpha = 0.35;
+                    ctx.beginPath();
+                    for (let x = 0; x <= size; x += 16) {
+                        const wy = y + Math.sin(x * 0.05 + y * 0.04) * 5;
+                        x === 0 ? ctx.moveTo(x, wy) : ctx.lineTo(x, wy);
+                    }
+                    ctx.stroke();
+                }
+            } else if (level.id === 4 || level.id === 9 || level.id === 12) {
+                // Pola ubin batu / marmer kuil
+                ctx.strokeStyle = level.groundAlt;
+                ctx.lineWidth = 3;
+                for (let i = 0; i <= size; i += 64) {
+                    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke();
+                }
+                ctx.fillStyle = level.groundAccent;
+                ctx.globalAlpha = 0.16;
+                for (let y = 0; y < size; y += 64) {
+                    for (let x = 0; x < size; x += 64) {
+                        if (((x + y) / 64) % 2 === 0) ctx.fillRect(x + 2, y + 2, 60, 60);
+                    }
+                }
+            } else if (level.id === 11) {
+                // Basalt + retakan lava
+                for (let i = 0; i < 16; i++) {
+                    let x = Math.random() * size, y = Math.random() * size;
+                    ctx.strokeStyle = i % 2 === 0 ? level.groundAccent : level.groundAlt;
+                    ctx.lineWidth = i % 2 === 0 ? 2.4 : 4;
+                    ctx.globalAlpha = i % 2 === 0 ? 0.85 : 0.9;
+                    ctx.beginPath(); ctx.moveTo(x, y);
+                    for (let s = 0; s < 4; s++) { x += (Math.random() - 0.5) * 65; y += (Math.random() - 0.5) * 65; ctx.lineTo(x, y); }
+                    ctx.stroke();
+                }
+            } else {
+                for (let i = 0; i < 95; i++) {
+                    ctx.fillStyle = i % 2 === 0 ? level.groundAlt : level.groundAccent;
+                    ctx.globalAlpha = 0.25 + Math.random() * 0.22;
+                    ctx.beginPath(); ctx.arc(Math.random() * size, Math.random() * size, 5 + Math.random() * 18, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+            ctx.globalAlpha = 1;
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(6, 6);
+            return tex;
+        }
+
+        /* =====================================================================
+           THREE.JS INIT & KUALITAS GRAFIS
+           ===================================================================== */
+        function applyGraphicsQuality() {
+            if (!renderer) return;
+            const q = saveData.graphics;
+            const dpr = window.devicePixelRatio || 1;
+            if (q === 'low') {
+                renderer.setPixelRatio(Math.min(dpr, 1.0));
+                renderer.shadowMap.enabled = false;
+            } else if (q === 'medium') {
+                renderer.setPixelRatio(Math.min(dpr, 1.5));
+                renderer.shadowMap.enabled = true;
+                sunLight.shadow.mapSize.set(1024, 1024);
+            } else {
+                renderer.setPixelRatio(Math.min(dpr, 2.0));
+                renderer.shadowMap.enabled = true;
+                sunLight.shadow.mapSize.set(2048, 2048);
+            }
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function updateCameraProjection() {
+            const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+            camera.aspect = aspect;
+            // Perlebar FOV otomatis di layar portrait sempit agar pemain ponsel bisa melihat rintangan di depan
+            const modeFov = CAM_MODES[camModeIdx].baseFov;
+            const portraitBonus = aspect < 1 ? Math.min(20, (1 - aspect) * 38) : 0;
+            currentFov = modeFov + portraitBonus;
+            camera.fov = currentFov;
+            camera.updateProjectionMatrix();
+        }
+
+        function initThree() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 180);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('game-container').appendChild(renderer.domElement);
+
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            hemiLight = new THREE.HemisphereLight(0xbce6ff, 0x4f7a38, 0.5);
+            scene.add(hemiLight);
+            sunLight = new THREE.DirectionalLight(0xfff5db, 1.0);
+            sunLight.castShadow = true;
+            const d = 28;
+            sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.camera.near = 2; sunLight.shadow.camera.far = 90;
+            scene.add(sunLight);
+
+            arenaGroup = new THREE.Group();
+            decorGroup = new THREE.Group();
+            obstacleGroup = new THREE.Group();
+            snakeGroup = new THREE.Group();
+            ambientParticlesGroup = new THREE.Group();
+            auroraGroup = new THREE.Group();
+            scene.add(arenaGroup, decorGroup, obstacleGroup, snakeGroup, ambientParticlesGroup, auroraGroup);
+
+            applyGraphicsQuality();
+            updateCameraProjection();
+
+            createFoodMesh();
+            buildLevel(getLevelCfg());
+            buildSnake();
+            resetSnakePoseForMenu();
+
+            window.addEventListener('resize', () => {
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                updateCameraProjection();
+            });
+            window.addEventListener('orientationchange', () => {
+                setTimeout(() => {
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                    updateCameraProjection();
+                }, 120);
+            });
+        }
+
+        /* =====================================================================
+           BUILD 12 LEVEL ARENA
+           ===================================================================== */
+        function buildLevel(level) {
+            scene.background = new THREE.Color(level.skyColor);
+            scene.fog = new THREE.FogExp2(level.fogColor, level.fogDensity);
+
+            ambientLight.color.setHex(level.ambientColor);
+            ambientLight.intensity = level.ambientInt;
+            hemiLight.color.setHex(level.hemiSky);
+            hemiLight.groundColor.setHex(level.hemiGround);
+            sunLight.color.setHex(level.sunColor);
+            sunLight.intensity = level.sunInt;
+            sunLight.position.set(...level.sunPos);
+
+            disposeGroup(arenaGroup);
+            disposeGroup(decorGroup);
+            disposeGroup(obstacleGroup);
+            disposeGroup(ambientParticlesGroup);
+            disposeGroup(auroraGroup);
+            obstacles = [];
+            envParticles = [];
+
+            const groundMat = new THREE.MeshStandardMaterial({
+                map: createGroundTexture(level),
+                roughness: level.id === 8 || level.id === 10 || level.id === 12 ? 0.55 : 0.9,
+                metalness: level.id === 11 || level.id === 12 ? 0.2 : 0.02
+            });
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -0.02;
+            ground.receiveShadow = true;
+            arenaGroup.add(ground);
+
+            const wallMat = new THREE.MeshStandardMaterial({
+                color: level.wallColor,
+                emissive: level.wallEmissive,
+                emissiveIntensity: (level.id >= 10) ? 0.65 : 0.2,
+                roughness: 0.72
+            });
+            const h = 1.15, t = 0.85;
+            [
+                { w: ARENA_HALF * 2 + t * 2, d: t, x: 0, z: -ARENA_HALF - t / 2 },
+                { w: ARENA_HALF * 2 + t * 2, d: t, x: 0, z: ARENA_HALF + t / 2 },
+                { w: t, d: ARENA_HALF * 2, x: -ARENA_HALF - t / 2, z: 0 },
+                { w: t, d: ARENA_HALF * 2, x: ARENA_HALF + t / 2, z: 0 }
+            ].forEach(w => {
+                const m = new THREE.Mesh(new THREE.BoxGeometry(w.w, h, w.d), wallMat);
+                m.position.set(w.x, h / 2, w.z);
+                m.castShadow = true; m.receiveShadow = true;
+                arenaGroup.add(m);
+            });
+
+            // Sudut arena
+            [[-ARENA_HALF, -ARENA_HALF], [ARENA_HALF, -ARENA_HALF], [-ARENA_HALF, ARENA_HALF], [ARENA_HALF, ARENA_HALF]].forEach(([px, pz]) => {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.9, 1.3), wallMat);
+                post.position.set(px, 0.95, pz);
+                post.castShadow = true;
+                arenaGroup.add(post);
+            });
+
+            // Langit pita aurora khusus Level 12
+            if (level.id === 12) {
+                for (let i = 0; i < 3; i++) {
+                    const ribbonGeo = new THREE.PlaneGeometry(90, 9, 20, 2);
+                    const pos = ribbonGeo.attributes.position;
+                    for (let k = 0; k < pos.count; k++) {
+                        const vx = pos.getX(k);
+                        pos.setZ(k, Math.sin(vx * 0.08 + i * 1.4) * 7);
+                    }
+                    ribbonGeo.computeVertexNormals();
+                    const ribbonMat = new THREE.MeshBasicMaterial({
+                        color: i === 0 ? 0x2dd4bf : (i === 1 ? 0x34d399 : 0x818cf8),
+                        transparent: true,
+                        opacity: 0.28,
+                        side: THREE.DoubleSide
+                    });
+                    const ribbon = new THREE.Mesh(ribbonGeo, ribbonMat);
+                    ribbon.position.set(0, 18 + i * 3.5, -36 - i * 6);
+                    ribbon.rotation.x = 0.25;
+                    auroraGroup.add(ribbon);
+                }
+            }
+
+            // Dekorasi luar pagar
+            const decorCount = saveData.graphics === 'low' ? 14 : 24;
+            for (let i = 0; i < decorCount; i++) {
+                const ang = (i / decorCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
+                const dist = ARENA_HALF + 4.8 + Math.random() * 14;
+                const x = Math.cos(ang) * dist, z = Math.sin(ang) * dist;
+                const prop = createThemedProp(level.obstacleType, true);
+                prop.position.set(x, 0, z);
+                prop.scale.setScalar(1.1 + Math.random() * 0.8);
+                decorGroup.add(prop);
+            }
+
+            // Rintangan dalam arena
+            if (level.obstacleCount > 0) {
+                for (let i = 0; i < level.obstacleCount; i++) {
+                    for (let a = 0; a < 180; a++) {
+                        const r = 1.05 + Math.random() * 0.45;
+                        const x = (Math.random() - 0.5) * (ARENA_HALF * 2 - 7);
+                        const z = (Math.random() - 0.5) * (ARENA_HALF * 2 - 7);
+                        if (Math.hypot(x, z) < 7.2) continue;
+                        if (Math.abs(x) < 3.6 && z > -2 && z < 11) continue;
+                        if (obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r + 3.1)) continue;
+                        const mesh = createThemedProp(level.obstacleType, false);
+                        mesh.position.set(x, 0, z);
+                        obstacleGroup.add(mesh);
+                        obstacles.push({ x, z, r: r * 0.85 });
+                        break;
+                    }
+                }
+            }
+
+            // Partikel atmosfer
+            if (level.particleMode !== 'none' && saveData.graphics !== 'low') {
+                const count = saveData.graphics === 'high' ? 48 : 26;
+                const pGeo = new THREE.SphereGeometry(level.particleMode === 'snow' ? 0.13 : 0.11, 6, 6);
+                for (let i = 0; i < count; i++) {
+                    let col = 0xffffff;
+                    if (level.particleMode === 'fireflies') col = i % 2 ? 0xd9ff70 : 0x5eead4;
+                    else if (level.particleMode === 'embers') col = i % 2 ? 0xff6b22 : 0xffcc33;
+                    else if (level.particleMode === 'dust') col = 0xe8b87d;
+                    else if (level.particleMode === 'crystal') col = i % 2 ? 0x38bdf8 : 0xe879f9;
+                    else if (level.particleMode === 'aurora') col = i % 2 ? 0x2dd4bf : 0xa78bfa;
+
+                    const pMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8 });
+                    const m = new THREE.Mesh(pGeo, pMat);
+                    m.position.set((Math.random() - 0.5) * 44, 0.8 + Math.random() * 8, (Math.random() - 0.5) * 44);
+                    ambientParticlesGroup.add(m);
+                    envParticles.push({
+                        mesh: m,
+                        mode: level.particleMode,
+                        phase: Math.random() * Math.PI * 2,
+                        baseY: m.position.y,
+                        speed: 0.6 + Math.random() * 1.4
+                    });
+                }
+            }
+        }
+
+        function createThemedProp(type, isDecor) {
+            const g = new THREE.Group();
+            if (type === 'none' || type === 'pine' || type === 'oasis' || type === 'bamboo') {
+                const trunkCol = type === 'bamboo' ? 0x4d8c3a : 0x5c3e26;
+                const trunk = new THREE.Mesh(
+                    new THREE.CylinderGeometry(type === 'bamboo' ? 0.22 : 0.35, type === 'bamboo' ? 0.26 : 0.48, isDecor ? 4.2 : 2.8, 7),
+                    new THREE.MeshStandardMaterial({ color: trunkCol, roughness: 0.88 })
+                );
+                trunk.position.y = isDecor ? 2.1 : 1.4;
+                trunk.castShadow = true;
+                g.add(trunk);
+
+                if (type === 'bamboo' && !isDecor) {
+                    const lamp = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.45, 0.55, 0.45),
+                        new THREE.MeshStandardMaterial({ color: 0xe63946, emissive: 0x991b1b, emissiveIntensity: 0.6 })
+                    );
+                    lamp.position.set(0.4, 2.2, 0);
+                    g.add(lamp);
+                } else {
+                    const leafCol = type === 'oasis' ? 0x2ca58d : (type === 'pine' ? 0x1e4d2b : 0x3b8c3b);
+                    const crown = new THREE.Mesh(
+                        type === 'pine' ? new THREE.ConeGeometry(1.7, 3.8, 7) : new THREE.DodecahedronGeometry(1.6, 0),
+                        new THREE.MeshStandardMaterial({ color: leafCol, roughness: 0.85 })
+                    );
+                    crown.position.y = isDecor ? 4.2 : 3.2;
+                    crown.castShadow = true;
+                    g.add(crown);
+                }
+            } else if (type === 'desert') {
+                const cac = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.42, 0.48, 2.8, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x3b7a44, roughness: 0.85 })
+                );
+                cac.position.y = 1.4; cac.castShadow = true; g.add(cac);
+                const arm = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.24, 0.26, 1.1, 7),
+                    new THREE.MeshStandardMaterial({ color: 0x3b7a44, roughness: 0.85 })
+                );
+                arm.position.set(0.5, 1.6, 0); arm.rotation.z = -0.6; g.add(arm);
+            } else if (type === 'snow' || type === 'crystal' || type === 'aurora') {
+                const col = type === 'snow' ? 0x7dd3fc : (type === 'crystal' ? 0xe879f9 : 0x2dd4bf);
+                const em = type === 'snow' ? 0x0c4a6e : (type === 'crystal' ? 0x6b21a8 : 0x0f766e);
+                const spire = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(1.05, 0),
+                    new THREE.MeshStandardMaterial({ color: col, emissive: em, emissiveIntensity: 0.55, roughness: 0.18, metalness: 0.3 })
+                );
+                spire.scale.set(0.75, 1.9, 0.75);
+                spire.position.y = 1.5;
+                spire.castShadow = true;
+                g.add(spire);
+            } else if (type === 'ruins' || type === 'canyon') {
+                const col = type === 'ruins' ? 0x8a8575 : 0x993d24;
+                const pillar = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.75, 0.85, 2.6, 8),
+                    new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 })
+                );
+                pillar.position.y = 1.3; pillar.castShadow = true; g.add(pillar);
+            } else {
+                // Swamp / volcanic rock
+                const rock = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(1.05, 0),
+                    new THREE.MeshStandardMaterial({
+                        color: type === 'volcanic' ? 0x1b1719 : 0x3d4a3f,
+                        emissive: type === 'volcanic' ? 0x5c1400 : 0x000000,
+                        emissiveIntensity: 0.5,
+                        roughness: 0.8
+                    })
+                );
+                rock.position.y = 0.85; rock.scale.set(1, 1.25, 1); rock.castShadow = true; g.add(rock);
+            }
+            return g;
+        }
+
+        /* =====================================================================
+           BUILD ULAR REALISTIS (5 SPESIES)
+           ===================================================================== */
+        function buildSnake() {
+            disposeGroup(snakeGroup);
+            bodySegments = [];
+            hoodLeft = hoodRight = rattleGroup = null;
+
+            const sp = getSpeciesCfg();
+            const cols = saveData.colors;
+            generateSnakeTextures(sp, cols);
+
+            const bodyMat = new THREE.MeshStandardMaterial({
+                map: scaleTexture,
+                bumpMap: bumpTexture,
+                bumpScale: sp.bumpScale,
+                roughness: sp.roughness,
+                metalness: 0.08
+            });
+
+            headGroup = new THREE.Group();
+            const r = sp.bodyRadius;
+            const headLen = sp.id === 'mamba' ? 1.5 : (sp.id === 'viper' ? 1.12 : 1.25);
+            const headW = sp.id === 'viper' ? r * 1.45 : r * 1.28;
+            const headH = sp.id === 'cobra' ? r * 0.72 : r * 0.92;
+
+            const skull = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 14), bodyMat);
+            skull.scale.set(headW, headH, headLen * 0.75);
+            skull.castShadow = true; headGroup.add(skull);
+
+            const snout = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), bodyMat);
+            snout.scale.set(headW * 0.68, headH * 0.65, headLen * 0.58);
+            snout.position.set(0, -0.05, headLen * 0.58);
+            snout.castShadow = true; headGroup.add(snout);
+
+            if (sp.hasHorns) {
+                const hMat = new THREE.MeshStandardMaterial({ color: cols.accent, roughness: 0.7 });
+                [-1, 1].forEach(s => {
+                    const horn = new THREE.Mesh(new THREE.ConeGeometry(r * 0.2, r * 0.65, 6), hMat);
+                    horn.position.set(s * headW * 0.58, headH * 0.75, 0.15);
+                    horn.rotation.z = s * -0.4; horn.rotation.x = -0.35;
+                    headGroup.add(horn);
+                });
+            }
+
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0xf4c542, roughness: 0.15, metalness: 0.3 });
+            const pupilMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
+            [-1, 1].forEach(s => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(r * 0.26, 10, 10), eyeMat);
+                eye.position.set(s * headW * 0.68, headH * 0.26, headLen * 0.32);
+                headGroup.add(eye);
+                const pupil = new THREE.Mesh(new THREE.BoxGeometry(r * 0.08, r * 0.32, r * 0.12), pupilMat);
+                pupil.position.set(s * headW * 0.85, headH * 0.26, headLen * 0.42);
+                headGroup.add(pupil);
+            });
+
+            tongueGroup = new THREE.Group();
+            const tMat = new THREE.MeshBasicMaterial({ color: 0xe6294b });
+            const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.65), tMat);
+            shaft.position.z = 0.32; tongueGroup.add(shaft);
+            [-1, 1].forEach(s => {
+                const fork = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.28), tMat);
+                fork.position.set(s * 0.08, 0, 0.72); fork.rotation.y = s * 0.42;
+                tongueGroup.add(fork);
+            });
+            tongueGroup.position.set(0, -headH * 0.22, headLen * 0.86);
+            headGroup.add(tongueGroup);
+
+            if (sp.hasHood) {
+                const hGeo = new THREE.SphereGeometry(1, 12, 10);
+                hoodLeft = new THREE.Mesh(hGeo, bodyMat);
+                hoodLeft.scale.set(0.65, 0.14, 1.05); hoodLeft.position.set(-0.55, -0.04, -0.65); hoodLeft.rotation.y = 0.35;
+                hoodRight = new THREE.Mesh(hGeo, bodyMat);
+                hoodRight.scale.set(0.65, 0.14, 1.05); hoodRight.position.set(0.55, -0.04, -0.65); hoodRight.rotation.y = -0.35;
+                headGroup.add(hoodLeft, hoodRight);
+            }
+
+            snakeGroup.add(headGroup);
+
+            const total = sp.segCount + snakeLengthBonus;
+            for (let i = 0; i < total; i++) {
+                const t = i / Math.max(1, total - 1);
+                const taper = t > 0.72 ? (1 - (t - 0.72) / 0.28 * 0.62) : (1 - t * 0.1);
+                const seg = new THREE.Mesh(new THREE.SphereGeometry(r * taper, 11, 9), bodyMat);
+                seg.scale.set(1, 0.84, 1.18);
+                seg.castShadow = true; seg.receiveShadow = true;
+                snakeGroup.add(seg);
+                bodySegments.push(seg);
+            }
+
+            if (sp.hasRattle) {
+                rattleGroup = new THREE.Group();
+                const rMat = new THREE.MeshStandardMaterial({ color: 0xbda170, roughness: 0.75 });
+                for (let j = 0; j < 4; j++) {
+                    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.18 - j * 0.025, 8, 8), rMat);
+                    bead.position.z = -j * 0.18; rattleGroup.add(bead);
+                }
+                snakeGroup.add(rattleGroup);
+            }
+            updateSnakeSegments(0);
+        }
+
+        function addGrowthSegment() {
+            snakeLengthBonus++;
+            const sp = getSpeciesCfg();
+            const seg = new THREE.Mesh(new THREE.SphereGeometry(sp.bodyRadius * 0.45, 9, 8), bodySegments[0].material);
+            seg.scale.set(1, 0.84, 1.18); seg.castShadow = true;
+            snakeGroup.add(seg);
+            bodySegments.push(seg);
+        }
+
+        function resetSnakePoseForMenu() {
+            headPos.set(0, getSpeciesCfg().bodyRadius * 0.82, 0);
+            headAngle = 0;
+            pathHistory = [];
+            for (let i = 0; i < 200; i++) {
+                const d = i * 0.15;
+                pathHistory.push(new THREE.Vector3(Math.sin(d * 0.38) * 1.4, headPos.y, -d));
+            }
+            updateSnakeSegments(0);
+        }
+
+        function updateSnakeSegments(time) {
+            if (!headGroup) return;
+            const sp = getSpeciesCfg();
+            headGroup.position.copy(headPos);
+            headGroup.rotation.y = headAngle;
+
+            if (tongueGroup) {
+                const f = Math.sin(time * 2.2);
+                tongueGroup.visible = f > 0.72;
+                if (tongueGroup.visible) {
+                    tongueGroup.scale.z = 0.65 + Math.sin(time * 38) * 0.35;
+                }
+            }
+            if (hoodLeft && hoodRight) {
+                const spread = (mode === 'playing' && getBoostInput() && energy > 5) ? 0.88 : 0.64;
+                hoodLeft.scale.x += (spread - hoodLeft.scale.x) * 0.12;
+                hoodRight.scale.x += (spread - hoodRight.scale.x) * 0.12;
+            }
+
+            let idx = 0, acc = 0, prev = pathHistory[0] || headPos;
+            for (let i = 0; i < bodySegments.length; i++) {
+                const target = (i + 1) * sp.segSpacing;
+                while (idx < pathHistory.length - 1 && acc < target) {
+                    const nxt = pathHistory[idx + 1];
+                    acc += prev.distanceTo(nxt);
+                    prev = nxt; idx++;
+                }
+                const pt = pathHistory[Math.min(idx, pathHistory.length - 1)] || headPos;
+                const nx = pathHistory[Math.max(0, idx - 1)] || headPos;
+                const ang = Math.atan2(nx.x - pt.x, nx.z - pt.z);
+                const slither = Math.sin(time * 6.5 - i * 0.55) * 0.055;
+                const seg = bodySegments[i];
+                seg.position.set(pt.x + Math.cos(ang) * slither, headPos.y * 0.92, pt.z - Math.sin(ang) * slither);
+                seg.rotation.y = ang;
+            }
+            if (rattleGroup && bodySegments.length > 0) {
+                const tail = bodySegments[bodySegments.length - 1];
+                rattleGroup.position.copy(tail.position);
+                rattleGroup.rotation.y = tail.rotation.y + (getBoostInput() && energy > 5 ? Math.sin(time * 65) * 0.28 : 0);
+            }
+        }
+
+        /* =====================================================================
+           MAKANAN & PARTIKEL
+           ===================================================================== */
+        function createFoodMesh() {
+            foodGroup = new THREE.Group();
+            foodMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.56, 16, 14),
+                new THREE.MeshStandardMaterial({ color: 0xff2a44, emissive: 0xaa0822, emissiveIntensity: 0.5, roughness: 0.2 })
+            );
+            foodMesh.castShadow = true;
+            foodGroup.add(foodMesh);
+            foodRing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.86, 0.06, 8, 22),
+                new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.85 })
+            );
+            foodRing.rotation.x = Math.PI / 2;
+            foodGroup.add(foodRing);
+            foodLight = new THREE.PointLight(0xff4455, 1.8, 7);
+            foodGroup.add(foodLight);
+            scene.add(foodGroup);
+        }
+
+        function placeFood() {
+            foodIsGolden = Math.random() < 0.22;
+            foodMesh.material.color.setHex(foodIsGolden ? 0xffd02b : 0xff2a44);
+            foodMesh.material.emissive.setHex(foodIsGolden ? 0xd97706 : 0xaa0822);
+            foodLight.color.setHex(foodIsGolden ? 0xffd02b : 0xff4455);
+            foodRing.material.color.setHex(foodIsGolden ? 0xfff08a : 0xff8899);
+
+            for (let a = 0; a < 150; a++) {
+                const x = (Math.random() - 0.5) * (ARENA_HALF * 2 - 5);
+                const z = (Math.random() - 0.5) * (ARENA_HALF * 2 - 5);
+                if (Math.hypot(x - headPos.x, z - headPos.z) < 4.5) continue;
+                if (obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1.8)) continue;
+                foodPos.set(x, 0.72, z);
+                foodGroup.position.copy(foodPos);
+                return;
+            }
+            foodPos.set(7, 0.72, 7);
+            foodGroup.position.copy(foodPos);
+        }
+
+        function spawnBurst(pos, isGold) {
+            const geo = new THREE.SphereGeometry(0.11, 6, 6);
+            const cnt = isGold ? 16 : 10;
+            for (let i = 0; i < cnt; i++) {
+                const mat = new THREE.MeshBasicMaterial({ color: isGold ? 0xffdd44 : 0xff4466, transparent: true, opacity: 1 });
+                const m = new THREE.Mesh(geo, mat);
+                m.position.copy(pos);
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 2.5 + Math.random() * 4;
+                burstParticles.push({ mesh: m, vx: Math.cos(ang) * spd, vy: 2.5 + Math.random() * 3, vz: Math.sin(ang) * spd, life: 1 });
+                scene.add(m);
+            }
+        }
+
+        /* =====================================================================
+           INPUT GABUNGAN (KEYBOARD + MULTI-TOUCH POINTER EVENTS)
+           ===================================================================== */
+        function getSteerInput() {
+            let val = 0;
+            if (keys.left || touchSteer.left) val += 1;
+            if (keys.right || touchSteer.right) val -= 1;
+            if (Math.abs(touchSteer.joyX) > 0.08) val = -touchSteer.joyX; // drag kanan = belok kanan (-angle)
+            return Math.max(-1, Math.min(1, val));
+        }
+        function getBoostInput() {
+            return keys.boost || touchSteer.boost;
+        }
+        function clearAllTouchInputs() {
+            touchSteer.left = false;
+            touchSteer.right = false;
+            touchSteer.boost = false;
+            touchSteer.joyX = 0;
+            joystickPointerId = null;
+            activePointers.clear();
+            document.getElementById('touch-left').classList.remove('pressed');
+            document.getElementById('touch-right').classList.remove('pressed');
+            document.getElementById('touch-boost').classList.remove('pressed');
+            document.getElementById('joystick-knob').style.transform = 'translate(0px, 0px)';
+        }
+
+        function applyTouchVisibility() {
+            const wrap = document.getElementById('touch-controls');
+            const shouldShow = saveData.touchVisibility === 'show' || (saveData.touchVisibility === 'auto' && isTouchDevice);
+            wrap.classList.toggle('hidden', !shouldShow);
+
+            const isJoy = saveData.touchMode === 'joystick';
+            document.getElementById('touch-buttons-wrap').classList.toggle('hidden', isJoy);
+            document.getElementById('joystick-wrap').classList.toggle('hidden', !isJoy);
+        }
+
+        /* =====================================================================
+           GAME FLOW
+           ===================================================================== */
+        function updateHud() {
+            const lvl = getLevelCfg();
+            document.getElementById('hud-score').textContent = score;
+            document.getElementById('hud-best').textContent = saveData.bestScores[lvl.id] || 0;
+            document.getElementById('hud-level-badge').textContent = `Lv.${lvl.id} ${lvl.shortName}`;
+
+            const nextId = lvl.id + 1;
+            const lbl = document.getElementById('hud-unlock-label');
+            const star = document.getElementById('hud-unlock-star');
+            const bar = document.getElementById('hud-unlock-bar');
+            if (nextId > LEVELS.length) {
+                lbl.textContent = 'Level Maksimal ★';
+                star.classList.remove('hidden'); bar.style.width = '100%';
+            } else if (saveData.unlockedLevels >= nextId) {
+                lbl.textContent = `Lv.${nextId} Terbuka`;
+                star.classList.remove('hidden'); bar.style.width = '100%';
+            } else {
+                const pct = Math.min(100, (score / UNLOCK_TARGET) * 100);
+                lbl.textContent = `Target Lv.${nextId}: ${Math.min(score, UNLOCK_TARGET)}/${UNLOCK_TARGET}`;
+                star.classList.add('hidden'); bar.style.width = pct + '%';
+            }
+            document.getElementById('hud-boost-bar').style.width = Math.max(0, Math.min(100, energy)) + '%';
+        }
+
+        function checkUnlock() {
+            const lvl = getLevelCfg();
+            const nextId = lvl.id + 1;
+            if (nextId <= LEVELS.length && saveData.unlockedLevels < nextId && score >= UNLOCK_TARGET) {
+                saveData.unlockedLevels = nextId;
+                persistSave();
+                sfxUnlock();
+                haptic(40);
+                showToast(`Level ${nextId} (${LEVELS[nextId - 1].name}) Terbuka!`, true, nextId);
+                renderMenuUI();
+            }
+        }
+
+        function startGame() {
+            unlockAudio();
+            sfxClick();
+            haptic(15);
+            mode = 'playing';
+            score = 0;
+            energy = 100;
+            snakeLengthBonus = 0;
+            clearAllTouchInputs();
+            keys.left = keys.right = keys.boost = false;
+
+            document.getElementById('menu-overlay').classList.add('hidden');
+            document.getElementById('state-overlay').classList.add('hidden');
+            document.getElementById('game-hud').classList.remove('hidden');
+            applyTouchVisibility();
+
+            buildLevel(getLevelCfg());
+            buildSnake();
+            headPos.set(0, getSpeciesCfg().bodyRadius * 0.82, 0);
+            headAngle = 0;
+            pathHistory = [];
+            for (let i = 0; i < 200; i++) pathHistory.push(new THREE.Vector3(0, headPos.y, -i * 0.14));
+            placeFood();
+            updateSnakeSegments(0);
+            updateHud();
+        }
+
+        function togglePause(forcePause = false) {
+            if (mode === 'playing') {
+                mode = 'paused';
+                clearAllTouchInputs();
+                showStateModal('JEDA', 'Permainan dihentikan sementara', 'LANJUTKAN', false, true);
+            } else if (mode === 'paused' && !forcePause) {
+                mode = 'playing';
+                document.getElementById('state-overlay').classList.add('hidden');
+            }
+        }
+
+        function triggerGameOver(reason) {
+            mode = 'gameover';
+            clearAllTouchInputs();
+            sfxGameOver();
+            haptic(60);
+            const lvl = getLevelCfg();
+            if (score > (saveData.bestScores[lvl.id] || 0)) {
+                saveData.bestScores[lvl.id] = score;
+                persistSave();
+            }
+            updateHud();
+            const canNext = lvl.id < LEVELS.length && saveData.unlockedLevels >= lvl.id + 1;
+            showStateModal('GAME OVER', reason, 'MAIN LAGI', canNext, false);
+        }
+
+        function showStateModal(title, subtitle, primaryText, showNext, isPause) {
+            const lvl = getLevelCfg();
+            document.getElementById('state-title').textContent = title;
+            document.getElementById('state-subtitle').textContent = subtitle;
+            document.getElementById('state-score').textContent = score;
+            document.getElementById('state-best').textContent = saveData.bestScores[lvl.id] || 0;
+            document.getElementById('btn-state-primary').textContent = primaryText;
+
+            const pct = Math.min(100, Math.round((score / UNLOCK_TARGET) * 100));
+            document.getElementById('state-progress-label').textContent = lvl.id < LEVELS.length ? `Progres Unlock Lv.${lvl.id + 1}: ${Math.min(score, UNLOCK_TARGET)}/${UNLOCK_TARGET}` : 'Level Maksimal Tercapai';
+            document.getElementById('state-progress-pct').textContent = lvl.id < LEVELS.length ? `${pct}%` : '★';
+            document.getElementById('state-progress-bar').style.width = lvl.id < LEVELS.length ? `${pct}%` : '100%';
+
+            document.getElementById('pause-quick-toggles').classList.toggle('hidden', !isPause);
+            document.getElementById('btn-state-restart-pause').classList.toggle('hidden', !isPause);
+
+            const nextBtn = document.getElementById('btn-state-next');
+            if (showNext && !isPause) {
+                nextBtn.classList.remove('hidden');
+                nextBtn.textContent = `Level Berikutnya (Lv.${lvl.id + 1})`;
+            } else {
+                nextBtn.classList.add('hidden');
+            }
+            document.getElementById('state-overlay').classList.remove('hidden');
+        }
+
+        function returnToMenu() {
+            sfxClick();
+            mode = 'menu';
+            clearAllTouchInputs();
+            document.getElementById('game-hud').classList.add('hidden');
+            document.getElementById('state-overlay').classList.add('hidden');
+            document.getElementById('menu-overlay').classList.remove('hidden');
+            buildLevel(getLevelCfg());
+            buildSnake();
+            resetSnakePoseForMenu();
+            renderMenuUI();
+        }
+
+        /* =====================================================================
+           MAIN LOOP (60FPS CLAMPED DT)
+           ===================================================================== */
+        let prevTime = 0;
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = prevTime ? Math.min((now - prevTime) / 1000, 0.05) : 0.016;
+            prevTime = now;
+            animTime += dt;
+
+            if (foodGroup) {
+                foodGroup.position.y = foodPos.y + Math.sin(animTime * 3.8) * 0.16;
+                foodMesh.rotation.y += dt * 1.8;
+                foodRing.rotation.z -= dt * 2.1;
+            }
+
+            // Partikel lingkungan
+            for (const p of envParticles) {
+                if (p.mode === 'fireflies' || p.mode === 'crystal' || p.mode === 'aurora') {
+                    p.mesh.position.y = p.baseY + Math.sin(animTime * 1.5 + p.phase) * 0.85;
+                    p.mesh.material.opacity = 0.3 + Math.abs(Math.sin(animTime * 2.4 + p.phase)) * 0.7;
+                } else if (p.mode === 'snow') {
+                    p.mesh.position.y -= p.speed * dt * 1.1;
+                    if (p.mesh.position.y < 0.2) p.mesh.position.y = 9.5;
+                } else {
+                    p.mesh.position.y += p.speed * dt;
+                    if (p.mesh.position.y > 9.5) p.mesh.position.y = 0.3;
+                }
+            }
+
+            // Burst partikel makan
+            for (let i = burstParticles.length - 1; i >= 0; i--) {
+                const p = burstParticles[i];
+                p.life -= dt * 2.2;
+                if (p.life <= 0) {
+                    scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose();
+                    burstParticles.splice(i, 1);
+                } else {
+                    p.vy -= 9.8 * dt;
+                    p.mesh.position.x += p.vx * dt;
+                    p.mesh.position.y += p.vy * dt;
+                    p.mesh.position.z += p.vz * dt;
+                    p.mesh.material.opacity = p.life;
+                }
+            }
+
+            if (mode === 'menu') {
+                orbitAngle += dt * 0.22;
+                const isPortrait = window.innerWidth < window.innerHeight;
+                const dist = isPortrait ? 8.2 : 7.0;
+                camera.position.lerp(new THREE.Vector3(Math.sin(orbitAngle) * dist, isPortrait ? 3.5 : 3.1, Math.cos(orbitAngle) * dist + 0.8), 0.08);
+                // Di portrait, arahkan target sedikit ke bawah agar ular terlihat di paruh atas layar (tidak tertutup bottom sheet)
+                camera.lookAt(isPortrait ? 0 : -1.5, isPortrait ? -0.9 : 0.7, -1.0);
+                updateSnakeSegments(animTime);
+            } else if (mode === 'playing') {
+                const sp = getSpeciesCfg();
+                const lvl = getLevelCfg();
+
+                const steer = getSteerInput();
+                headAngle += steer * (2.65 * sp.turnMult) * dt;
+
+                const wantsBoost = getBoostInput() && energy > 1;
+                if (wantsBoost) {
+                    energy = Math.max(0, energy - dt * 36);
+                    if (sp.hasRattle) {
+                        rattleTimer -= dt;
+                        if (rattleTimer <= 0) { sfxRattle(); rattleTimer = 0.09; }
+                    }
+                } else {
+                    energy = Math.min(100, energy + dt * 20);
+                }
+
+                const baseSpeed = 7.4 * lvl.speedMult;
+                const moveSpeed = wantsBoost ? baseSpeed * sp.boostMult : baseSpeed;
+                headPos.x += Math.sin(headAngle) * moveSpeed * dt;
+                headPos.z += Math.cos(headAngle) * moveSpeed * dt;
+
+                if (pathHistory.length === 0 || pathHistory[0].distanceTo(headPos) > 0.12) {
+                    pathHistory.unshift(headPos.clone());
+                    const maxHist = Math.max(240, bodySegments.length * 14);
+                    if (pathHistory.length > maxHist) pathHistory.length = maxHist;
+                }
+
+                updateSnakeSegments(animTime);
+
+                // Tabrakan dinding
+                const bound = ARENA_HALF - sp.bodyRadius * 0.82;
+                if (Math.abs(headPos.x) > bound || Math.abs(headPos.z) > bound) {
+                    triggerGameOver('Menabrak dinding arena!');
+                }
+                // Tabrakan rintangan
+                if (mode === 'playing') {
+                    for (const o of obstacles) {
+                        if (Math.hypot(headPos.x - o.x, headPos.z - o.z) < o.r + sp.bodyRadius * 0.68) {
+                            triggerGameOver('Menabrak rintangan arena!');
+                            break;
+                        }
+                    }
+                }
+                // Tabrakan badan sendiri
+                if (mode === 'playing' && bodySegments.length > 10) {
+                    for (let i = 8; i < bodySegments.length; i++) {
+                        const s = bodySegments[i].position;
+                        if (Math.hypot(headPos.x - s.x, headPos.z - s.z) < sp.bodyRadius * 1.05) {
+                            triggerGameOver('Menabrak tubuh sendiri!');
+                            break;
+                        }
+                    }
+                }
+                // Makan
+                if (mode === 'playing') {
+                    if (Math.hypot(headPos.x - foodPos.x, headPos.z - foodPos.z) < 1.32 + sp.eatBonusRadius) {
+                        const pts = (foodIsGolden ? 30 : 10) + sp.bonusScore + lvl.bonusScore;
+                        score += pts;
+                        if (score > (saveData.bestScores[lvl.id] || 0)) {
+                            saveData.bestScores[lvl.id] = score;
+                            persistSave();
+                        }
+                        sfxEat(foodIsGolden);
+                        haptic(foodIsGolden ? 28 : 14);
+                        spawnBurst(foodPos, foodIsGolden);
+                        addGrowthSegment();
+                        if (foodIsGolden) {
+                            energy = Math.min(100, energy + 40);
+                            showToast(`Makanan Emas! +${pts}`, false);
+                        }
+                        placeFood();
+                        checkUnlock();
+                    }
+                }
+
+                // Kamera Third-Person + FOV punch saat Boost
+                const cm = CAM_MODES[camModeIdx];
+                const desiredCam = new THREE.Vector3(
+                    headPos.x - Math.sin(headAngle) * cm.dist,
+                    headPos.y + cm.height,
+                    headPos.z - Math.cos(headAngle) * cm.dist
+                );
+                camera.position.lerp(desiredCam, 0.1);
+                camera.lookAt(headPos.x + Math.sin(headAngle) * cm.lookAhead, headPos.y + 0.35, headPos.z + Math.cos(headAngle) * cm.lookAhead);
+
+                const targetFov = currentFov + (wantsBoost ? 6 : 0);
+                if (Math.abs(camera.fov - targetFov) > 0.1) {
+                    camera.fov += (targetFov - camera.fov) * 0.12;
+                    camera.updateProjectionMatrix();
+                }
+
+                updateHud();
+            }
+            renderer.render(scene, camera);
+        }
+
+        /* =====================================================================
+           RENDER MENU UI (12 LEVEL GRID, SPESIES, WARNA, PENGATURAN)
+           ===================================================================== */
+        function renderMenuUI() {
+            const lvl = getLevelCfg();
+            const sp = getSpeciesCfg();
+            const preset = COLOR_PRESETS.find(p => p.primary.toLowerCase() === saveData.colors.primary.toLowerCase() && p.accent.toLowerCase() === saveData.colors.accent.toLowerCase());
+            document.getElementById('menu-subtitle').textContent = `${sp.name} • ${preset ? preset.name : 'Kustom'} • Lv.${lvl.id} ${lvl.shortName}`;
+            document.getElementById('unlocked-counter').textContent = `${saveData.unlockedLevels}/12 Terbuka`;
+
+            // 12 Level Grid
+            const grid = document.getElementById('level-grid');
+            grid.innerHTML = '';
+            LEVELS.forEach(item => {
+                const unlocked = item.id <= saveData.unlockedLevels;
+                const selected = item.id === saveData.selectedLevel;
+                const best = saveData.bestScores[item.id] || 0;
+                const pct = Math.min(100, (best / UNLOCK_TARGET) * 100);
+
+                const btn = document.createElement('button');
+                btn.className = `relative text-left p-2 rounded-2xl border min-h-[72px] flex flex-col justify-between transition ${
+                    selected
+                        ? 'bg-emerald-500/25 border-emerald-400 shadow-[0_0_16px_rgba(16,185,129,0.22)]'
+                        : unlocked
+                            ? 'bg-white/5 border-white/12 hover:bg-white/10'
+                            : 'bg-black/30 border-white/5 opacity-60'
+                }`;
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.accentHex}"></span>
+                        <span class="text-[10px] font-bold ${unlocked ? 'text-slate-300' : 'text-amber-300'}">${unlocked ? `Lv.${item.id}` : '🔒'}</span>
+                    </div>
+                    <p class="font-bold text-[11px] text-white leading-tight truncate mt-1">${item.shortName}</p>
+                    <div class="mt-1">
+                        <div class="flex justify-between text-[9px] text-slate-300">
+                            <span>${unlocked ? 'Best' : '200'}</span>
+                            <span class="font-bold text-white">${best}</span>
+                        </div>
+                        <div class="w-full h-1 bg-white/15 rounded-full overflow-hidden mt-0.5">
+                            <div class="h-full bg-gradient-to-r from-emerald-400 to-amber-300" style="width:${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+                btn.addEventListener('click', () => {
+                    sfxClick();
+                    if (!unlocked) {
+                        showToast(`Raih skor 200 di Level ${item.id - 1} untuk membuka Lv.${item.id}!`, false);
+                        return;
+                    }
+                    haptic(10);
+                    saveData.selectedLevel = item.id;
+                    persistSave();
+                    buildLevel(getLevelCfg());
+                    renderMenuUI();
+                });
+                grid.appendChild(btn);
+            });
+
+            // Species list
+            const spList = document.getElementById('species-list');
+            spList.innerHTML = '';
+            SPECIES.forEach(item => {
+                const selected = item.id === saveData.selectedSpecies;
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left px-3 py-2.5 min-h-[48px] rounded-xl border flex items-center justify-between transition ${
+                    selected ? 'bg-emerald-500/25 border-emerald-400' : 'bg-white/5 border-white/10 hover:bg-white/10'
+                }`;
+                btn.innerHTML = `
+                    <div>
+                        <p class="font-bold text-xs text-white">${item.name}</p>
+                        <p class="text-[10px] text-emerald-200/90">${item.trait}</p>
+                    </div>
+                    ${selected ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-bold">Aktif</span>' : ''}
+                `;
+                btn.addEventListener('click', () => {
+                    sfxClick(); haptic(10);
+                    saveData.selectedSpecies = item.id;
+                    persistSave();
+                    buildSnake(); resetSnakePoseForMenu(); renderMenuUI();
+                });
+                spList.appendChild(btn);
+            });
+
+            // Color presets
+            const cp = document.getElementById('color-presets');
+            cp.innerHTML = '';
+            COLOR_PRESETS.forEach(p => {
+                const sel = p.primary.toLowerCase() === saveData.colors.primary.toLowerCase() && p.accent.toLowerCase() === saveData.colors.accent.toLowerCase();
+                const btn = document.createElement('button');
+                btn.className = `px-2.5 py-2 min-h-[44px] rounded-xl border flex items-center gap-2 transition ${
+                    sel ? 'bg-emerald-500/25 border-emerald-400' : 'bg-white/5 border-white/10 hover:bg-white/10'
+                }`;
+                btn.innerHTML = `
+                    <span class="w-5 h-5 rounded-full shrink-0 border border-white/30" style="background:linear-gradient(135deg,${p.primary} 50%,${p.accent} 50%)"></span>
+                    <span class="text-[11px] font-semibold text-white truncate">${p.name}</span>
+                `;
+                btn.addEventListener('click', () => {
+                    sfxClick(); haptic(10);
+                    saveData.colors = { primary: p.primary, accent: p.accent, belly: p.belly };
+                    persistSave(); buildSnake(); renderMenuUI();
+                });
+                cp.appendChild(btn);
+            });
+
+            document.getElementById('picker-primary').value = saveData.colors.primary;
+            document.getElementById('picker-accent').value = saveData.colors.accent;
+            document.getElementById('picker-belly').value = saveData.colors.belly;
+
+            // Pengaturan tombol state
+            const onCls = 'bg-emerald-500/30 border-emerald-400 text-emerald-200';
+            const offCls = 'bg-white/5 border-white/12 text-slate-300';
+            document.getElementById('set-ctrl-buttons').className = `min-h-[44px] rounded-xl text-xs font-bold border transition ${saveData.touchMode === 'buttons' ? onCls : offCls}`;
+            document.getElementById('set-ctrl-joystick').className = `min-h-[44px] rounded-xl text-xs font-bold border transition ${saveData.touchMode === 'joystick' ? onCls : offCls}`;
+
+            document.querySelectorAll('.touchvis-btn').forEach(b => {
+                b.className = `touchvis-btn min-h-[44px] rounded-xl text-[11px] font-bold border transition ${saveData.touchVisibility === b.dataset.touchvis ? onCls : offCls}`;
+            });
+            document.querySelectorAll('.gfx-btn').forEach(b => {
+                b.className = `gfx-btn min-h-[44px] rounded-xl text-[11px] font-bold border transition ${saveData.graphics === b.dataset.gfx ? onCls : offCls}`;
+            });
+
+            const hapBtn = document.getElementById('btn-toggle-haptic');
+            hapBtn.textContent = saveData.haptic ? 'Aktif' : 'Mati';
+            hapBtn.className = `min-w-[68px] min-h-[44px] px-3 rounded-xl text-xs font-bold border transition ${saveData.haptic ? onCls : offCls}`;
+
+            const sndBtn = document.getElementById('btn-toggle-sound-set');
+            sndBtn.textContent = !saveData.muted ? 'Aktif' : 'Mati';
+            sndBtn.className = `min-w-[68px] min-h-[44px] px-3 rounded-xl text-xs font-bold border transition ${!saveData.muted ? onCls : offCls}`;
+
+            document.querySelectorAll('.icon-sound-on').forEach(el => el.classList.toggle('hidden', saveData.muted));
+            document.querySelectorAll('.icon-sound-off').forEach(el => el.classList.toggle('hidden', !saveData.muted));
+        }
+
+        /* =====================================================================
+           EVENT LISTENERS (MULTI-TOUCH, KEYBOARD, LIFECYCLE)
+           ===================================================================== */
+        function bindEvents() {
+            // Tabs
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    sfxClick();
+                    document.querySelectorAll('.tab-btn').forEach(b => b.className = 'tab-btn min-h-[40px] rounded-xl text-[11px] sm:text-xs font-bold transition text-slate-300 hover:text-white');
+                    btn.className = 'tab-btn min-h-[40px] rounded-xl text-[11px] sm:text-xs font-bold transition bg-emerald-400 text-slate-950';
+                    document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+                    document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+                });
+            });
+
+            // Color pickers
+            ['primary', 'accent', 'belly'].forEach(k => {
+                document.getElementById(`picker-${k}`).addEventListener('input', e => {
+                    saveData.colors[k] = e.target.value;
+                    persistSave(); buildSnake(); renderMenuUI();
+                });
+            });
+
+            // Pengaturan
+            document.getElementById('set-ctrl-buttons').addEventListener('click', () => { sfxClick(); saveData.touchMode = 'buttons'; persistSave(); applyTouchVisibility(); renderMenuUI(); });
+            document.getElementById('set-ctrl-joystick').addEventListener('click', () => { sfxClick(); saveData.touchMode = 'joystick'; persistSave(); applyTouchVisibility(); renderMenuUI(); });
+            document.querySelectorAll('.touchvis-btn').forEach(b => b.addEventListener('click', () => { sfxClick(); saveData.touchVisibility = b.dataset.touchvis; persistSave(); applyTouchVisibility(); renderMenuUI(); }));
+            document.querySelectorAll('.gfx-btn').forEach(b => b.addEventListener('click', () => { sfxClick(); saveData.graphics = b.dataset.gfx; persistSave(); applyGraphicsQuality(); buildLevel(getLevelCfg()); renderMenuUI(); }));
+            document.getElementById('btn-toggle-haptic').addEventListener('click', () => { saveData.haptic = !saveData.haptic; if (saveData.haptic) haptic(18); persistSave(); renderMenuUI(); });
+
+            const toggleMute = () => { saveData.muted = !saveData.muted; persistSave(); renderMenuUI(); if (!saveData.muted) sfxClick(); };
+            document.getElementById('btn-mute').addEventListener('click', toggleMute);
+            document.getElementById('btn-mute-menu').addEventListener('click', toggleMute);
+            document.getElementById('btn-toggle-sound-set').addEventListener('click', toggleMute);
+
+            // Reset progres (2x klik tanpa alert)
+            let resetArm = false, resetT = null;
+            const rBtn = document.getElementById('btn-reset-progress');
+            rBtn.addEventListener('click', () => {
+                sfxClick();
+                if (!resetArm) {
+                    resetArm = true; rBtn.textContent = 'Yakin?';
+                    clearTimeout(resetT);
+                    resetT = setTimeout(() => { resetArm = false; rBtn.textContent = 'Reset'; }, 3000);
+                } else {
+                    resetArm = false; rBtn.textContent = 'Reset';
+                    const def = defaultSave();
+                    saveData.unlockedLevels = 1; saveData.selectedLevel = 1; saveData.bestScores = def.bestScores;
+                    persistSave(); buildLevel(getLevelCfg()); renderMenuUI();
+                    showToast('Progres berhasil direset', false);
+                }
+            });
+
+            // Kamera & Fullscreen
+            const cycleCam = () => {
+                sfxClick();
+                camModeIdx = (camModeIdx + 1) % CAM_MODES.length;
+                document.getElementById('hud-cam-label').textContent = CAM_MODES[camModeIdx].label;
+                updateCameraProjection();
+            };
+            document.getElementById('btn-cam').addEventListener('click', cycleCam);
+
+            const fsBtn = document.getElementById('btn-fullscreen');
+            if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
+                fsBtn.classList.remove('hidden');
+                fsBtn.addEventListener('click', () => {
+                    sfxClick();
+                    const doc = document.documentElement;
+                    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                        (doc.requestFullscreen || doc.webkitRequestFullscreen)?.call(doc).catch(() => {});
+                    } else {
+                        (document.exitFullscreen || document.webkitExitFullscreen)?.call(document).catch(() => {});
+                    }
+                });
+            }
+
+            // Start, Pause, Menu, Next
+            document.getElementById('btn-play-game').addEventListener('click', startGame);
+            document.getElementById('btn-pause').addEventListener('click', () => togglePause(false));
+            document.getElementById('btn-state-menu').addEventListener('click', returnToMenu);
+            document.getElementById('btn-state-restart-pause').addEventListener('click', startGame);
+            document.getElementById('btn-state-primary').addEventListener('click', () => mode === 'paused' ? togglePause(false) : startGame());
+            document.getElementById('btn-state-next').addEventListener('click', () => {
+                saveData.selectedLevel = Math.min(LEVELS.length, saveData.selectedLevel + 1);
+                persistSave(); startGame();
+            });
+            document.getElementById('pq-cam').addEventListener('click', cycleCam);
+            document.getElementById('pq-sound').addEventListener('click', toggleMute);
+            document.getElementById('pq-ctrl').addEventListener('click', () => {
+                saveData.touchMode = saveData.touchMode === 'buttons' ? 'joystick' : 'buttons';
+                persistSave(); applyTouchVisibility(); renderMenuUI();
+                showToast(`Kontrol: ${saveData.touchMode === 'buttons' ? 'Tombol ◄ ►' : 'Joystick'}`, false);
+            });
+
+            // Auto-pause saat pindah tab / kunci layar HP
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden && mode === 'playing') togglePause(true);
+            });
+            window.addEventListener('blur', () => {
+                if (mode === 'playing') togglePause(true);
+            });
+
+            // Keyboard desktop
+            window.addEventListener('keydown', e => {
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && (mode === 'playing' || mode === 'paused')) {
+                    e.preventDefault();
+                }
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+                if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.boost = true;
+                if (e.code === 'KeyC' && (mode === 'playing' || mode === 'paused')) cycleCam();
+                if ((e.code === 'Space' || e.code === 'KeyP') && (mode === 'playing' || mode === 'paused')) togglePause(false);
+                if (e.code === 'KeyR' && mode === 'gameover') startGame();
+            });
+            window.addEventListener('keyup', e => {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+                if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.boost = false;
+            });
+
+            // Multi-touch Pointer Events untuk Tombol Kiri, Kanan, dan Boost
+            const bindMultiBtn = (id, keyName) => {
+                const el = document.getElementById(id);
+                el.addEventListener('pointerdown', e => {
+                    e.preventDefault();
+                    unlockAudio();
+                    el.setPointerCapture?.(e.pointerId);
+                    activePointers.set(e.pointerId, keyName);
+                    touchSteer[keyName] = true;
+                    el.classList.add('pressed');
+                    haptic(10);
+                });
+                const release = e => {
+                    if (activePointers.get(e.pointerId) === keyName) {
+                        activePointers.delete(e.pointerId);
+                        let stillHeld = false;
+                        for (const v of activePointers.values()) if (v === keyName) stillHeld = true;
+                        if (!stillHeld) {
+                            touchSteer[keyName] = false;
+                            el.classList.remove('pressed');
+                        }
+                    }
+                };
+                el.addEventListener('pointerup', release);
+                el.addEventListener('pointercancel', release);
+                el.addEventListener('lostpointercapture', release);
+            };
+            bindMultiBtn('touch-left', 'left');
+            bindMultiBtn('touch-right', 'right');
+            bindMultiBtn('touch-boost', 'boost');
+
+            // Virtual Joystick / Geser
+            const joyZone = document.getElementById('joystick-zone');
+            const joyKnob = document.getElementById('joystick-knob');
+            const maxRadius = 38;
+            joyZone.addEventListener('pointerdown', e => {
+                e.preventDefault();
+                unlockAudio();
+                if (joystickPointerId !== null) return;
+                joystickPointerId = e.pointerId;
+                joyZone.setPointerCapture?.(e.pointerId);
+                const rect = joyZone.getBoundingClientRect();
+                joystickOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+                haptic(10);
+            });
+            joyZone.addEventListener('pointermove', e => {
+                if (e.pointerId !== joystickPointerId) return;
+                const dx = e.clientX - joystickOrigin.x;
+                const clampedX = Math.max(-maxRadius, Math.min(maxRadius, dx));
+                touchSteer.joyX = clampedX / maxRadius;
+                joyKnob.style.transform = `translate(${clampedX}px, 0px)`;
+            });
+            const endJoy = e => {
+                if (e.pointerId === joystickPointerId) {
+                    joystickPointerId = null;
+                    touchSteer.joyX = 0;
+                    joyKnob.style.transform = 'translate(0px, 0px)';
+                }
+            };
+            joyZone.addEventListener('pointerup', endJoy);
+            joyZone.addEventListener('pointercancel', endJoy);
+            joyZone.addEventListener('lostpointercapture', endJoy);
+        }
+
+        window.onload = function () {
+            initThree();
+            bindEvents();
+            applyTouchVisibility();
+            renderMenuUI();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>

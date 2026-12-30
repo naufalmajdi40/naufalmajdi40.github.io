@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Snake 3D Lembut — Petualangan Pastel Ghibli</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js r128 stabil (tanpa konflik useLegacyLights / SRGBColorSpace) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --ink-soft: #2e3438;
+            --ink-muted: #5a626a;
+            --glass-bg: rgba(255, 250, 242, 0.80);
+            --glass-border: rgba(255, 255, 255, 0.90);
+            --accent-sage: #3D9963;
+            --accent-coral: #E07A6B;
+            --accent-gold: #E5B95C;
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: #7FAEC2;
+            font-family: 'Nunito', 'Fredoka', system-ui, -apple-system, sans-serif;
+            color: var(--ink-soft);
+            touch-action: none;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-round { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; }
+
+        #game-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100dvh;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        .soft-glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1.5px solid var(--glass-border);
+            box-shadow: 0 8px 24px rgba(34, 42, 48, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+        }
+        .soft-btn {
+            border: 1.5px solid rgba(255, 255, 255, 0.88);
+            box-shadow: 0 4px 12px rgba(34, 42, 48, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+            transition: transform 0.12s ease, filter 0.14s ease, box-shadow 0.12s ease;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .soft-btn:hover { filter: brightness(1.04); }
+        .soft-btn:active, .soft-btn.pressed {
+            transform: scale(0.94);
+            box-shadow: 0 2px 6px rgba(34, 42, 48, 0.18);
+        }
+
+        .safe-top {
+            padding-top: max(12px, env(safe-area-inset-top));
+            padding-left: max(12px, env(safe-area-inset-left));
+            padding-right: max(12px, env(safe-area-inset-right));
+        }
+        .safe-bottom {
+            padding-bottom: max(14px, env(safe-area-inset-bottom));
+            padding-left: max(14px, env(safe-area-inset-left));
+            padding-right: max(14px, env(safe-area-inset-right));
+        }
+        .menu-safe {
+            padding-top: max(10px, env(safe-area-inset-top));
+            padding-bottom: max(10px, env(safe-area-inset-bottom));
+            padding-left: max(10px, env(safe-area-inset-left));
+            padding-right: max(10px, env(safe-area-inset-right));
+        }
+
+        .soft-scroll {
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+        }
+        .soft-scroll::-webkit-scrollbar { width: 5px; }
+        .soft-scroll::-webkit-scrollbar-track { background: rgba(46, 52, 56, 0.08); border-radius: 99px; }
+        .soft-scroll::-webkit-scrollbar-thumb { background: rgba(61, 153, 99, 0.60); border-radius: 99px; }
+
+        input[type="color"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 44px;
+            border: 2px solid rgba(255, 255, 255, 0.95);
+            border-radius: 14px;
+            box-shadow: 0 3px 10px rgba(34, 42, 48, 0.14);
+            padding: 0;
+            background: transparent;
+            cursor: pointer;
+            overflow: hidden;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { border: none; border-radius: 12px; }
+
+        @keyframes softFloat {
+            0%   { opacity: 0; transform: translate(-50%, -40%) scale(0.8); }
+            22%  { opacity: 1; transform: translate(-50%, -74%) scale(1.04); }
+            100% { opacity: 0; transform: translate(-50%, -132%) scale(0.96); }
+        }
+        .soft-popup {
+            position: fixed;
+            z-index: 35;
+            pointer-events: none;
+            padding: 6px 16px;
+            border-radius: 9999px;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            border: 1.5px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 6px 18px rgba(34, 42, 48, 0.18);
+            white-space: nowrap;
+            animation: softFloat 0.95s ease-out forwards;
+        }
+
+        @keyframes toastSoft {
+            0%   { opacity: 0; transform: translateY(-14px) scale(0.94); }
+            14%  { opacity: 1; transform: translateY(0) scale(1); }
+            86%  { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-10px) scale(0.96); }
+        }
+        .toast-item { animation: toastSoft 4.2s ease-out forwards; }
+
+        #menu-panel {
+            width: 100%;
+            max-height: 55dvh;
+        }
+        @media (min-width: 768px), (orientation: landscape) and (min-width: 640px) {
+            #menu-overlay {
+                flex-direction: row !important;
+                align-items: center !important;
+                justify-content: flex-start !important;
+            }
+            #menu-panel {
+                width: 392px;
+                max-width: 45vw;
+                max-height: 92dvh;
+            }
+        }
+        @media (orientation: landscape) and (max-height: 500px) {
+            #menu-panel { width: 352px; max-height: 94dvh; }
+        }
+
+        #joystick-zone {
+            touch-action: none;
+            background: rgba(255, 250, 242, 0.45);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 2px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 6px 20px rgba(34, 42, 48, 0.18);
+        }
+        #joystick-knob {
+            background: linear-gradient(135deg, #4AB077, #2E7D52);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 4px 12px rgba(34, 42, 48, 0.22);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container"></div>
+    <div id="popup-layer" class="fixed inset-0 z-30 pointer-events-none"></div>
+    <div id="toast-container" class="fixed top-20 left-0 right-0 z-50 flex flex-col items-center gap-2 px-3 pointer-events-none"></div>
+
+    <div id="countdown-overlay" class="hidden fixed inset-0 z-30 flex items-center justify-center pointer-events-none">
+        <div id="countdown-text" class="soft-glass rounded-full px-10 py-4 font-round text-6xl sm:text-7xl font-bold text-[#2E5E44]">3</div>
+    </div>
+
+    <!-- HUD SAAT BERMAIN -->
+    <div id="game-hud" class="hidden fixed inset-0 z-20 pointer-events-none">
+        <div class="safe-top flex items-start justify-between gap-2">
+            <!-- Kartu Skor, Progres & Tenaga Boost -->
+            <div class="soft-glass rounded-3xl px-4 py-2 pointer-events-auto min-w-[168px] sm:min-w-[240px]">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="leading-none">
+                        <span class="block text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#5a626a]">Skor</span>
+                        <span id="hud-score" class="font-round text-2xl sm:text-3xl font-bold text-[#2e3438] leading-none">0</span>
+                    </div>
+                    <div class="text-right leading-tight">
+                        <span id="hud-level-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F2D179] text-[#453219] border border-white/80">Lv.1 Pagi</span>
+                        <span id="hud-speed-badge" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#D9EFE2] text-[#2E7D52] border border-white/80 ml-1">1.00x</span>
+                        <span class="block text-[10px] font-bold text-[#4b545c] mt-0.5">Terbaik: <b id="hud-best" class="text-[#C85A4D]">0</b></span>
+                    </div>
+                </div>
+                <div class="mt-1.5">
+                    <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-bold mb-0.5">
+                        <span id="hud-unlock-label" class="text-[#3f484f]">Target Lv.2: 0/200</span>
+                        <span id="hud-combo-badge" class="hidden px-2 rounded-full bg-[#E8917D] text-[#3d1c16] text-[9px] font-bold">Combo x2</span>
+                    </div>
+                    <div class="w-full h-2 bg-black/10 rounded-full overflow-hidden border border-white/70">
+                        <div id="hud-unlock-bar" class="h-full rounded-full transition-all duration-300" style="width:0%; background:linear-gradient(90deg,#3D9963,#E5B95C);"></div>
+                    </div>
+                </div>
+                <div class="mt-1.5 flex items-center gap-1.5">
+                    <svg class="w-3 h-3 text-[#C87A2B] shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"></path>
+                    </svg>
+                    <div class="w-full h-2 bg-black/10 rounded-full overflow-hidden border border-white/70">
+                        <div id="hud-boost-bar" class="h-full rounded-full transition-all duration-75" style="width:100%; background:linear-gradient(90deg,#F2D179,#E8917D);"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Ikon Kanan Atas -->
+            <div class="flex items-center gap-2 pointer-events-auto flex-wrap justify-end">
+                <button id="btn-cam" aria-label="Ganti Kamera" title="Kamera (C)" class="soft-btn soft-glass rounded-full min-w-[44px] h-[44px] px-3 flex items-center justify-center gap-1.5 text-xs font-bold text-[#2e3438]">
+                    <svg class="w-4 h-4 text-[#3D9963] shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                    </svg>
+                    <span id="hud-cam-label" class="hidden sm:inline">Sedang</span>
+                </button>
+                <button id="btn-mute" aria-label="Suara" title="Suara (M)" class="soft-btn soft-glass rounded-full w-[44px] h-[44px] flex items-center justify-center text-[#2e3438]">
+                    <svg class="icon-sound-on w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07"></path>
+                    </svg>
+                    <svg class="icon-sound-off w-5 h-5 text-[#C85A4D] hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                </button>
+                <button id="btn-pause" aria-label="Jeda" title="Jeda (Spasi)" class="soft-btn bg-[#F2D179] rounded-full w-[44px] h-[44px] flex items-center justify-center text-[#453219]">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                        <rect x="6" y="4" width="4" height="16" rx="2"></rect>
+                        <rect x="14" y="4" width="4" height="16" rx="2"></rect>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Kontrol Sentuh (Otomatis di HP / Bisa Diatur di Pengaturan) -->
+        <div id="touch-controls" class="hidden fixed inset-x-0 bottom-0 safe-bottom flex items-end justify-between gap-3 pointer-events-none">
+            <div class="pointer-events-none">
+                <!-- Mode Tombol Kiri / Kanan -->
+                <div id="touch-buttons-wrap" class="flex items-center gap-3 pointer-events-auto">
+                    <button id="touch-left" aria-label="Belok Kiri" class="soft-btn soft-glass w-[68px] h-[68px] rounded-full flex items-center justify-center text-[#2e3438]">
+                        <svg class="w-8 h-8 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                    </button>
+                    <button id="touch-right" aria-label="Belok Kanan" class="soft-btn soft-glass w-[68px] h-[68px] rounded-full flex items-center justify-center text-[#2e3438]">
+                        <svg class="w-8 h-8 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Mode D-Pad 4-Arah (Kamera Tetap) -->
+                <div id="touch-dpad-wrap" class="hidden grid grid-cols-3 gap-1.5 w-[156px] pointer-events-auto">
+                    <div></div>
+                    <button id="dpad-up" aria-label="Ke Atas" class="soft-btn soft-glass w-[48px] h-[48px] rounded-2xl flex items-center justify-center text-[#2e3438] font-bold text-lg">↑</button>
+                    <div></div>
+                    <button id="dpad-left" aria-label="Ke Kiri" class="soft-btn soft-glass w-[48px] h-[48px] rounded-2xl flex items-center justify-center text-[#2e3438] font-bold text-lg">←</button>
+                    <div></div>
+                    <button id="dpad-right" aria-label="Ke Kanan" class="soft-btn soft-glass w-[48px] h-[48px] rounded-2xl flex items-center justify-center text-[#2e3438] font-bold text-lg">→</button>
+                    <div></div>
+                    <button id="dpad-down" aria-label="Ke Bawah" class="soft-btn soft-glass w-[48px] h-[48px] rounded-2xl flex items-center justify-center text-[#2e3438] font-bold text-lg">↓</button>
+                    <div></div>
+                </div>
+
+                <!-- Mode Joystick Virtual -->
+                <div id="joystick-wrap" class="hidden pointer-events-auto">
+                    <div id="joystick-zone" class="w-[126px] h-[126px] rounded-full relative flex items-center justify-center">
+                        <div class="w-2.5 h-2.5 rounded-full bg-[#2e3438]/25 pointer-events-none"></div>
+                        <div id="joystick-knob" class="w-12 h-12 rounded-full absolute pointer-events-none flex items-center justify-center text-white font-bold text-xs">
+                            ◄►
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Boost -->
+            <button id="touch-boost" aria-label="Boost Kecepatan" class="soft-btn pointer-events-auto w-[72px] h-[72px] rounded-full flex flex-col items-center justify-center text-[#452e16] shrink-0" style="background:linear-gradient(145deg,#F2D179,#E8917D);">
+                <svg class="w-6 h-6 pointer-events-none" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"></path>
+                </svg>
+                <span class="font-round text-[10px] leading-none mt-0.5 pointer-events-none">Boost</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MENU UTAMA & KUSTOMISASI -->
+    <div id="menu-overlay" class="fixed inset-0 z-30 menu-safe flex flex-col justify-end pointer-events-none">
+        <div id="menu-panel" class="soft-glass rounded-[26px] flex flex-col overflow-hidden pointer-events-auto">
+            <div class="px-4 pt-3.5 pb-2.5 border-b border-black/10 flex items-center justify-between shrink-0" style="background:linear-gradient(135deg, rgba(242,209,121,0.52), rgba(140,204,163,0.38));">
+                <div class="min-w-0">
+                    <h1 class="font-round text-2xl sm:text-3xl font-bold text-[#2e3438] leading-none">
+                        Snake <span class="text-[#2E7D52]">3D</span> <span class="text-xs font-bold bg-[#3D9963] text-white px-2 py-0.5 rounded-full align-middle">Lembut</span>
+                    </h1>
+                    <p id="menu-subtitle" class="text-[11px] font-bold text-[#444e56] mt-1 truncate">Piton • Zamrud Lembut • Lv.1 Padang Pagi</p>
+                </div>
+                <button id="btn-mute-menu" aria-label="Suara" class="soft-btn bg-white/85 rounded-full w-[44px] h-[44px] flex items-center justify-center shrink-0 text-[#2e3438]">
+                    <svg class="icon-sound-on w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07"></path>
+                    </svg>
+                    <svg class="icon-sound-off w-5 h-5 text-[#C85A4D] hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="px-3.5 pt-2.5 pb-1.5 shrink-0">
+                <div class="grid grid-cols-3 gap-1.5 bg-black/5 p-1 rounded-full border border-white/75">
+                    <button data-tab="level" class="tab-btn min-h-[40px] rounded-full text-[11px] sm:text-xs font-bold transition bg-[#3D9963] text-white shadow-sm">Level (1–12)</button>
+                    <button data-tab="snake" class="tab-btn min-h-[40px] rounded-full text-[11px] sm:text-xs font-bold transition text-[#444e56]">Ular & Warna</button>
+                    <button data-tab="settings" class="tab-btn min-h-[40px] rounded-full text-[11px] sm:text-xs font-bold transition text-[#444e56]">Pengaturan</button>
+                </div>
+            </div>
+
+            <div class="px-3.5 py-2 soft-scroll flex-1">
+                <div id="tab-level" class="tab-panel space-y-2 pb-1">
+                    <div class="flex items-center justify-between text-[11px] font-bold px-1">
+                        <span class="text-[#444e56]">Skor <b class="text-[#B5653B]">200</b> untuk buka level berikutnya</span>
+                        <span id="unlocked-counter" class="bg-white/85 text-[#2E7D52] px-2.5 py-0.5 rounded-full border border-white">1/12</span>
+                    </div>
+                    <div id="level-grid" class="grid grid-cols-3 gap-2"></div>
+                </div>
+
+                <div id="tab-snake" class="tab-panel hidden space-y-3 pb-2">
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#5a626a] mb-1.5">Spesies Ular (5 Jenis)</p>
+                        <div id="species-list" class="grid grid-cols-1 gap-1.5"></div>
+                    </div>
+                    <div class="pt-2 border-t border-black/10">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#5a626a] mb-1.5">Preset Warna Soft-Vibrant (7)</p>
+                        <div id="color-presets" class="grid grid-cols-2 gap-1.5"></div>
+                    </div>
+                    <div class="pt-2 border-t border-black/10">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#5a626a] mb-1.5">Warna Kustom (Live 3D)</p>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-center text-[#444e56] mb-1">Utama</label>
+                                <input type="color" id="picker-primary" value="#3D9963">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-center text-[#444e56] mb-1">Perut</label>
+                                <input type="color" id="picker-belly" value="#C2E59C">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-center text-[#444e56] mb-1">Pola</label>
+                                <input type="color" id="picker-accent" value="#215E3B">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-settings" class="tab-panel hidden space-y-2.5 pb-2">
+                    <div class="bg-white/65 rounded-2xl p-2.5 border border-white/85">
+                        <p class="text-xs font-bold mb-1.5">Mode Kamera</p>
+                        <div id="settings-cam-grid" class="grid grid-cols-2 gap-1.5">
+                            <button data-camidx="0" class="cam-opt-btn soft-btn min-h-[42px] rounded-full text-[11px] font-bold">Dekat</button>
+                            <button data-camidx="1" class="cam-opt-btn soft-btn min-h-[42px] rounded-full text-[11px] font-bold">Sedang</button>
+                            <button data-camidx="2" class="cam-opt-btn soft-btn min-h-[42px] rounded-full text-[11px] font-bold">Atas</button>
+                            <button data-camidx="3" id="set-cam-fixed" class="cam-opt-btn soft-btn min-h-[42px] rounded-full text-[11px] font-bold">Tetap 🔒 Lv.5</button>
+                        </div>
+                    </div>
+                    <div class="bg-white/65 rounded-2xl p-2.5 border border-white/85">
+                        <p class="text-xs font-bold mb-1.5">Mode Kontrol Sentuh</p>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button id="set-ctrl-buttons" class="soft-btn min-h-[44px] rounded-full text-xs font-bold">Tombol ◄ ►</button>
+                            <button id="set-ctrl-joystick" class="soft-btn min-h-[44px] rounded-full text-xs font-bold">Joystick Virtual</button>
+                        </div>
+                    </div>
+                    <div class="bg-white/65 rounded-2xl p-2.5 border border-white/85">
+                        <p class="text-xs font-bold mb-1.5">Tampilan Kontrol Sentuh</p>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button data-touchvis="auto" class="touchvis-btn soft-btn min-h-[44px] rounded-full text-[11px] font-bold">Otomatis</button>
+                            <button data-touchvis="show" class="touchvis-btn soft-btn min-h-[44px] rounded-full text-[11px] font-bold">Tampil</button>
+                            <button data-touchvis="hide" class="touchvis-btn soft-btn min-h-[44px] rounded-full text-[11px] font-bold">Sembunyi</button>
+                        </div>
+                    </div>
+                    <div class="bg-white/65 rounded-2xl p-2.5 border border-white/85">
+                        <p class="text-xs font-bold mb-1.5">Kualitas Grafis</p>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button data-gfx="low" class="gfx-btn soft-btn min-h-[44px] rounded-full text-[11px] font-bold">Rendah</button>
+                            <button data-gfx="medium" class="gfx-btn soft-btn min-h-[44px] rounded-full text-[11px] font-bold">Sedang</button>
+                            <button data-gfx="high" class="gfx-btn soft-btn min-h-[44px] rounded-full text-[11px] font-bold">Tinggi</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-toggle-haptic" class="soft-btn min-h-[44px] rounded-full text-xs font-bold px-2">Getar: Aktif</button>
+                        <button id="btn-toggle-sound-set" class="soft-btn min-h-[44px] rounded-full text-xs font-bold px-2">Suara: Aktif</button>
+                    </div>
+                    <div class="bg-[#F9E3E0] rounded-2xl p-2.5 border border-white flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-bold text-[#8A3B32]">Reset Progres</p>
+                            <p class="text-[10px] font-semibold text-[#754842]">Kunci ulang level & skor</p>
+                        </div>
+                        <button id="btn-reset-progress" class="soft-btn bg-[#E07A6B] text-white min-h-[44px] px-4 rounded-full text-xs font-bold">Reset</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-3.5 pt-2.5 border-t border-black/10 shrink-0">
+                <button id="btn-play-game" class="soft-btn w-full min-h-[52px] rounded-full font-round text-xl sm:text-2xl font-bold text-white" style="background:linear-gradient(135deg,#3D9963,#2E7D52);">
+                    Main Sekarang
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL JEDA / SELESAI -->
+    <div id="state-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#1f2933]/35 backdrop-blur-sm">
+        <div class="soft-glass rounded-[28px] p-6 max-w-sm w-full text-center">
+            <h2 id="state-title" class="font-round text-3xl sm:text-4xl font-bold text-[#2e3438] leading-none mb-1">Dijeda</h2>
+            <p id="state-subtitle" class="text-xs sm:text-sm font-bold text-[#5a626a] mb-4">Istirahat sebentar</p>
+
+            <div class="grid grid-cols-2 gap-2.5 mb-3">
+                <div class="bg-[#D9EFE2] rounded-2xl p-3 border border-white">
+                    <p class="text-[10px] font-bold uppercase text-[#2E7D52]">Skor</p>
+                    <p id="state-score" class="font-round text-3xl font-bold text-[#2e3438] leading-none">0</p>
+                </div>
+                <div class="bg-[#F9EBC2] rounded-2xl p-3 border border-white">
+                    <p class="text-[10px] font-bold uppercase text-[#8C6126]">Terbaik</p>
+                    <p id="state-best" class="font-round text-3xl font-bold text-[#2e3438] leading-none">0</p>
+                </div>
+            </div>
+
+            <div id="state-progress-wrap" class="mb-4 text-left">
+                <div class="flex justify-between text-[11px] font-bold mb-1">
+                    <span id="state-progress-label" class="text-[#444e56]">Progres Unlock: 0/200</span>
+                    <span id="state-progress-pct" class="text-[#B5653B]">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-black/10 rounded-full overflow-hidden border border-white">
+                    <div id="state-progress-bar" class="h-full rounded-full" style="width:0%; background:linear-gradient(90deg,#3D9963,#E5B95C);"></div>
+                </div>
+            </div>
+
+            <div id="pause-quick-toggles" class="hidden grid grid-cols-3 gap-1.5 mb-4">
+                <button id="pq-cam" class="soft-btn bg-white/80 min-h-[44px] rounded-full text-[11px] font-bold">Kamera</button>
+                <button id="pq-sound" class="soft-btn bg-white/80 min-h-[44px] rounded-full text-[11px] font-bold">Suara</button>
+                <button id="pq-ctrl" class="soft-btn bg-white/80 min-h-[44px] rounded-full text-[11px] font-bold">Kontrol</button>
+            </div>
+
+            <div class="space-y-2">
+                <button id="btn-state-next" class="hidden soft-btn w-full min-h-[48px] rounded-full font-round text-lg font-bold text-[#453219]" style="background:linear-gradient(135deg,#F2D179,#E8917D);">
+                    Level Berikutnya
+                </button>
+                <button id="btn-state-primary" class="soft-btn w-full min-h-[48px] rounded-full font-round text-lg font-bold text-white" style="background:linear-gradient(135deg,#3D9963,#2E7D52);">
+                    Main Lagi
+                </button>
+                <button id="btn-state-restart-pause" class="hidden soft-btn w-full min-h-[44px] rounded-full bg-white/80 text-sm font-bold text-[#2e3438]">
+                    Ulang Level
+                </button>
+                <button id="btn-state-menu" class="soft-btn w-full min-h-[44px] rounded-full bg-[#E8917D] text-white text-sm font-bold">
+                    Menu Utama
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const UNLOCK_TARGET = 200;
+        const ARENA_HALF = 22;
+        const ARENA_SIZE = ARENA_HALF * 2;
+        const STORAGE_KEY = 'snake3d_soft_ghibli_v2';
+        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+        const LEVELS = [
+            { id: 1, name: 'Padang Pagi', short: 'Pagi', uiColor: '#5BA870', baseSpeed: 7.5, speedMult: 1.00, turnRate: 2.60, bonus: 0, obsCount: 0, obsType: 'meadow', skyColor: 0x89C4E1, sunColor: 0xF7D77C, outline: 0x2D3A2E, ambColor: 0xDCEFE3, hemiSky: 0x9AD0EA, hemiGround: 0x628A52, sunLightColor: 0xFFEBC2, floorA: '#7BB36E', floorB: '#6CA35F', floorAccent: '#F2DC9B', wallColor: 0xA87E5E, postColor: 0x825F45, cloudColor: 0xF2EDE1, particle: 'pollen' },
+            { id: 2, name: 'Taman Sakura', short: 'Sakura', uiColor: '#DF8CA5', baseSpeed: 8.2, speedMult: 1.09, turnRate: 2.76, bonus: 0, obsCount: 6, obsType: 'sakura', skyColor: 0xD4A8BC, sunColor: 0xF7D5BA, outline: 0x4A3347, ambColor: 0xF0D8E0, hemiSky: 0xE6B8CC, hemiGround: 0x7A9466, sunLightColor: 0xFFE0D1, floorA: '#8FA874', floorB: '#809966', floorAccent: '#F2B8C9', wallColor: 0x9C6B73, postColor: 0x784E56, cloudColor: 0xF5E4E8, particle: 'petals' },
+            { id: 3, name: 'Danau Teratai', short: 'Teratai', uiColor: '#5BA3A8', baseSpeed: 8.9, speedMult: 1.19, turnRate: 2.92, bonus: 0, obsCount: 7, obsType: 'lotus', skyColor: 0x73B3BE, sunColor: 0xF2DFA0, outline: 0x263E42, ambColor: 0xCBE3E6, hemiSky: 0x8DC7D1, hemiGround: 0x497A7E, sunLightColor: 0xF5F0CE, floorA: '#649EA3', floorB: '#568E94', floorAccent: '#BFE0DC', wallColor: 0x8C7E6A, postColor: 0x6B5E4D, cloudColor: 0xE3EEF0, particle: 'bubbles' },
+            { id: 4, name: 'Kebun Bambu', short: 'Bambu', uiColor: '#4F9E7A', baseSpeed: 9.6, speedMult: 1.28, turnRate: 3.08, bonus: 0, obsCount: 7, obsType: 'bamboo', skyColor: 0x7DB5A4, sunColor: 0xEED891, outline: 0x263B32, ambColor: 0xC6E3D7, hemiSky: 0x8DC7B6, hemiGround: 0x4C735B, sunLightColor: 0xF7EAC1, floorA: '#609C7D', floorB: '#528C6E', floorAccent: '#9CD1A9', wallColor: 0x708C5E, postColor: 0x526944, cloudColor: 0xE1EDE8, particle: 'petals' },
+            { id: 5, name: 'Desa Awan', short: 'Awan', uiColor: '#78AEE3', baseSpeed: 10.3, speedMult: 1.37, turnRate: 3.24, bonus: 1, obsCount: 8, obsType: 'cloud', skyColor: 0x66A1DB, sunColor: 0xF7D7A8, outline: 0x2E3F54, ambColor: 0xD4E0ED, hemiSky: 0x87BCEB, hemiGround: 0xBD9D86, sunLightColor: 0xFFE8C9, floorA: '#78AEE3', floorB: '#E8C9B0', floorAccent: '#A6C9EC', wallColor: 0xB89178, postColor: 0x916E57, cloudColor: 0xF2E8DE, particle: 'pollen' },
+            { id: 6, name: 'Lembah Bunga', short: 'Lavender', uiColor: '#9E85C2', baseSpeed: 11.0, speedMult: 1.47, turnRate: 3.40, bonus: 1, obsCount: 8, obsType: 'lavender', skyColor: 0xA38FC4, sunColor: 0xF2D4B6, outline: 0x3A2E4D, ambColor: 0xDFD6EB, hemiSky: 0xB8A6D6, hemiGround: 0x756494, sunLightColor: 0xF5E1D0, floorA: '#9482B5', floorB: '#8573A6', floorAccent: '#C9B8E3', wallColor: 0xB8A48F, postColor: 0x8F7C69, cloudColor: 0xECE3F2, particle: 'pollen' },
+            { id: 7, name: 'Bukit Kincir', short: 'Kincir', uiColor: '#D98E66', baseSpeed: 11.7, speedMult: 1.56, turnRate: 3.56, bonus: 2, obsCount: 9, obsType: 'desert', skyColor: 0xD9A284, sunColor: 0xF2BD79, outline: 0x4A3127, ambColor: 0xEED4C2, hemiSky: 0xE8B497, hemiGround: 0xB37856, sunLightColor: 0xFFD9A6, floorA: '#D99E73', floorB: '#C98C61', floorAccent: '#F0C69E', wallColor: 0xA86A4D, postColor: 0x854E35, cloudColor: 0xF0D7C5, particle: 'pollen' },
+            { id: 8, name: 'Hutan Maple', short: 'Maple', uiColor: '#C98249', baseSpeed: 12.4, speedMult: 1.65, turnRate: 3.72, bonus: 2, obsCount: 9, obsType: 'autumn', skyColor: 0xC49F7E, sunColor: 0xF5CE87, outline: 0x423023, ambColor: 0xE8D8C3, hemiSky: 0xD9B596, hemiGround: 0x786B43, sunLightColor: 0xFFE3B8, floorA: '#8E9158', floorB: '#7E824B', floorAccent: '#D98E4E', wallColor: 0x8C5E3C, postColor: 0x694429, cloudColor: 0xF0E2D1, particle: 'petals' },
+            { id: 9, name: 'Pantai Pastel', short: 'Pantai', uiColor: '#E0B882', baseSpeed: 13.1, speedMult: 1.75, turnRate: 3.88, bonus: 3, obsCount: 10, obsType: 'beach', skyColor: 0x6FB8D9, sunColor: 0xF5D989, outline: 0x3A474A, ambColor: 0xE6E0CE, hemiSky: 0x8ACCE6, hemiGround: 0xC2A27A, sunLightColor: 0xFFF0C7, floorA: '#DFC39B', floorB: '#CFAF86', floorAccent: '#7CC4BD', wallColor: 0x5BA3A8, postColor: 0x3E7D82, cloudColor: 0xF0EBE1, particle: 'bubbles' },
+            { id: 10, name: 'Gletser Biru', short: 'Gletser', uiColor: '#7EB6D6', baseSpeed: 13.8, speedMult: 1.84, turnRate: 4.04, bonus: 3, obsCount: 10, obsType: 'ice', skyColor: 0x6DA3C7, sunColor: 0xDCEEF7, outline: 0x294152, ambColor: 0xC4DFED, hemiSky: 0x8EC2DE, hemiGround: 0x5C8DA8, sunLightColor: 0xE6F4FC, floorA: '#7EB6D6', floorB: '#96C8E3', floorAccent: '#C2E3F2', wallColor: 0x5583A3, postColor: 0x3D6682, cloudColor: 0xDCEBF5, particle: 'snow' },
+            { id: 11, name: 'Pasar Lampion', short: 'Lampion', uiColor: '#5B6FA8', baseSpeed: 14.5, speedMult: 1.93, turnRate: 4.20, bonus: 4, obsCount: 11, obsType: 'lantern', skyColor: 0x3B4C7A, sunColor: 0xF2CF7E, outline: 0x1D253B, ambColor: 0x8B98BD, hemiSky: 0x6274A6, hemiGround: 0x3B4B75, sunLightColor: 0xF5D99D, floorA: '#3B4C7A', floorB: '#4B5F91', floorAccent: '#E8BD68', wallColor: 0x6E5D4F, postColor: 0x9E7A4A, cloudColor: 0x6E7FA8, particle: 'fireflies' },
+            { id: 12, name: 'Istana Langit', short: 'Istana', uiColor: '#4D8A73', baseSpeed: 15.4, speedMult: 2.05, turnRate: 4.40, bonus: 5, obsCount: 11, obsType: 'mushroom', skyColor: 0x598A7A, sunColor: 0xF2D491, outline: 0x21362F, ambColor: 0xBBD4C9, hemiSky: 0x73A896, hemiGround: 0x3B6656, sunLightColor: 0xF5E5C1, floorA: '#4D8A73', floorB: '#417863', floorAccent: '#E08F79', wallColor: 0x7A604D, postColor: 0x594435, cloudColor: 0xD6E3DC, particle: 'fireflies' }
+        ];
+
+        const SPECIES = [
+            { id: 'python', name: 'Piton',       trait: 'Kepala bulat tebal, pola wajik', radius: 0.62, segCount: 20, spacing: 0.66, turnMult: 0.96, boostMult: 1.56, eatBonus: 0.0,  bonusScore: 0, pattern: 'diamond' },
+            { id: 'cobra',  name: 'Kobra',       trait: 'Tudung melebar bergaris cantik', radius: 0.48, segCount: 22, spacing: 0.60, turnMult: 1.06, boostMult: 1.76, eatBonus: 0.0,  bonusScore: 0, pattern: 'chevron' },
+            { id: 'viper',  name: 'Viper Derik', trait: 'Kepala menyudut & ekor derik',   radius: 0.54, segCount: 20, spacing: 0.62, turnMult: 1.00, boostMult: 1.58, eatBonus: 0.6,  bonusScore: 0, pattern: 'zigzag' },
+            { id: 'mamba',  name: 'Mamba',       trait: 'Tubuh ramping & kepala elegan',  radius: 0.42, segCount: 24, spacing: 0.56, turnMult: 1.24, boostMult: 1.66, eatBonus: 0.15, bonusScore: 0, pattern: 'stripe' },
+            { id: 'coral',  name: 'Karang',      trait: 'Cincin belang 3 warna (+2 skor)',radius: 0.48, segCount: 22, spacing: 0.58, turnMult: 1.08, boostMult: 1.62, eatBonus: 0.15, bonusScore: 2, pattern: 'bands' }
+        ];
+
+        const COLOR_PRESETS = [
+            { id: 'emerald',  name: 'Zamrud Lembut',  primary: '#3D9963', belly: '#C2E59C', accent: '#215E3B' },
+            { id: 'sakura',   name: 'Sakura Coral',   primary: '#DE7A8F', belly: '#F7D2DA', accent: '#9E3E56' },
+            { id: 'sky',      name: 'Biru Awan',      primary: '#4E94C4', belly: '#C4E0F2', accent: '#2A5C82' },
+            { id: 'honey',    name: 'Madu Senja',     primary: '#DB9648', belly: '#F5DFB0', accent: '#995A1F' },
+            { id: 'lavender', name: 'Lavender Malam', primary: '#8367B0', belly: '#D6C8ED', accent: '#4C3670' },
+            { id: 'matcha',   name: 'Teh Matcha',     primary: '#78A352', belly: '#D4E6B8', accent: '#486B2B' },
+            { id: 'coral',    name: 'Karang Tropis',  primary: '#D96B59', belly: '#F5CFC4', accent: '#8F3629' }
+        ];
+
+        const CAM_MODES = [
+            { id: 'dekat',  label: 'Dekat',  dist: 7.4,  height: 3.6,  lookAhead: 3.0, baseFov: 56 },
+            { id: 'sedang', label: 'Sedang', dist: 10.8, height: 5.8,  lookAhead: 2.4, baseFov: 52 },
+            { id: 'atas',   label: 'Atas',   dist: 9.0,  height: 15.0, lookAhead: 1.0, baseFov: 49 },
+            { id: 'tetap',  label: 'Tetap',  dist: 0,    height: 44.0, lookAhead: 0.0, baseFov: 48, unlockLevel: 5 }
+        ];
+        const isFixedCamUnlocked = () => saveData.unlockedLevel >= 5;
+        const isFixedCamActive = () => CAM_MODES[camModeIdx] && CAM_MODES[camModeIdx].id === 'tetap';
+
+        function defaultSave() {
+            const best = {};
+            for (let i = 1; i <= 12; i++) best[i] = 0;
+            return {
+                unlockedLevel: 1,
+                levelHighScores: best,
+                selectedLevel: 1,
+                selectedSpecies: 'python',
+                colors: { primary: '#3D9963', belly: '#C2E59C', accent: '#215E3B' },
+                camMode: 1,
+                muted: false,
+                haptic: true,
+                touchMode: 'buttons',
+                touchVisibility: 'auto',
+                graphics: isTouchDevice ? 'medium' : 'high'
+            };
+        }
+        let saveData = loadSave();
+        function loadSave() {
+            const def = defaultSave();
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return def;
+                const p = JSON.parse(raw);
+                const merged = Object.assign(def, p, {
+                    levelHighScores: Object.assign(def.levelHighScores, p.levelHighScores || {}),
+                    colors: Object.assign(def.colors, p.colors || {})
+                });
+                merged.unlockedLevel = Math.max(1, Math.min(LEVELS.length, Number(merged.unlockedLevel) || 1));
+                merged.selectedLevel = Math.max(1, Math.min(merged.unlockedLevel, Number(merged.selectedLevel) || 1));
+                if (typeof merged.camMode !== 'number' || merged.camMode < 0 || merged.camMode >= CAM_MODES.length) merged.camMode = 1;
+                if (merged.camMode === 3 && merged.unlockedLevel < 5) merged.camMode = 1;
+                return merged;
+            } catch { return def; }
+        }
+        function persistSave() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch {}
+        }
+        const getLevel = () => LEVELS.find(l => l.id === saveData.selectedLevel) || LEVELS[0];
+        const getSpecies = () => SPECIES.find(s => s.id === saveData.selectedSpecies) || SPECIES[0];
+
+        let toonGradientMap = null, aoTex = null, aoDiscGeo = null, aoDiscMat = null, currentOutlineMat = null;
+        function initSoftToonResources() {
+            const data = new Uint8Array([118,118,118,255, 162,162,162,255, 205,205,205,255, 240,240,240,255]);
+            toonGradientMap = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+            toonGradientMap.minFilter = THREE.LinearFilter;
+            toonGradientMap.magFilter = THREE.LinearFilter;
+            toonGradientMap.generateMipmaps = false;
+            toonGradientMap.needsUpdate = true;
+
+            const ac = document.createElement('canvas');
+            ac.width = 128; ac.height = 128;
+            const actx = ac.getContext('2d');
+            const ag = actx.createRadialGradient(64, 64, 6, 64, 64, 60);
+            ag.addColorStop(0.0, 'rgba(30, 36, 40, 0.34)');
+            ag.addColorStop(0.55, 'rgba(30, 36, 40, 0.14)');
+            ag.addColorStop(1.0, 'rgba(30, 36, 40, 0.0)');
+            actx.fillStyle = ag; actx.fillRect(0, 0, 128, 128);
+            aoTex = new THREE.CanvasTexture(ac);
+
+            aoDiscGeo = new THREE.PlaneGeometry(2.2, 2.2);
+            aoDiscGeo.rotateX(-Math.PI / 2);
+            aoDiscMat = new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false });
+            currentOutlineMat = new THREE.MeshBasicMaterial({ color: 0x2D3A2E, side: THREE.BackSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+        }
+        function updateOutlineTint(hex) { if (currentOutlineMat) currentOutlineMat.color.setHex(hex); }
+        function addSoftOutline(mesh, scale = 1.055) {
+            mesh.renderOrder = 1;
+            const outline = new THREE.Mesh(mesh.geometry, currentOutlineMat);
+            outline.scale.setScalar(scale);
+            outline.castShadow = false; outline.receiveShadow = false; outline.renderOrder = 0;
+            mesh.add(outline); return outline;
+        }
+        function createToonMat(color, map = null) { return new THREE.MeshToonMaterial({ color, gradientMap: toonGradientMap, map: map || null }); }
+        function createSoftAO(radius = 1.0) {
+            const m = new THREE.Mesh(aoDiscGeo, aoDiscMat);
+            m.scale.set(radius, 1, radius); m.position.y = 0.02; m.renderOrder = 0; return m;
+        }
+
+        let snakeTex = null;
+        function generateSnakeTexture(species, colors) {
+            const size = 256;
+            const c = document.createElement('canvas'); c.width = size; c.height = size;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = colors.primary; ctx.fillRect(0, 0, size, size);
+            ctx.fillStyle = colors.accent; ctx.strokeStyle = colors.accent;
+            if (species.pattern === 'diamond') {
+                ctx.globalAlpha = 0.85;
+                for (let y = 0; y < size; y += 64) {
+                    for (let x = 0; x < size; x += 64) {
+                        const ox = ((y / 64) % 2) * 32;
+                        ctx.beginPath(); ctx.moveTo(x+ox, y+10); ctx.lineTo(x+ox+19, y+32); ctx.lineTo(x+ox, y+54); ctx.lineTo(x+ox-19, y+32); ctx.closePath(); ctx.fill();
+                    }
+                }
+            } else if (species.pattern === 'chevron') {
+                ctx.globalAlpha = 0.82; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                for (let y = -16; y < size + 40; y += 48) { ctx.beginPath(); ctx.moveTo(0, y+22); ctx.lineTo(size/2, y); ctx.lineTo(size, y+22); ctx.stroke(); }
+            } else if (species.pattern === 'zigzag') {
+                ctx.globalAlpha = 0.85; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.beginPath();
+                for (let y = 0; y <= size; y += 32) ctx.lineTo(y % 64 === 0 ? 74 : 182, y);
+                ctx.stroke();
+            } else if (species.pattern === 'bands') {
+                ctx.globalAlpha = 1.0; const bh = 32;
+                for (let y = 0; y < size; y += bh * 3) {
+                    ctx.fillStyle = colors.primary; ctx.fillRect(0, y, size, bh);
+                    ctx.fillStyle = colors.belly; ctx.fillRect(0, y+bh, size, bh*0.72);
+                    ctx.fillStyle = colors.accent; ctx.fillRect(0, y+bh*1.72, size, bh*1.28);
+                }
+            } else {
+                ctx.globalAlpha = 0.75;
+                ctx.fillRect(size*0.22, 0, size*0.14, size); ctx.fillRect(size*0.64, 0, size*0.14, size);
+            }
+            ctx.strokeStyle = 'rgba(20, 24, 28, 0.14)'; ctx.lineWidth = 2; ctx.globalAlpha = 1.0;
+            const r = 16;
+            for (let y = 0; y < size + r; y += r) {
+                const offset = ((y / r) % 2) * r;
+                for (let x = -r; x < size + r * 2; x += r * 2) {
+                    ctx.beginPath(); ctx.arc(x+offset, y, r*0.9, 0.15*Math.PI, 0.85*Math.PI); ctx.stroke();
+                }
+            }
+            ctx.fillStyle = colors.belly; ctx.fillRect(0, size - 26, size, 26);
+            if (snakeTex) snakeTex.dispose();
+            snakeTex = new THREE.CanvasTexture(c);
+            snakeTex.wrapS = snakeTex.wrapT = THREE.RepeatWrapping;
+            snakeTex.encoding = THREE.sRGBEncoding; snakeTex.needsUpdate = true;
+            return snakeTex;
+        }
+
+        function createFloorTexture(level) {
+            const size = 256;
+            const c = document.createElement('canvas'); c.width = size; c.height = size;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = level.floorA; ctx.fillRect(0, 0, size, size);
+            ctx.fillStyle = level.floorB; ctx.fillRect(0, 0, size/2, size/2); ctx.fillRect(size/2, size/2, size/2, size/2);
+            ctx.fillStyle = level.floorAccent; ctx.globalAlpha = 0.50;
+            for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc((i*49+20)%size, (i*81+32)%size, 6+(i%3)*2.5, 0, Math.PI*2); ctx.fill(); }
+            ctx.globalAlpha = 1;
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(9, 9);
+            tex.encoding = THREE.sRGBEncoding; tex.needsUpdate = true;
+            return tex;
+        }
+
+        let audioCtx = null;
+        function unlockAudio() {
+            if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        }
+        window.addEventListener('pointerdown', unlockAudio, { passive: true });
+        window.addEventListener('touchstart', unlockAudio, { passive: true });
+
+        function softNote(freq, dur = 0.22, vol = 0.11, type = 'sine', delay = 0) {
+            if (saveData.muted) return;
+            unlockAudio(); if (!audioCtx) return;
+            const now = audioCtx.currentTime + delay;
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + dur + 0.02);
+        }
+        const sfxClick = () => softNote(540, 0.07, 0.06, 'sine');
+        const sfxCountdown = (go) => go ? (softNote(523.25, 0.24, 0.09, 'triangle', 0), softNote(783.99, 0.30, 0.09, 'sine', 0.07)) : softNote(440, 0.11, 0.07, 'sine');
+        const sfxEat = (gold, combo) => {
+            const p = Math.min(1.45, 1 + (combo - 1) * 0.08);
+            if (gold) { softNote(587.33*p, 0.20, 0.11, 'sine', 0); softNote(783.99*p, 0.24, 0.11, 'triangle', 0.07); softNote(1046.5*p, 0.34, 0.10, 'sine', 0.14); }
+            else { softNote(493.88*p, 0.16, 0.10, 'triangle', 0); softNote(659.25*p, 0.20, 0.09, 'sine', 0.05); }
+        };
+        const sfxUnlock = () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => softNote(f, 0.38, 0.10, 'sine', i * 0.09));
+        const sfxBonk = () => { softNote(180, 0.20, 0.14, 'triangle', 0); softNote(118, 0.28, 0.11, 'sine', 0.06); };
+        const haptic = (ms = 12) => { if (saveData.haptic && navigator.vibrate) try { navigator.vibrate(ms); } catch {} };
+
+        function showSoftPopup(text, bg = '#F2D179', textCol = '#2e3438', xPct = 50, yPct = 36) {
+            const layer = document.getElementById('popup-layer');
+            const el = document.createElement('div');
+            el.className = 'soft-popup text-lg sm:text-xl';
+            el.style.background = bg; el.style.color = textCol; el.style.left = `${xPct}%`; el.style.top = `${yPct}%`;
+            el.textContent = text; layer.appendChild(el);
+            setTimeout(() => el.remove(), 980);
+        }
+        function showToast(msg, isUnlock = false, nextLvlId = null) {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = 'toast-item pointer-events-auto max-w-[92vw] px-4 py-2.5 rounded-full soft-glass font-bold text-xs sm:text-sm text-[#2e3438] flex items-center gap-3';
+            const span = document.createElement('span'); span.textContent = msg; el.appendChild(span);
+            if (isUnlock && nextLvlId) {
+                const btn = document.createElement('button');
+                btn.className = 'soft-btn bg-[#3D9963] text-white px-3 py-1 rounded-full text-[11px] font-bold shrink-0';
+                btn.textContent = `Main Lv.${nextLvlId}`;
+                btn.addEventListener('click', () => { saveData.selectedLevel = nextLvlId; persistSave(); startGame(); el.remove(); });
+                el.appendChild(btn);
+            }
+            container.appendChild(el); setTimeout(() => el.remove(), 4300);
+        }
+
+        let scene, camera, renderer, ambientLight, hemiLight, sunLight;
+        let skyGroup, arenaGroup, decorGroup, obstacleGroup, snakeGroup, foodGroup, ambientParticlesGroup;
+        let foodApple, foodBerry, foodStar, foodAO;
+        let obstacles = [], envParticles = [], burstParticles = [], clouds = [];
+        let headGroup, tongueGroup, hoodLeft, hoodRight, rattleGroup, bodySegments = [];
+        let mode = 'menu', score = 0, energy = 100, combo = 0, comboTimer = 0;
+        let camModeIdx = saveData.camMode, orbitAngle = 0.65, animTime = 0, currentFov = 52;
+        let countdownVal = 3, countdownTimer = 0;
+        let headPos = new THREE.Vector3(0, 0.54, 0), headAngle = 0, headDist = 0, pathNodes = [], snakeLengthBonus = 0;
+        let currentLookTarget = new THREE.Vector3(0, 0.6, 0), foodPos = new THREE.Vector3(7, 0.72, 7), foodType = 'apple';
+        const keys = { left: false, right: false, up: false, down: false, shift: false };
+        const touchSteer = { left: false, right: false, up: false, down: false, boost: false, joyX: 0, joyY: 0 };
+        const activePointers = new Map();
+        let joystickPointerId = null, joystickOrigin = { x: 0, y: 0 };
+
+        function disposeGroup(group) {
+            while (group.children.length > 0) {
+                const obj = group.children[0]; group.remove(obj);
+                obj.traverse(c => {
+                    if (c.geometry && c.geometry !== aoDiscGeo) c.geometry.dispose();
+                    if (c.material && c.material !== currentOutlineMat && c.material !== aoDiscMat) {
+                        const mats = Array.isArray(c.material) ? c.material : [c.material];
+                        mats.forEach(m => { if (m.map && m.map !== snakeTex && m.map !== aoTex) m.map.dispose(); m.dispose(); });
+                    }
+                });
+            }
+        }
+        function clearBurstParticles() {
+            for (const p of burstParticles) { scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); }
+            burstParticles = [];
+        }
+        function applyGraphicsQuality() {
+            if (!renderer) return;
+            const q = saveData.graphics, dpr = window.devicePixelRatio || 1;
+            const ratio = q === 'low' ? 1.0 : (q === 'medium' ? Math.min(dpr, 1.5) : Math.min(dpr, 2.0));
+            const sMap = q === 'low' ? 512 : (q === 'medium' ? 1024 : 2048);
+            renderer.setPixelRatio(ratio); renderer.setSize(window.innerWidth, window.innerHeight);
+            sunLight.shadow.mapSize.set(sMap, sMap);
+            if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+        }
+        function updateCameraProjection() {
+            const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+            camera.aspect = aspect;
+            const portraitBonus = aspect < 1 ? Math.min(18, (1 - aspect) * 34) : 0;
+            currentFov = CAM_MODES[camModeIdx].baseFov + portraitBonus;
+            camera.fov = currentFov; camera.updateProjectionMatrix();
+        }
+        function computeFixedCamPose(outPos, outLook) {
+            const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+            const vFovRad = THREE.MathUtils.degToRad(camera.fov);
+            const halfSpan = ARENA_HALF + 3.2;
+            const distV = halfSpan / Math.tan(vFovRad / 2);
+            const distH = halfSpan / (Math.tan(vFovRad / 2) * aspect);
+            const fitDist = Math.max(distV, distH);
+            outPos.set(0, fitDist * 0.94, fitDist * 0.34);
+            outLook.set(0, 0, 0);
+        }
+
+        function initThree() {
+            initSoftToonResources();
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(52, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 220);
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.toneMapping = THREE.NoToneMapping;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('game-container').appendChild(renderer.domElement);
+
+            ambientLight = new THREE.AmbientLight(0xDCEFE3, 0.40); scene.add(ambientLight);
+            hemiLight = new THREE.HemisphereLight(0x9AD0EA, 0x628A52, 0.28); scene.add(hemiLight);
+            sunLight = new THREE.DirectionalLight(0xFFEBC2, 0.58);
+            sunLight.position.set(22, 34, 18); sunLight.castShadow = true;
+            const d = 29;
+            sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.camera.near = 2; sunLight.shadow.camera.far = 95; sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            skyGroup = new THREE.Group(); arenaGroup = new THREE.Group(); decorGroup = new THREE.Group();
+            obstacleGroup = new THREE.Group(); snakeGroup = new THREE.Group(); ambientParticlesGroup = new THREE.Group();
+            scene.add(skyGroup, arenaGroup, decorGroup, obstacleGroup, snakeGroup, ambientParticlesGroup);
+
+            applyGraphicsQuality(); updateCameraProjection();
+            createFoodMeshes(); buildLevel(getLevel()); buildSnake(); resetSnakePoseForMenu();
+            window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight); updateCameraProjection(); });
+            window.addEventListener('orientationchange', () => setTimeout(() => { renderer.setSize(window.innerWidth, window.innerHeight); updateCameraProjection(); }, 140));
+        }
+
+        function buildLevel(level) {
+            updateOutlineTint(level.outline);
+            scene.background = new THREE.Color(level.skyColor);
+            scene.fog = new THREE.Fog(level.skyColor, ARENA_SIZE * 1.45, ARENA_SIZE * 3.4);
+            ambientLight.color.setHex(level.ambColor);
+            hemiLight.color.setHex(level.hemiSky); hemiLight.groundColor.setHex(level.hemiGround);
+            sunLight.color.setHex(level.sunLightColor);
+            disposeGroup(skyGroup); disposeGroup(arenaGroup); disposeGroup(decorGroup); disposeGroup(obstacleGroup); disposeGroup(ambientParticlesGroup);
+            obstacles = []; envParticles = []; clouds = [];
+
+            const sun = new THREE.Mesh(new THREE.CircleGeometry(7.0, 28), new THREE.MeshBasicMaterial({ color: level.sunColor }));
+            sun.position.set(28, 28, -76); skyGroup.add(sun);
+
+            const cCount = saveData.graphics === 'low' ? 4 : 7;
+            for (let i = 0; i < cCount; i++) {
+                const cg = new THREE.Group(); const cm = createToonMat(level.cloudColor);
+                [[-1.8,0,0,1.5],[0,0.7,0,2.0],[1.9,0.1,0,1.4],[0.5,-0.1,0.8,1.3]].forEach(([x,y,z,r]) => {
+                    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), cm);
+                    puff.position.set(x,y,z); addSoftOutline(puff, 1.03); cg.add(puff);
+                });
+                cg.position.set((Math.random()-0.5)*95, 17+Math.random()*7, (Math.random()-0.5)*85);
+                cg.userData.speed = 0.45 + Math.random() * 0.55;
+                skyGroup.add(cg); clouds.push(cg);
+            }
+
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_SIZE, ARENA_SIZE), createToonMat(0xffffff, createFloorTexture(level)));
+            floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; arenaGroup.add(floor);
+            const outerFloor = new THREE.Mesh(new THREE.PlaneGeometry(190, 190), createToonMat(level.floorB));
+            outerFloor.rotation.x = -Math.PI / 2; outerFloor.position.y = -0.10; arenaGroup.add(outerFloor);
+
+            const wallMat = createToonMat(level.wallColor), postMat = createToonMat(level.postColor);
+            const h = 1.15, t = 0.9;
+            [
+                { w: ARENA_SIZE + t * 2, d: t, x: 0, z: -ARENA_HALF - t / 2 },
+                { w: ARENA_SIZE + t * 2, d: t, x: 0, z: ARENA_HALF + t / 2 },
+                { w: t, d: ARENA_SIZE, x: -ARENA_HALF - t / 2, z: 0 },
+                { w: t, d: ARENA_SIZE, x: ARENA_HALF + t / 2, z: 0 }
+            ].forEach(w => {
+                const wall = new THREE.Mesh(new THREE.BoxGeometry(w.w, h, w.d), wallMat);
+                wall.position.set(w.x, h/2, w.z); wall.castShadow = true; wall.receiveShadow = true;
+                addSoftOutline(wall, 1.03); arenaGroup.add(wall);
+            });
+            [[-ARENA_HALF,-ARENA_HALF],[ARENA_HALF,-ARENA_HALF],[-ARENA_HALF,ARENA_HALF],[ARENA_HALF,ARENA_HALF]].forEach(([px,pz]) => {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.86, 2.0, 12), postMat);
+                post.position.set(px, 1.0, pz); post.castShadow = true; addSoftOutline(post, 1.04); arenaGroup.add(post);
+                const cap = new THREE.Mesh(new THREE.SphereGeometry(0.74, 12, 8), level.id === 12 ? new THREE.MeshBasicMaterial({ color: 0xF7D77C }) : createToonMat(level.sunColor));
+                cap.position.set(px, 2.05, pz); addSoftOutline(cap, 1.04); arenaGroup.add(cap);
+            });
+
+            const decorCount = saveData.graphics === 'low' ? 12 : (saveData.graphics === 'medium' ? 18 : 24);
+            for (let i = 0; i < decorCount; i++) {
+                const ang = (i/decorCount)*Math.PI*2 + (Math.random()-0.5)*0.16;
+                const dist = ARENA_HALF + 5.2 + Math.random()*14;
+                const prop = createLevelProp(level.obsType, true);
+                prop.position.set(Math.cos(ang)*dist, 0, Math.sin(ang)*dist);
+                prop.scale.setScalar(1.0 + Math.random()*0.65); decorGroup.add(prop);
+            }
+
+            if (level.obsCount > 0) {
+                for (let i = 0; i < level.obsCount; i++) {
+                    for (let attempt = 0; attempt < 160; attempt++) {
+                        const r = 1.25;
+                        const x = (Math.random()-0.5)*(ARENA_SIZE-7), z = (Math.random()-0.5)*(ARENA_SIZE-7);
+                        if (Math.hypot(x, z) < 7.6) continue;
+                        if (Math.abs(x) < 4.0 && z > -2 && z < 12) continue;
+                        if (obstacles.some(o => Math.hypot(o.x-x, o.z-z) < o.r + r + 3.4)) continue;
+                        const mesh = createLevelProp(level.obsType, false);
+                        mesh.position.set(x, 0, z); obstacleGroup.add(mesh);
+                        obstacles.push({ x, z, r: 1.0 }); break;
+                    }
+                }
+            }
+
+            const pCount = saveData.graphics === 'low' ? 10 : (saveData.graphics === 'medium' ? 20 : 30);
+            const pGeo = new THREE.SphereGeometry(0.14, 8, 6);
+            for (let i = 0; i < pCount; i++) {
+                let col = 0xF5E3A8;
+                if (level.particle === 'petals') col = i%2 ? 0xF2B8C9 : 0xE89BB2;
+                else if (level.particle === 'bubbles') col = i%2 ? 0xB8E6EB : 0xD9F2F5;
+                else if (level.particle === 'snow') col = 0xE6F4FA;
+                else if (level.particle === 'fireflies') col = i%2 ? 0xF7D77C : 0xB0E8C6;
+                const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72 }));
+                if (level.particle === 'petals') m.scale.set(1.2, 0.3, 0.9);
+                m.position.set((Math.random()-0.5)*44, 0.8+Math.random()*8.0, (Math.random()-0.5)*44);
+                ambientParticlesGroup.add(m);
+                envParticles.push({ mesh: m, type: level.particle, phase: Math.random()*Math.PI*2, baseY: m.position.y, speed: 0.4+Math.random()*0.8 });
+            }
+        }
+
+        function createLevelProp(type, isDecor) {
+            const g = new THREE.Group(); g.add(createSoftAO(isDecor ? 1.8 : 1.25));
+            if (type === 'meadow' || type === 'sakura' || type === 'autumn') {
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.46, 2.2, 10), createToonMat(0x8C6B54));
+                trunk.position.y = 1.1; trunk.castShadow = true; addSoftOutline(trunk, 1.05); g.add(trunk);
+                const leafCol = type === 'sakura' ? 0xEBA4B9 : (type === 'autumn' ? 0xD98448 : 0x5BA870);
+                const crown = new THREE.Mesh(new THREE.SphereGeometry(1.42, 16, 12), createToonMat(leafCol));
+                crown.position.y = 2.6; crown.castShadow = true; addSoftOutline(crown, 1.045); g.add(crown);
+            } else if (type === 'bamboo') {
+                const bMat = createToonMat(0x4E8F60);
+                [-0.3, 0.3].forEach((ox, idx) => {
+                    const h = idx === 0 ? 3.8 : 3.0;
+                    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.24, h, 10), bMat);
+                    stalk.position.set(ox, h/2, idx === 0 ? -0.15 : 0.2); stalk.castShadow = true; addSoftOutline(stalk, 1.05); g.add(stalk);
+                });
+            } else if (type === 'desert') {
+                const cMat = createToonMat(0x5E9E6E);
+                const cac = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 2.5, 12), cMat);
+                cac.position.y = 1.25; cac.castShadow = true; addSoftOutline(cac, 1.05); g.add(cac);
+                const top = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), cMat); top.position.y = 2.5; addSoftOutline(top, 1.05); g.add(top);
+                const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 1.0, 10), cMat); arm.position.set(0.5, 1.5, 0); arm.rotation.z = -0.6; addSoftOutline(arm, 1.05); g.add(arm);
+            } else if (type === 'mushroom') {
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 1.4, 10), createToonMat(0xE8DCC8));
+                stem.position.y = 0.7; stem.castShadow = true; addSoftOutline(stem, 1.05); g.add(stem);
+                const cap = new THREE.Mesh(new THREE.SphereGeometry(1.15, 14, 10, 0, Math.PI*2, 0, Math.PI*0.56), createToonMat(Math.random()>0.5 ? 0xE07A6B : 0xE5B95C));
+                cap.position.y = 1.38; cap.castShadow = true; addSoftOutline(cap, 1.05); g.add(cap);
+            } else if (type === 'ice') {
+                const spire = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), createToonMat(0x5B9EC4));
+                spire.scale.set(0.76, 1.85, 0.76); spire.position.y = 1.4; spire.castShadow = true; addSoftOutline(spire, 1.05); g.add(spire);
+            } else if (type === 'lantern') {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.9, 8), createToonMat(0x5C4C40));
+                pole.position.y = 0.95; pole.castShadow = true; addSoftOutline(pole, 1.05); g.add(pole);
+                const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), new THREE.MeshBasicMaterial({ color: 0xF5CE75 }));
+                lamp.position.y = 2.2; addSoftOutline(lamp, 1.06); g.add(lamp);
+            } else {
+                const col = type === 'lavender' ? 0x8A70B5 : (type === 'beach' ? 0x6BB5BA : (type === 'cloud' ? 0xE8C0A2 : 0x7AB0AC));
+                const puff = new THREE.Mesh(new THREE.SphereGeometry(1.12, 14, 12), createToonMat(col));
+                puff.position.y = 1.02; puff.scale.set(1.1, 0.92, 1.05); puff.castShadow = true; addSoftOutline(puff, 1.05); g.add(puff);
+            }
+            return g;
+        }
+
+        function buildSnake() {
+            disposeGroup(snakeGroup); bodySegments = []; hoodLeft = hoodRight = rattleGroup = null;
+            const sp = getSpecies(), cols = saveData.colors;
+            const bodyMat = createToonMat(0xffffff, generateSnakeTexture(sp, cols));
+            const bellyMat = createToonMat(cols.belly);
+            headGroup = new THREE.Group();
+            const r = sp.radius;
+            const hLen = sp.id === 'mamba' ? 1.48 : (sp.id === 'viper' ? 1.20 : 1.32);
+            const hW = sp.id === 'viper' ? r * 1.42 : r * 1.28;
+            const hH = sp.id === 'cobra' ? r * 0.82 : r * 0.96;
+
+            const skull = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), bodyMat); skull.scale.set(hW, hH, hLen*0.78); skull.castShadow = true; addSoftOutline(skull, 1.058); headGroup.add(skull);
+            const snout = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), bodyMat); snout.scale.set(hW*0.72, hH*0.65, hLen*0.58); snout.position.set(0, -0.04, hLen*0.54); snout.castShadow = true; addSoftOutline(snout, 1.058); headGroup.add(snout);
+            const jaw = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), bellyMat); jaw.scale.set(hW*0.64, hH*0.34, hLen*0.64); jaw.position.set(0, -hH*0.44, hLen*0.24); addSoftOutline(jaw, 1.05); headGroup.add(jaw);
+
+            const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xF5EFE0 });
+            const pupilMat = new THREE.MeshBasicMaterial({ color: 0x222629 });
+            const shineMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF });
+            [-1, 1].forEach(s => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(r*0.24, 12, 10), eyeWhiteMat); eye.position.set(s*hW*0.66, hH*0.22, hLen*0.36); headGroup.add(eye);
+                const pupil = new THREE.Mesh(new THREE.SphereGeometry(r*0.14, 8, 8), pupilMat); pupil.scale.set(0.45, 1.15, 0.5); pupil.position.set(s*hW*0.78, hH*0.22, hLen*0.46); headGroup.add(pupil);
+                const sh = new THREE.Mesh(new THREE.SphereGeometry(r*0.065, 6, 6), shineMat); sh.position.set(s*hW*0.80, hH*0.31, hLen*0.51); headGroup.add(sh);
+            });
+
+            tongueGroup = new THREE.Group(); const tMat = createToonMat(0xDE6B7C);
+            const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.54), tMat); shaft.position.z = 0.27; tongueGroup.add(shaft);
+            [-1, 1].forEach(s => { const fork = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.035, 0.24), tMat); fork.position.set(s*0.08, 0, 0.58); fork.rotation.y = s*0.42; tongueGroup.add(fork); });
+            tongueGroup.position.set(0, -hH*0.24, hLen*0.86); headGroup.add(tongueGroup);
+
+            if (sp.id === 'cobra') {
+                const hGeo = new THREE.SphereGeometry(1, 14, 10);
+                hoodLeft = new THREE.Mesh(hGeo, bodyMat); hoodLeft.scale.set(0.72, 0.16, 1.06); hoodLeft.position.set(-0.56, -0.02, -0.68); hoodLeft.rotation.y = 0.3; addSoftOutline(hoodLeft, 1.055);
+                hoodRight = new THREE.Mesh(hGeo, bodyMat); hoodRight.scale.set(0.72, 0.16, 1.06); hoodRight.position.set(0.56, -0.02, -0.68); hoodRight.rotation.y = -0.3; addSoftOutline(hoodRight, 1.055);
+                headGroup.add(hoodLeft, hoodRight);
+            }
+            const hAO = createSoftAO(r*1.35); hAO.position.y = -r*0.84; headGroup.add(hAO); snakeGroup.add(headGroup);
+
+            const total = sp.segCount + snakeLengthBonus;
+            for (let i = 0; i < total; i++) {
+                const t = i / Math.max(1, total - 1);
+                const taper = t > 0.72 ? (1 - (t - 0.72)/0.28*0.55) : (1 - t*0.08);
+                const seg = new THREE.Group();
+                const body = new THREE.Mesh(new THREE.SphereGeometry(r*taper, 14, 10), bodyMat); body.scale.set(1.04, 0.88, 1.18); body.castShadow = true; addSoftOutline(body, 1.058); seg.add(body);
+                const ao = createSoftAO(r*taper*1.04); ao.position.y = -r*0.78; seg.add(ao); snakeGroup.add(seg); bodySegments.push(seg);
+            }
+            if (sp.id === 'viper') {
+                rattleGroup = new THREE.Group(); const rMat = createToonMat(0xDEC38C);
+                for (let j = 0; j < 4; j++) { const bead = new THREE.Mesh(new THREE.SphereGeometry(0.19 - j*0.024, 10, 8), rMat); bead.position.z = -j*0.21; addSoftOutline(bead, 1.06); rattleGroup.add(bead); }
+                snakeGroup.add(rattleGroup);
+            }
+            updateSnakeSegments(0);
+        }
+
+        function addGrowthSegment() {
+            snakeLengthBonus++;
+            const sp = getSpecies(), constY = sp.radius * 0.86, mat = bodySegments[0].children[0].material;
+            const seg = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.SphereGeometry(sp.radius*0.48, 12, 8), mat); body.scale.set(1.04, 0.88, 1.18); body.castShadow = true; addSoftOutline(body, 1.058); seg.add(body);
+            const ao = createSoftAO(sp.radius*0.58); ao.position.y = -sp.radius*0.72; seg.add(ao);
+            const prevTail = bodySegments[bodySegments.length - 1];
+            seg.position.set(prevTail.position.x, constY, prevTail.position.z); seg.rotation.copy(prevTail.rotation);
+            snakeGroup.add(seg); bodySegments.push(seg);
+        }
+
+        function initPathHistory(startX, startZ, angle) {
+            const sp = getSpecies(); headPos.set(startX, sp.radius*0.86, startZ); headAngle = angle; headDist = 0; pathNodes = [];
+            const step = 0.2, totalLen = (sp.segCount + snakeLengthBonus + 8) * sp.spacing, count = Math.ceil(totalLen / step);
+            for (let i = 0; i <= count; i++) { const d = -i * step; pathNodes.push({ x: startX + Math.sin(angle)*d, z: startZ + Math.cos(angle)*d, dist: d }); }
+        }
+        function resetSnakePoseForMenu() { initPathHistory(0, 0, 0); updateSnakeSegments(0); }
+        function samplePathAtDist(targetDist, outPos) {
+            if (pathNodes.length === 0) { outPos.x = headPos.x; outPos.z = headPos.z; return; }
+            if (targetDist >= pathNodes[0].dist) { outPos.x = pathNodes[0].x; outPos.z = pathNodes[0].z; return; }
+            for (let i = 0; i < pathNodes.length - 1; i++) {
+                const a = pathNodes[i], b = pathNodes[i + 1];
+                if (targetDist <= a.dist && targetDist >= b.dist) {
+                    const span = a.dist - b.dist, t = span > 1e-6 ? (a.dist - targetDist)/span : 0;
+                    outPos.x = a.x + (b.x - a.x)*t; outPos.z = a.z + (b.z - a.z)*t; return;
+                }
+            }
+            const last = pathNodes[pathNodes.length - 1]; outPos.x = last.x; outPos.z = last.z;
+        }
+        const _tmpSegPos = { x: 0, z: 0 }, _prevSegPos = { x: 0, z: 0 };
+        function updateSnakeSegments(time) {
+            if (!headGroup) return;
+            const sp = getSpecies(), constY = sp.radius * 0.86;
+            headGroup.position.set(headPos.x, constY, headPos.z); headGroup.rotation.set(0, headAngle, 0);
+            if (tongueGroup) {
+                const cycle = time % 4.5; tongueGroup.visible = cycle > 3.9;
+                if (tongueGroup.visible) tongueGroup.scale.z = 0.4 + Math.sin(((cycle - 3.9)/0.6)*Math.PI)*0.65;
+            }
+            _prevSegPos.x = headPos.x; _prevSegPos.z = headPos.z;
+            for (let i = 0; i < bodySegments.length; i++) {
+                samplePathAtDist(headDist - (i + 1)*sp.spacing, _tmpSegPos);
+                const seg = bodySegments[i]; seg.position.set(_tmpSegPos.x, constY, _tmpSegPos.z);
+                const dx = _prevSegPos.x - _tmpSegPos.x, dz = _prevSegPos.z - _tmpSegPos.z;
+                if (dx*dx + dz*dz > 1e-6) seg.rotation.set(0, Math.atan2(dx, dz), 0);
+                _prevSegPos.x = _tmpSegPos.x; _prevSegPos.z = _tmpSegPos.z;
+            }
+            if (rattleGroup && bodySegments.length > 0) {
+                const tail = bodySegments[bodySegments.length - 1]; rattleGroup.position.copy(tail.position); rattleGroup.rotation.set(0, tail.rotation.y, 0);
+            }
+        }
+
+        function createFoodMeshes() {
+            foodGroup = new THREE.Group();
+            foodApple = new THREE.Group();
+            const aBody = new THREE.Mesh(new THREE.SphereGeometry(0.64, 16, 12), createToonMat(0xE65C55)); aBody.scale.set(1.06, 0.94, 1.06); aBody.castShadow = true; addSoftOutline(aBody, 1.055); foodApple.add(aBody);
+            const aStem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.4, 8), createToonMat(0x70513A)); aStem.position.set(0, 0.62, 0); aStem.rotation.z = 0.2; foodApple.add(aStem);
+            const aLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), createToonMat(0x47A866)); aLeaf.scale.set(1.25, 0.3, 0.7); aLeaf.position.set(0.22, 0.68, 0); aLeaf.rotation.z = 0.4; addSoftOutline(aLeaf, 1.05); foodApple.add(aLeaf);
+            foodGroup.add(foodApple);
+
+            foodBerry = new THREE.Group();
+            const bBody = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), createToonMat(0x9E4B8E)); bBody.castShadow = true; addSoftOutline(bBody, 1.055); foodBerry.add(bBody);
+            const bLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), createToonMat(0x52B370)); bLeaf.scale.set(1.2, 0.3, 0.7); bLeaf.position.set(0.18, 0.62, 0); bLeaf.rotation.z = 0.4; addSoftOutline(bLeaf, 1.05); foodBerry.add(bLeaf);
+            foodBerry.visible = false; foodGroup.add(foodBerry);
+
+            foodStar = new THREE.Group();
+            const sMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.70, 0), createToonMat(0xF5C242)); sMesh.castShadow = true; addSoftOutline(sMesh, 1.055); foodStar.add(sMesh);
+            foodStar.visible = false; foodGroup.add(foodStar);
+
+            foodAO = createSoftAO(0.9); foodAO.position.y = -0.70; foodGroup.add(foodAO);
+            foodGroup.position.copy(foodPos); scene.add(foodGroup);
+        }
+
+        function placeFood() {
+            const roll = Math.random();
+            foodType = roll < 0.24 ? 'star' : (roll < 0.60 ? 'berry' : 'apple');
+            foodApple.visible = (foodType === 'apple'); foodBerry.visible = (foodType === 'berry'); foodStar.visible = (foodType === 'star');
+            for (let a = 0; a < 160; a++) {
+                const x = (Math.random()-0.5)*(ARENA_SIZE-5.5), z = (Math.random()-0.5)*(ARENA_SIZE-5.5);
+                if (Math.hypot(x-headPos.x, z-headPos.z) < 4.5) continue;
+                if (obstacles.some(o => Math.hypot(o.x-x, o.z-z) < o.r + 1.9)) continue;
+                if (bodySegments.some(s => Math.hypot(s.position.x-x, s.position.z-z) < 2.2)) continue;
+                foodPos.set(x, 0.72, z); foodGroup.position.copy(foodPos); return;
+            }
+            foodPos.set(7, 0.72, 7); foodGroup.position.copy(foodPos);
+        }
+
+        function spawnSoftBurst(pos, isGold) {
+            const cnt = isGold ? 12 : 8, geo = new THREE.SphereGeometry(0.15, 8, 6);
+            for (let i = 0; i < cnt; i++) {
+                const col = isGold ? (i%2 ? 0xF5C242 : 0xF7E8B5) : (i%2 ? 0xE67E73 : 0xF2D179);
+                const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 }));
+                m.position.copy(pos);
+                const ang = Math.random()*Math.PI*2, spd = 2.0 + Math.random()*2.8;
+                burstParticles.push({ mesh: m, vx: Math.cos(ang)*spd, vy: 2.0+Math.random()*2.6, vz: Math.sin(ang)*spd, life: 1.0 });
+                scene.add(m);
+            }
+        }
+
+        const getSteerInput = () => {
+            let v = 0;
+            if (keys.left || touchSteer.left) v += 1;
+            if (keys.right || touchSteer.right) v -= 1;
+            if (Math.abs(touchSteer.joyX) > 0.08) v = -touchSteer.joyX;
+            return Math.max(-1, Math.min(1, v));
+        };
+        const getBoostInput = () => keys.shift || (keys.up && !isFixedCamActive()) || touchSteer.boost;
+
+        function clearTouchInputs() {
+            touchSteer.left = touchSteer.right = touchSteer.up = touchSteer.down = touchSteer.boost = false;
+            touchSteer.joyX = 0; touchSteer.joyY = 0; joystickPointerId = null; activePointers.clear();
+            ['touch-left','touch-right','touch-boost','dpad-up','dpad-down','dpad-left','dpad-right'].forEach(id => {
+                const el = document.getElementById(id); if (el) el.classList.remove('pressed');
+            });
+            document.getElementById('joystick-knob').style.transform = 'translate(0px, 0px)';
+        }
+        function applyTouchVisibility() {
+            const show = saveData.touchVisibility === 'show' || (saveData.touchVisibility === 'auto' && isTouchDevice);
+            document.getElementById('touch-controls').classList.toggle('hidden', !show);
+            const joy = saveData.touchMode === 'joystick', fixed = isFixedCamActive();
+            document.getElementById('touch-buttons-wrap').classList.toggle('hidden', joy || fixed);
+            document.getElementById('touch-dpad-wrap').classList.toggle('hidden', joy || !fixed);
+            document.getElementById('joystick-wrap').classList.toggle('hidden', !joy);
+        }
+
+        function updateHud() {
+            const lvl = getLevel();
+            document.getElementById('hud-score').textContent = score;
+            document.getElementById('hud-best').textContent = saveData.levelHighScores[lvl.id] || 0;
+            document.getElementById('hud-level-badge').textContent = `Lv.${lvl.id} ${lvl.short}`;
+            const spdBadge = document.getElementById('hud-speed-badge');
+            if (spdBadge) {
+                const boosting = mode === 'playing' && getBoostInput() && energy > 1;
+                spdBadge.textContent = `${lvl.speedMult.toFixed(2)}x${boosting ? '⚡' : ''}`;
+                spdBadge.style.background = boosting ? '#F2D179' : '#D9EFE2';
+                spdBadge.style.color = boosting ? '#453219' : '#2E7D52';
+            }
+            document.getElementById('hud-cam-label').textContent = CAM_MODES[camModeIdx].label;
+            const nextId = lvl.id + 1, lbl = document.getElementById('hud-unlock-label'), bar = document.getElementById('hud-unlock-bar');
+            if (nextId > LEVELS.length) { lbl.textContent = 'Semua Level Terbuka'; bar.style.width = '100%'; }
+            else if (saveData.unlockedLevel >= nextId) { lbl.textContent = `Lv.${nextId} Sudah Terbuka`; bar.style.width = '100%'; }
+            else { lbl.textContent = `Target Lv.${nextId}: ${Math.min(score, UNLOCK_TARGET)}/${UNLOCK_TARGET}`; bar.style.width = `${Math.min(100, (score/UNLOCK_TARGET)*100)}%`; }
+            const cb = document.getElementById('hud-combo-badge');
+            if (combo >= 2 && comboTimer > 0) { cb.classList.remove('hidden'); cb.textContent = `Combo x${combo}`; } else cb.classList.add('hidden');
+            document.getElementById('hud-boost-bar').style.width = `${Math.max(0, Math.min(100, energy))}%`;
+        }
+
+        function checkUnlock() {
+            const lvl = getLevel(), nextId = lvl.id + 1;
+            if (nextId <= LEVELS.length && saveData.unlockedLevel < nextId && score >= UNLOCK_TARGET) {
+                saveData.unlockedLevel = nextId; persistSave(); sfxUnlock(); haptic(30);
+                if (nextId === 5) { showSoftPopup('Lv.5 & Kamera Tetap Terbuka!', '#F2D179', '#453219', 50, 30); showToast('Level 5 & Kamera Tetap Terbuka! 🎥', true, nextId); }
+                else { showSoftPopup(`Level ${nextId} Terbuka!`, '#F2D179', '#453219', 50, 30); showToast(`Level ${nextId} (${LEVELS[nextId-1].name}) terbuka!`, true, nextId); }
+                spawnSoftBurst(headPos, true); renderMenuUI();
+            }
+        }
+
+        function startGame() {
+            unlockAudio(); sfxClick(); haptic(12);
+            score = 0; energy = 100; combo = 0; comboTimer = 0; snakeLengthBonus = 0;
+            clearTouchInputs(); clearBurstParticles();
+            keys.left = keys.right = keys.up = keys.down = keys.shift = false;
+            document.getElementById('menu-overlay').classList.add('hidden');
+            document.getElementById('state-overlay').classList.add('hidden');
+            document.getElementById('game-hud').classList.remove('hidden');
+            applyTouchVisibility();
+            buildLevel(getLevel()); buildSnake(); initPathHistory(0, 0, 0);
+            currentLookTarget.set(0, 0.5, 2.5); placeFood(); updateSnakeSegments(0); updateHud();
+            const lvlStart = getLevel();
+            showSoftPopup(`Lv.${lvlStart.id} ${lvlStart.short} • ${lvlStart.speedMult.toFixed(2)}x`, '#D9EFE2', '#2E7D52', 50, 24);
+            mode = 'countdown'; countdownVal = 3; countdownTimer = 0.50;
+            document.getElementById('countdown-overlay').classList.remove('hidden');
+            document.getElementById('countdown-text').textContent = '3'; sfxCountdown(false);
+        }
+
+        function togglePause(force = false) {
+            if (mode === 'playing') { mode = 'paused'; clearTouchInputs(); showStateModal('Dijeda', 'Istirahat sebentar', 'Lanjutkan', false, true); }
+            else if (mode === 'paused' && !force) { mode = 'playing'; document.getElementById('state-overlay').classList.add('hidden'); }
+        }
+
+        function triggerGameOver(reason) {
+            mode = 'gameover'; clearTouchInputs(); sfxBonk(); haptic(36);
+            showSoftPopup('Bonk!', '#E8917D', '#3d1c16', 50, 35); spawnSoftBurst(headPos, false);
+            const lvl = getLevel();
+            if (score > (saveData.levelHighScores[lvl.id] || 0)) { saveData.levelHighScores[lvl.id] = score; persistSave(); }
+            updateHud();
+            const canNext = lvl.id < LEVELS.length && saveData.unlockedLevel >= lvl.id + 1;
+            setTimeout(() => { if (mode === 'gameover') showStateModal('Selesai', reason, 'Main Lagi', canNext, false); }, 260);
+        }
+
+        function showStateModal(title, subtitle, primaryText, showNext, isPause) {
+            const lvl = getLevel();
+            document.getElementById('state-title').textContent = title;
+            document.getElementById('state-subtitle').textContent = subtitle;
+            document.getElementById('state-score').textContent = score;
+            document.getElementById('state-best').textContent = saveData.levelHighScores[lvl.id] || 0;
+            document.getElementById('btn-state-primary').textContent = primaryText;
+            const pct = Math.min(100, Math.round((score / UNLOCK_TARGET) * 100));
+            document.getElementById('state-progress-label').textContent = lvl.id < LEVELS.length ? `Progres Lv.${lvl.id + 1}: ${Math.min(score, UNLOCK_TARGET)}/${UNLOCK_TARGET}` : 'Semua level sudah terbuka';
+            document.getElementById('state-progress-pct').textContent = lvl.id < LEVELS.length ? `${pct}%` : '100%';
+            document.getElementById('state-progress-bar').style.width = lvl.id < LEVELS.length ? `${pct}%` : '100%';
+            document.getElementById('pause-quick-toggles').classList.toggle('hidden', !isPause);
+            document.getElementById('btn-state-restart-pause').classList.toggle('hidden', !isPause);
+            const nb = document.getElementById('btn-state-next');
+            if (showNext && !isPause) { nb.classList.remove('hidden'); nb.textContent = `Level Berikutnya (Lv.${lvl.id + 1})`; } else nb.classList.add('hidden');
+            document.getElementById('state-overlay').classList.remove('hidden');
+        }
+
+        function returnToMenu() {
+            sfxClick(); mode = 'menu'; snakeLengthBonus = 0; clearTouchInputs(); clearBurstParticles();
+            document.getElementById('game-hud').classList.add('hidden');
+            document.getElementById('state-overlay').classList.add('hidden');
+            document.getElementById('countdown-overlay').classList.add('hidden');
+            document.getElementById('menu-overlay').classList.remove('hidden');
+            buildLevel(getLevel()); buildSnake(); resetSnakePoseForMenu(); renderMenuUI();
+        }
+
+        let prevTime = 0;
+        const _desiredCamPos = new THREE.Vector3(), _desiredLookAt = new THREE.Vector3();
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = prevTime ? Math.min((now - prevTime) / 1000, 0.05) : 0.016;
+            prevTime = now; animTime += dt;
+            for (const c of clouds) { c.position.x += c.userData.speed * dt; if (c.position.x > 62) c.position.x = -62; }
+            if (foodGroup) { foodGroup.position.y = foodPos.y; foodApple.rotation.y += dt*1.1; foodBerry.rotation.y += dt*1.1; foodStar.rotation.y += dt*1.8; }
+            for (const p of envParticles) {
+                if (p.type === 'snow' || p.type === 'petals') { p.mesh.position.y -= p.speed*dt; if (p.mesh.position.y < 0.2) p.mesh.position.y = 9.0; }
+                else p.mesh.position.y = p.baseY + Math.sin(animTime*1.2 + p.phase)*0.55;
+            }
+            for (let i = burstParticles.length - 1; i >= 0; i--) {
+                const p = burstParticles[i]; p.life -= dt * 2.0;
+                if (p.life <= 0) { scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); burstParticles.splice(i, 1); }
+                else { p.vy -= 8.0*dt; p.mesh.position.x += p.vx*dt; p.mesh.position.y += p.vy*dt; p.mesh.position.z += p.vz*dt; p.mesh.material.opacity = p.life; p.mesh.scale.setScalar(Math.max(0.1, p.life)); }
+            }
+            if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
+            const camAlpha = 1 - Math.exp(-7.5 * dt);
+
+            if (mode === 'menu') {
+                orbitAngle += dt * 0.18;
+                const portrait = window.innerWidth < window.innerHeight, dist = portrait ? 8.6 : 7.4;
+                _desiredCamPos.set(Math.sin(orbitAngle)*dist, portrait ? 3.5 : 3.2, Math.cos(orbitAngle)*dist + 0.6);
+                _desiredLookAt.set(portrait ? 0 : -1.35, portrait ? -0.9 : 0.65, -1.0);
+                camera.position.lerp(_desiredCamPos, camAlpha); currentLookTarget.lerp(_desiredLookAt, camAlpha); camera.lookAt(currentLookTarget);
+                updateSnakeSegments(animTime);
+            } else if (mode === 'countdown') {
+                countdownTimer -= dt; const cdEl = document.getElementById('countdown-text');
+                if (countdownTimer <= 0) {
+                    countdownVal--;
+                    if (countdownVal > 0) { cdEl.textContent = String(countdownVal); countdownTimer = 0.50; sfxCountdown(false); }
+                    else if (countdownVal === 0) { cdEl.textContent = 'Mulai!'; countdownTimer = 0.40; sfxCountdown(true); }
+                    else { document.getElementById('countdown-overlay').classList.add('hidden'); mode = 'playing'; }
+                }
+                if (isFixedCamActive()) computeFixedCamPose(_desiredCamPos, _desiredLookAt);
+                else { const cm = CAM_MODES[camModeIdx]; _desiredCamPos.set(headPos.x, headPos.y+cm.height, headPos.z-cm.dist); _desiredLookAt.set(headPos.x, headPos.y+0.3, headPos.z+cm.lookAhead); }
+                camera.position.lerp(_desiredCamPos, camAlpha); currentLookTarget.lerp(_desiredLookAt, camAlpha); camera.lookAt(currentLookTarget);
+                updateSnakeSegments(animTime);
+            } else if (mode === 'playing') {
+                const sp = getSpecies(), lvl = getLevel();
+                if (isFixedCamActive()) {
+                    let tx = 0, tz = 0;
+                    if (keys.left || touchSteer.left) tx -= 1; if (keys.right || touchSteer.right) tx += 1;
+                    if (keys.up || touchSteer.up) tz -= 1; if (keys.down || touchSteer.down) tz += 1;
+                    if (Math.hypot(touchSteer.joyX, touchSteer.joyY) > 0.18) { tx = touchSteer.joyX; tz = touchSteer.joyY; }
+                    const mag = Math.hypot(tx, tz);
+                    if (mag > 0.1) {
+                        tx /= mag; tz /= mag;
+                        const dot = Math.sin(headAngle)*tx + Math.cos(headAngle)*tz;
+                        if (dot > -0.75) {
+                            const targetAng = Math.atan2(tx, tz); let diff = targetAng - headAngle;
+                            while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+                            const maxStep = Math.max(8.5, lvl.turnRate * 3.0) * dt;
+                            headAngle += Math.max(-maxStep, Math.min(maxStep, diff));
+                        }
+                    }
+                } else headAngle += getSteerInput() * (lvl.turnRate * sp.turnMult) * dt;
+
+                const wantsBoost = getBoostInput() && energy > 1;
+                energy = wantsBoost ? Math.max(0, energy - dt*30) : Math.min(100, energy + dt*22);
+                const speed = wantsBoost ? lvl.baseSpeed * 1.48 : lvl.baseSpeed;
+                const moveDist = speed * dt;
+                headPos.x += Math.sin(headAngle)*moveDist; headPos.z += Math.cos(headAngle)*moveDist; headDist += moveDist;
+
+                if (pathNodes.length < 2) pathNodes.unshift({ x: headPos.x, z: headPos.z, dist: headDist });
+                else if (headDist - pathNodes[1].dist >= 0.08) pathNodes.unshift({ x: headPos.x, z: headPos.z, dist: headDist });
+                else { pathNodes[0].x = headPos.x; pathNodes[0].z = headPos.z; pathNodes[0].dist = headDist; }
+                const minKeepDist = headDist - (bodySegments.length + 5)*sp.spacing - 2.0;
+                while (pathNodes.length > 2 && pathNodes[pathNodes.length - 2].dist < minKeepDist) pathNodes.pop();
+
+                updateSnakeSegments(animTime);
+                const bound = ARENA_HALF - sp.radius*0.85;
+                if (Math.abs(headPos.x) > bound || Math.abs(headPos.z) > bound) triggerGameOver('Menyentuh pagar arena');
+                if (mode === 'playing') for (const o of obstacles) if (Math.hypot(headPos.x-o.x, headPos.z-o.z) < o.r + sp.radius*0.60) { triggerGameOver('Menyentuh hiasan arena'); break; }
+                if (mode === 'playing' && bodySegments.length > 10) for (let i = 8; i < bodySegments.length; i++) { const s = bodySegments[i].position; if (Math.hypot(headPos.x-s.x, headPos.z-s.z) < sp.radius*0.94) { triggerGameOver('Menyentuh tubuh sendiri'); break; } }
+                if (mode === 'playing' && Math.hypot(headPos.x-foodPos.x, headPos.z-foodPos.z) < 1.45 + sp.eatBonus) {
+                    combo = comboTimer > 0 ? Math.min(5, combo + 1) : 1; comboTimer = 4.4;
+                    const isGold = foodType === 'star', pts = (isGold ? 30 : 10) + sp.bonusScore + lvl.bonus;
+                    score += pts;
+                    if (score > (saveData.levelHighScores[lvl.id] || 0)) { saveData.levelHighScores[lvl.id] = score; persistSave(); }
+                    sfxEat(isGold, combo); haptic(isGold ? 18 : 10); spawnSoftBurst(foodPos, isGold);
+                    showSoftPopup(isGold ? `Bintang! +${pts}` : (combo >= 2 ? `Combo +${pts}` : `+${pts}`), isGold ? '#F2D179' : '#E8917D', '#2e3438', 50 + (Math.random()-0.5)*10, 38);
+                    addGrowthSegment(); if (isGold) energy = Math.min(100, energy + 42);
+                    placeFood(); checkUnlock();
+                }
+
+                if (isFixedCamActive()) computeFixedCamPose(_desiredCamPos, _desiredLookAt);
+                else {
+                    const cm = CAM_MODES[camModeIdx], pull = wantsBoost ? 1.0 : 0;
+                    _desiredCamPos.set(headPos.x - Math.sin(headAngle)*(cm.dist+pull), headPos.y+cm.height, headPos.z - Math.cos(headAngle)*(cm.dist+pull));
+                    _desiredLookAt.set(headPos.x + Math.sin(headAngle)*cm.lookAhead, headPos.y+0.3, headPos.z + Math.cos(headAngle)*cm.lookAhead);
+                }
+                camera.position.lerp(_desiredCamPos, camAlpha); currentLookTarget.lerp(_desiredLookAt, camAlpha); camera.lookAt(currentLookTarget);
+                updateHud();
+            }
+            renderer.render(scene, camera);
+        }
+
+        function renderMenuUI() {
+            const lvl = getLevel(), sp = getSpecies();
+            const preset = COLOR_PRESETS.find(p => p.primary.toLowerCase() === saveData.colors.primary.toLowerCase() && p.accent.toLowerCase() === saveData.colors.accent.toLowerCase());
+            document.getElementById('menu-subtitle').textContent = `${sp.name} • ${preset ? preset.name : 'Kustom'} • Lv.${lvl.id} ${lvl.name}`;
+            document.getElementById('unlocked-counter').textContent = `${saveData.unlockedLevel}/12`;
+
+            const grid = document.getElementById('level-grid'); grid.innerHTML = '';
+            LEVELS.forEach(item => {
+                const unlocked = item.id <= saveData.unlockedLevel, selected = item.id === saveData.selectedLevel;
+                const best = saveData.levelHighScores[item.id] || 0, pct = Math.min(100, (best/UNLOCK_TARGET)*100);
+                const btn = document.createElement('button');
+                btn.className = `soft-btn rounded-2xl p-2 text-left min-h-[72px] flex flex-col justify-between ${selected ? 'bg-[#F2D179]' : (unlocked ? 'bg-white/80' : 'bg-white/45 opacity-70')}`;
+                btn.innerHTML = `<div class="flex items-center justify-between"><span class="w-3.5 h-3.5 rounded-full border border-white" style="background:${item.uiColor}"></span><span class="text-[10px] font-bold text-[#444e56]">${unlocked ? `Lv.${item.id}` : 'Terkunci'}</span></div><p class="font-bold text-[11px] text-[#2e3438] leading-tight truncate mt-1">${item.short}</p><p class="text-[9px] font-bold text-[#2E7D52] leading-tight">${item.speedMult.toFixed(2)}x${item.id === 5 ? ' • 🎥' : ''}</p><div class="mt-1"><div class="flex justify-between text-[9px] font-bold text-[#5a626a]"><span>${unlocked ? 'Best' : 'Skor'}</span><span>${best}</span></div><div class="w-full h-1.5 bg-black/10 rounded-full overflow-hidden mt-0.5"><div class="h-full rounded-full" style="width:${pct}%; background:#3D9963;"></div></div></div>`;
+                btn.addEventListener('click', () => {
+                    sfxClick(); if (!unlocked) { showToast(`Capai skor 200 di Level ${item.id-1} untuk membuka Lv.${item.id}`); return; }
+                    haptic(8); saveData.selectedLevel = item.id; persistSave(); buildLevel(getLevel()); renderMenuUI();
+                });
+                grid.appendChild(btn);
+            });
+
+            const spList = document.getElementById('species-list'); spList.innerHTML = '';
+            SPECIES.forEach(item => {
+                const sel = item.id === saveData.selectedSpecies;
+                const btn = document.createElement('button');
+                btn.className = `soft-btn w-full rounded-2xl px-3.5 py-2.5 min-h-[46px] flex items-center justify-between text-left ${sel ? 'bg-[#D9EFE2]' : 'bg-white/75'}`;
+                btn.innerHTML = `<div><p class="font-bold text-xs text-[#2e3438]">${item.name}</p><p class="text-[10px] font-semibold text-[#5a626a]">${item.trait}</p></div>${sel ? '<span class="px-2.5 py-0.5 rounded-full bg-[#3D9963] text-white text-[10px] font-bold">Dipakai</span>' : ''}`;
+                btn.addEventListener('click', () => { sfxClick(); haptic(8); saveData.selectedSpecies = item.id; persistSave(); buildSnake(); resetSnakePoseForMenu(); renderMenuUI(); });
+                spList.appendChild(btn);
+            });
+
+            const cp = document.getElementById('color-presets'); cp.innerHTML = '';
+            COLOR_PRESETS.forEach(p => {
+                const sel = p.primary.toLowerCase() === saveData.colors.primary.toLowerCase() && p.accent.toLowerCase() === saveData.colors.accent.toLowerCase();
+                const btn = document.createElement('button');
+                btn.className = `soft-btn rounded-full px-2.5 py-2 min-h-[44px] flex items-center gap-2 ${sel ? 'bg-[#F2D179]' : 'bg-white/75'}`;
+                btn.innerHTML = `<span class="w-5 h-5 rounded-full border border-white shrink-0" style="background:linear-gradient(135deg,${p.primary} 50%,${p.accent} 50%)"></span><span class="text-[11px] font-bold text-[#2e3438] truncate">${p.name}</span>`;
+                btn.addEventListener('click', () => { sfxClick(); haptic(8); saveData.colors = { primary: p.primary, belly: p.belly, accent: p.accent }; persistSave(); buildSnake(); renderMenuUI(); });
+                cp.appendChild(btn);
+            });
+
+            document.getElementById('picker-primary').value = saveData.colors.primary;
+            document.getElementById('picker-belly').value = saveData.colors.belly;
+            document.getElementById('picker-accent').value = saveData.colors.accent;
+            document.getElementById('set-ctrl-buttons').style.background = saveData.touchMode === 'buttons' ? '#3D9963' : 'rgba(255,255,255,0.8)';
+            document.getElementById('set-ctrl-buttons').style.color = saveData.touchMode === 'buttons' ? '#fff' : '#2e3438';
+            document.getElementById('set-ctrl-joystick').style.background = saveData.touchMode === 'joystick' ? '#3D9963' : 'rgba(255,255,255,0.8)';
+            document.getElementById('set-ctrl-joystick').style.color = saveData.touchMode === 'joystick' ? '#fff' : '#2e3438';
+            document.querySelectorAll('.cam-opt-btn').forEach(b => {
+                const idx = Number(b.dataset.camidx), locked = idx === 3 && !isFixedCamUnlocked();
+                if (idx === 3) b.textContent = locked ? 'Tetap 🔒 Lv.5' : 'Tetap';
+                const on = camModeIdx === idx;
+                b.style.background = on ? '#3D9963' : (locked ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.8)');
+                b.style.color = on ? '#fff' : '#2e3438'; b.style.opacity = locked ? '0.72' : '1';
+            });
+            document.querySelectorAll('.touchvis-btn').forEach(b => { const on = saveData.touchVisibility === b.dataset.touchvis; b.style.background = on ? '#3D9963' : 'rgba(255,255,255,0.8)'; b.style.color = on ? '#fff' : '#2e3438'; });
+            document.querySelectorAll('.gfx-btn').forEach(b => { const on = saveData.graphics === b.dataset.gfx; b.style.background = on ? '#5BA3C7' : 'rgba(255,255,255,0.8)'; b.style.color = on ? '#fff' : '#2e3438'; });
+            const hb = document.getElementById('btn-toggle-haptic'); hb.textContent = `Getar: ${saveData.haptic ? 'Aktif' : 'Mati'}`; hb.style.background = saveData.haptic ? '#D9EFE2' : 'rgba(255,255,255,0.8)';
+            const sb = document.getElementById('btn-toggle-sound-set'); sb.textContent = `Suara: ${!saveData.muted ? 'Aktif' : 'Mati'}`; sb.style.background = !saveData.muted ? '#D9EFE2' : 'rgba(255,255,255,0.8)';
+            document.querySelectorAll('.icon-sound-on').forEach(e => e.classList.toggle('hidden', saveData.muted));
+            document.querySelectorAll('.icon-sound-off').forEach(e => e.classList.toggle('hidden', !saveData.muted));
+        }
+
+        function bindEvents() {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    sfxClick();
+                    document.querySelectorAll('.tab-btn').forEach(b => { b.className = 'tab-btn min-h-[40px] rounded-full text-[11px] sm:text-xs font-bold transition text-[#444e56]'; });
+                    btn.className = 'tab-btn min-h-[40px] rounded-full text-[11px] sm:text-xs font-bold transition bg-[#3D9963] text-white shadow-sm';
+                    document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+                    document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+                });
+            });
+            ['primary','belly','accent'].forEach(k => {
+                document.getElementById(`picker-${k}`).addEventListener('input', e => { saveData.colors[k] = e.target.value; persistSave(); buildSnake(); renderMenuUI(); });
+            });
+            document.getElementById('set-ctrl-buttons').addEventListener('click', () => { sfxClick(); saveData.touchMode = 'buttons'; persistSave(); applyTouchVisibility(); renderMenuUI(); });
+            document.getElementById('set-ctrl-joystick').addEventListener('click', () => { sfxClick(); saveData.touchMode = 'joystick'; persistSave(); applyTouchVisibility(); renderMenuUI(); });
+            document.querySelectorAll('.touchvis-btn').forEach(b => b.addEventListener('click', () => { sfxClick(); saveData.touchVisibility = b.dataset.touchvis; persistSave(); applyTouchVisibility(); renderMenuUI(); }));
+            document.querySelectorAll('.gfx-btn').forEach(b => b.addEventListener('click', () => { sfxClick(); saveData.graphics = b.dataset.gfx; persistSave(); applyGraphicsQuality(); buildLevel(getLevel()); renderMenuUI(); }));
+            document.getElementById('btn-toggle-haptic').addEventListener('click', () => { saveData.haptic = !saveData.haptic; if (saveData.haptic) haptic(14); persistSave(); renderMenuUI(); });
+
+            let resetArmed = false, resetTimer = null;
+            const resetBtn = document.getElementById('btn-reset-progress');
+            resetBtn.addEventListener('click', () => {
+                if (!resetArmed) {
+                    sfxClick(); resetArmed = true; resetBtn.textContent = 'Yakin?'; resetBtn.style.background = '#B5382A';
+                    clearTimeout(resetTimer); resetTimer = setTimeout(() => { resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.style.background = '#E07A6B'; }, 3500);
+                    return;
+                }
+                clearTimeout(resetTimer); resetArmed = false; resetBtn.textContent = 'Reset'; resetBtn.style.background = '#E07A6B';
+                sfxClick(); haptic(24); saveData = defaultSave(); camModeIdx = saveData.camMode; snakeLengthBonus = 0; score = 0;
+                persistSave(); applyGraphicsQuality(); updateCameraProjection(); applyTouchVisibility();
+                buildLevel(getLevel()); buildSnake(); resetSnakePoseForMenu(); renderMenuUI();
+                showToast('Progres & pengaturan berhasil direset!');
+            });
+
+            const toggleMute = () => { saveData.muted = !saveData.muted; persistSave(); renderMenuUI(); if (!saveData.muted) sfxClick(); };
+            document.getElementById('btn-mute').addEventListener('click', toggleMute);
+            document.getElementById('btn-mute-menu').addEventListener('click', toggleMute);
+            document.getElementById('btn-toggle-sound-set').addEventListener('click', toggleMute);
+
+            const setCamMode = (idx) => {
+                if (idx === 3 && !isFixedCamUnlocked()) { showToast('Kamera Tetap terbuka saat mencapai Level 5! Raih skor 200 di Level 4.'); return; }
+                sfxClick(); camModeIdx = idx; saveData.camMode = camModeIdx; persistSave();
+                document.getElementById('hud-cam-label').textContent = CAM_MODES[camModeIdx].label;
+                updateCameraProjection(); applyTouchVisibility(); renderMenuUI();
+                if (idx === 3 && mode === 'playing') showSoftPopup('Kamera Tetap • Kontrol 4-Arah Layar', '#D9EFE2', '#2E7D52', 50, 26);
+            };
+            document.querySelectorAll('.cam-opt-btn').forEach(b => b.addEventListener('click', () => setCamMode(Number(b.dataset.camidx))));
+            const cycleCam = () => { let next = (camModeIdx + 1) % CAM_MODES.length; if (next === 3 && !isFixedCamUnlocked()) next = 0; setCamMode(next); };
+            document.getElementById('btn-cam').addEventListener('click', cycleCam);
+
+            document.getElementById('btn-play-game').addEventListener('click', startGame);
+            document.getElementById('btn-pause').addEventListener('click', () => togglePause(false));
+            document.getElementById('btn-state-menu').addEventListener('click', returnToMenu);
+            document.getElementById('btn-state-restart-pause').addEventListener('click', startGame);
+            document.getElementById('btn-state-primary').addEventListener('click', () => mode === 'paused' ? togglePause(false) : startGame());
+            document.getElementById('btn-state-next').addEventListener('click', () => { saveData.selectedLevel = Math.min(LEVELS.length, saveData.selectedLevel + 1); persistSave(); startGame(); });
+            document.getElementById('pq-cam').addEventListener('click', cycleCam);
+            document.getElementById('pq-sound').addEventListener('click', toggleMute);
+            document.getElementById('pq-ctrl').addEventListener('click', () => {
+                saveData.touchMode = saveData.touchMode === 'buttons' ? 'joystick' : 'buttons';
+                persistSave(); applyTouchVisibility(); renderMenuUI();
+                showToast(`Kontrol: ${saveData.touchMode === 'buttons' ? 'Tombol' : 'Joystick Virtual'}`);
+            });
+
+            document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'playing') togglePause(true); });
+            window.addEventListener('blur', () => { if (mode === 'playing') togglePause(true); });
+            window.addEventListener('keydown', e => {
+                if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code) && (mode === 'playing' || mode === 'paused')) e.preventDefault();
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+                if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+                if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+                if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.shift = true;
+                if (e.repeat) return;
+                if (e.code === 'KeyC' && (mode === 'playing' || mode === 'paused')) cycleCam();
+                if (e.code === 'KeyM') toggleMute();
+                if ((e.code === 'Space' || e.code === 'KeyP' || e.code === 'Escape') && (mode === 'playing' || mode === 'paused')) togglePause(false);
+                if (e.code === 'KeyR' && mode === 'gameover') startGame();
+            });
+            window.addEventListener('keyup', e => {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+                if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+                if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+                if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.shift = false;
+            });
+
+            const bindBtn = (id, key) => {
+                const el = document.getElementById(id);
+                el.addEventListener('pointerdown', e => {
+                    e.preventDefault(); unlockAudio(); el.setPointerCapture?.(e.pointerId);
+                    activePointers.set(e.pointerId, key); touchSteer[key] = true; el.classList.add('pressed'); haptic(8);
+                });
+                const rel = e => {
+                    if (activePointers.get(e.pointerId) === key) {
+                        activePointers.delete(e.pointerId); let held = false;
+                        for (const v of activePointers.values()) if (v === key) held = true;
+                        if (!held) { touchSteer[key] = false; el.classList.remove('pressed'); }
+                    }
+                };
+                el.addEventListener('pointerup', rel); el.addEventListener('pointercancel', rel); el.addEventListener('lostpointercapture', rel);
+            };
+            bindBtn('touch-left', 'left'); bindBtn('touch-right', 'right'); bindBtn('touch-boost', 'boost');
+            bindBtn('dpad-up', 'up'); bindBtn('dpad-down', 'down'); bindBtn('dpad-left', 'left'); bindBtn('dpad-right', 'right');
+
+            const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob'), maxR = 38;
+            joyZone.addEventListener('pointerdown', e => {
+                e.preventDefault(); unlockAudio(); if (joystickPointerId !== null) return;
+                joystickPointerId = e.pointerId; joyZone.setPointerCapture?.(e.pointerId);
+                const rect = joyZone.getBoundingClientRect();
+                joystickOrigin = { x: rect.left + rect.width/2, y: rect.top + rect.height/2 }; haptic(8);
+            });
+            joyZone.addEventListener('pointermove', e => {
+                if (e.pointerId !== joystickPointerId) return;
+                const dx = Math.max(-maxR, Math.min(maxR, e.clientX - joystickOrigin.x));
+                const dy = Math.max(-maxR, Math.min(maxR, e.clientY - joystickOrigin.y));
+                touchSteer.joyX = dx / maxR; touchSteer.joyY = dy / maxR;
+                joyKnob.style.transform = `translate(${dx}px, ${isFixedCamActive() ? dy : 0}px)`;
+            });
+            const endJoy = e => { if (e.pointerId === joystickPointerId) { joystickPointerId = null; touchSteer.joyX = 0; touchSteer.joyY = 0; joyKnob.style.transform = 'translate(0px, 0px)'; } };
+            joyZone.addEventListener('pointerup', endJoy); joyZone.addEventListener('pointercancel', endJoy); joyZone.addEventListener('lostpointercapture', endJoy);
+        }
+
+        window.onload = () => { initThree(); bindEvents(); applyTouchVisibility(); renderMenuUI(); requestAnimationFrame(animate); };
+    </script>
+</body>
+</html>
