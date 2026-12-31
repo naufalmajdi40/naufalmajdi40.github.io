@@ -17,14 +17,19 @@
     #boostBar div { height: 100%; width: 100%; background: linear-gradient(90deg, #00d2ff, #3a7bd5); transition: width .06s linear; }
     #boostBar.exhausted div { background: linear-gradient(90deg, #ff6b6b, #ee5253); }
     #levelLabel { top: 12px; left: 50%; transform: translateX(-50%); font-size: 16px; text-align: center; white-space: nowrap; }
-    #mute {
-      position: fixed; top: 10px; right: 12px; z-index: 3; font-size: 22px; line-height: 1;
-      background: rgba(0,0,0,.3); color: #fff; border: 0; border-radius: 10px; padding: 8px 10px; cursor: pointer;
+
+    #topControls {
+      position: fixed; top: 10px; right: 12px; z-index: 3;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
     }
-    #blurBtn {
-      position: fixed; top: 58px; right: 12px; z-index: 3; font: bold 11px sans-serif;
-      background: rgba(0,0,0,.3); color: #fff; border: 0; border-radius: 10px; padding: 7px 8px; cursor: pointer;
+    .ctrl-btn {
+      background: rgba(0,0,0,.32); color: #fff; border: 1px solid rgba(255,255,255,.18);
+      border-radius: 10px; padding: 7px 9px; cursor: pointer; font: bold 11px sans-serif;
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
     }
+    #mute { font-size: 20px; line-height: 1; padding: 6px 10px; }
+    .ctrl-btn.on { background: rgba(0, 185, 255, .55); border-color: rgba(255,255,255,.65); }
+
     #boostBtn {
       position: fixed; bottom: 22px; right: 20px; z-index: 3; display: none;
       font: bold 15px sans-serif; color: #fff; letter-spacing: .5px;
@@ -87,8 +92,14 @@
     <div id="boostBar"><div></div></div>
   </div>
   <div id="levelLabel" class="hud"></div>
-  <button id="mute" title="Suara (M)">🔊</button>
-  <button id="blurBtn" title="Motion blur (B)">BLUR ON</button>
+
+  <div id="topControls">
+    <button id="mute" class="ctrl-btn" title="Suara (M)">🔊</button>
+    <button id="blurBtn" class="ctrl-btn" title="Motion blur (B)">BLUR ON</button>
+    <button id="gyroBtn" class="ctrl-btn" title="Kontrol Gyroscope HP">🧭 GYRO OFF</button>
+    <button id="calBtn" class="ctrl-btn" style="display:none" title="Setel ulang posisi tengah HP">🎯 KALIBRASI</button>
+  </div>
+
   <button id="boostBtn" title="Tahan Klik / Spasi / Shift">⚡ BOOST</button>
   <div id="toast"></div>
   <div id="overlay"><div id="panel"></div></div>
@@ -107,7 +118,8 @@
     playerHalfW: 0.6, playerHalfH: 0.75, playerHalfL: 1.2,
     boostDrain: 36,           // energi berkurang per detik saat boost
     boostRecharge: 24,        // energi terisi per detik saat tidak boost
-    boostSpeedBonus: 26       // tambahan kecepatan dunia saat boost
+    boostSpeedBonus: 26,      // tambahan kecepatan dunia saat boost
+    gyroSensitivity: 22       // derajat kemiringan HP untuk mencapai tepi layar
   };
 
   // 10 level. w = bobot kemunculan musuh.
@@ -313,7 +325,6 @@
     camera.updateProjectionMatrix();
     const halfH = CAM_BASE_Z * Math.tan(THREE.MathUtils.degToRad(baseFov / 2));
     const halfW = halfH * aspect;
-    // Perluas area gerak ikan agar lebih leluasa di layar lebar maupun potret
     boundX = Math.max(4.5, Math.min(15.5, halfW * 1.12));
     boundY = Math.max(4.2, Math.min(8.2, halfH * 1.05));
   }
@@ -349,7 +360,6 @@
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     return t;
   }
-  // pola kaustik tileable (jarak Worley)
   function makeCausticTexture() {
     const N = 256, G = 6, cell = N / G;
     const [c, g] = makeCanvas(N, N);
@@ -390,7 +400,7 @@
   // =====================================================================
   //  PEMBUAT MESH HIGH-POLY
   // =====================================================================
-  const C = hex => new THREE.Color(hex);                      // warna sRGB
+  const C = hex => new THREE.Color(hex);
   const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
   const mix = (a, b, t) => a.clone().lerp(b, t);
   const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -407,7 +417,6 @@
       this.c.push(tmpColor.r, tmpColor.g, tmpColor.b);
       return this.p.length / 3 - 1;
     }
-    // balik winding bila volume bertanda negatif (permukaan tertutup)
     orient(from) {
       const p = this.p, ix = this.i;
       let vol = 0;
@@ -419,7 +428,6 @@
       }
       if (vol < 0) for (let k = from; k < ix.length; k += 3) { const t = ix[k + 1]; ix[k + 1] = ix[k + 2]; ix[k + 2] = t; }
     }
-    // grid parametrik: fn(u, v) -> [x, y, z, warna]
     surface(nu, nv, fn, wrap) {
       const base = this.p.length / 3, cols = wrap ? nu : nu + 1;
       for (let j = 0; j <= nv; j++)
@@ -438,7 +446,6 @@
       }, true);
       this.orient(from);
     }
-    // sirip: pt(u, v) -> Vector3, tebal(u, v), sumbu tebal (0 = x, 1 = y, 2 = z)
     fin(pt, thick, axis, color, nu, nv) {
       const from = this.i.length;
       nu = nu || 36; nv = nv || 20;
@@ -453,7 +460,6 @@
       }
       this.orient(from);
     }
-    // tabung meruncing mengikuti titik-titik kurva
     tube(points, radius, radial, segs, color) {
       const curve = new THREE.CatmullRomCurve3(points);
       const fr = curve.computeFrenetFrames(segs, false);
@@ -477,7 +483,6 @@
     }
   }
 
-  // morph target relatif: tiap fungsi (x, y, z) -> [dx, dy, dz]
   function addMorphs(geo, fns) {
     const pos = geo.attributes.position.array, nor = geo.attributes.normal.array;
     geo.morphAttributes.position = []; geo.morphAttributes.normal = [];
@@ -500,7 +505,6 @@
     return geo;
   }
 
-  // gelombang renang dari kepala ke ekor. axis 0 = kiri-kanan, 1 = naik-turun
   function swimMorphs(geo, z0, zTail, amp, k, axis) {
     const make = f => (x, y, z) => {
       const d = [0, 0, 0];
@@ -536,7 +540,6 @@
     };
     return material;
   }
-  // cahaya tepi (fresnel) untuk ubur-ubur dan gelembung
   function fresnel(material, glsl) {
     material.onBeforeCompile = sh => {
       sh.fragmentShader = sh.fragmentShader.replace("#include <tonemapping_fragment>",
@@ -551,7 +554,6 @@
 
   // =====================================================================
   //  BADAN IKAN
-  //  profil: [z, setengah lebar, setengah tinggi, pusat y]; hidung ke +z
   // =====================================================================
   function spline(keys, z, k) {
     let i = 0;
@@ -577,7 +579,6 @@
     return prof;
   }
   const bottomDist = th => Math.atan2(Math.sin(th + Math.PI / 2), Math.cos(th + Math.PI / 2));
-  // paint(z, th) -> warna; mouth = { z, dz, dth, depth, inner, lip }
   function addBody(b, prof, nu, nv, paint, mouth) {
     const from = b.i.length, mid = (prof.z0 + prof.z1) / 2, half = (prof.z1 - prof.z0) / 2;
     b.surface(nu, nv, (u, v) => {
@@ -622,7 +623,6 @@
       b.ellipsoid(h.x, h.y, h.z, r * 0.13, r * 0.13, r * 0.13, C(0xffffff), 12, 8);
     }
   }
-  // sirip dari dua kurva bezier (tepi depan dan tepi belakang), u: pangkal -> ujung
   function addBezFin(b, lead, trail, tip, t, axis, color) {
     const L = new THREE.QuadraticBezierCurve3(V(...lead[0]), V(...lead[1]), V(...tip));
     const T = new THREE.QuadraticBezierCurve3(V(...trail[0]), V(...trail[1]), V(...tip));
@@ -639,7 +639,6 @@
     return outer;
   }
 
-  // Ikan pemain (ikan badut): model menghadap +z lalu diputar ke -z
   function buildPlayer() {
     const skin = new Builder(), face = new Builder();
     const prof = makeProfile([
@@ -649,7 +648,6 @@
     addBody(skin, prof, 144, 210, (z, th) => {
       const yy = Math.sin(th), side = Math.abs(Math.cos(th));
       let c = yy > 0 ? mix(orange, deep, sm(0.45, 1, yy)) : mix(orange, light, sm(0.2, 1, -yy));
-      // sisik halus
       const scale = Math.sin(z * 26 + Math.floor(th * 9) * Math.PI) * Math.sin(th * 28);
       c.multiplyScalar(1 + scale * 0.045);
       for (const [zc, hw, bulge] of [[0.62, 0.16, 0.06], [-0.34, 0.19, 0.22], [-1.24, 0.14, 0.03]]) {
@@ -665,12 +663,10 @@
       if (edge > 0.88) return white.clone();
       return mix(deep, light, edge).multiplyScalar(0.93 + 0.07 * Math.sin(u * 75));
     };
-    // ekor membulat
     skin.fin((u, v) => {
       const a = (u - 0.5) * 2.15;
       return V(0, (u - 0.5) * 0.56, -1.38).lerp(V(0, Math.sin(a) * 1.08, -1.6 - Math.cos(a) * 1.08), v);
     }, (u, v) => 0.07 * (1 - v) * Math.sin(Math.PI * u) + 0.012 * (1 - v), 0, (u, v) => finColor(u, v, v), 80, 40);
-    // sirip punggung dan sirip dubur
     for (const [s, za, zb, hgt, notch] of [[1, 0.75, -1.05, 0.55, 0.38], [-1, -0.25, -1.1, 0.48, 0]]) {
       skin.fin((u, v) => {
         const z = za + (zb - za) * u, p = prof(z);
@@ -678,7 +674,6 @@
         return V(0, p.cy + s * (p.h - 0.07 + h * v), z - 0.28 * v * v);
       }, (u, v) => 0.055 * (1 - v), 0, (u, v) => finColor(u, v, v), 80, 24);
     }
-    // sirip dada dan sirip perut
     for (const s of [1, -1]) {
       skin.fin((u, v) => {
         const a = (u - 0.5) * 2.3;
@@ -697,7 +692,6 @@
     return g;
   }
 
-  // Hiu: menghadap +z (ke kamera)
   function buildShark() {
     const skin = new Builder(), face = new Builder();
     const prof = makeProfile([
@@ -735,7 +729,6 @@
     return fishModel(swimMorphs(skin.build(), 1.1, -4.4, 0.8, 0.75, 0), face.build(), "shark");
   }
 
-  // Paus orca
   function buildOrca() {
     const skin = new Builder(), face = new Builder();
     const prof = makeProfile([
@@ -747,7 +740,6 @@
       let c = black.clone().lerp(C(0x232a33), sm(0.2, 1, yy) * 0.6);
       const line = -0.68 + 0.46 * sm(0.8, 2.9, z) + 0.55 * Math.exp(-Math.pow((z + 1.8) / 0.65, 2)) - 0.4 * sm(-2.9, -3.6, z);
       c = mix(c, white, sm(line + 0.025, line - 0.025, yy));
-      // bercak putih di dekat mata
       const patch = Math.hypot((z - 2.15) / 0.62, (elev - 0.66 - (2.15 - z) * 0.16) / 0.23);
       c = mix(c, white, sm(1.06, 0.94, patch));
       const sd = Math.hypot((z + 1.05) / 0.75, (elev - 1.02) / 0.5);
@@ -768,7 +760,6 @@
     return fishModel(swimMorphs(skin.build(), 0.9, -5.0, 0.75, 0.7, 1), face.build(), "orca");
   }
 
-  // Pari manta: satu permukaan mulus, sayap mengepak lewat morph
   function buildManta() {
     const skin = new Builder();
     const SPAN = 3.55, TOP = C(0x27395a), MARK = C(0x8397b4), BEL = C(0xf0f4f8);
@@ -813,7 +804,6 @@
     return fishModel(addMorphs(skin.build(), [flap(Math.cos), flap(p => -Math.sin(p))]), null, "manta");
   }
 
-  // Ubur-ubur: kubah berlapis menyala, organ dalam, lengan berumbai, tentakel
   function buildJelly() {
     const outer = new THREE.Group();
     const glassy = (opacity, rim) => fresnel(new THREE.MeshStandardMaterial({
@@ -874,7 +864,6 @@
     return outer;
   }
 
-  // Koin: tepi bergerigi, bingkai timbul, bintang 3D
   function buildCoin() {
     const outer = new THREE.Group();
     const b = new Builder(), white = C(0xffffff), dim = C(0xe6c27a);
@@ -918,7 +907,6 @@
   // =====================================================================
   const FLOOR_Y = -12.5, FLOOR_Z = -80, FLOOR_PERIOD = 20;
   const TAU = Math.PI * 2;
-  // tinggi pasir, berulang tiap FLOOR_PERIOD pada sumbu z
   function sandHeight(x, z) {
     return 0.15 * Math.sin(z * TAU / 2.5 + 1.8 * Math.sin(x * 0.35) + 1.2 * Math.sin(z * TAU / 20))
          + 0.45 * Math.sin(x * 0.19 + 1.3) * Math.sin(z * TAU / 20)
@@ -971,7 +959,7 @@
     }
     return { verts, faces };
   }
-  function blob(sub, shape) {   // shape(n) -> [posisi, warna]
+  function blob(sub, shape) {
     const ico = icosphere(sub), b = new Builder();
     for (const n of ico.verts) { const [q, c] = shape(n); b.vert(q.x, q.y, q.z, c); }
     for (const f of ico.faces) b.i.push(f[0], f[1], f[2]);
@@ -1013,7 +1001,6 @@
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * TAU, d = i ? 0.55 : 0, h = 1 + Math.random() * 1.7, R = 0.2 + Math.random() * 0.14;
       const cx = Math.cos(a) * d, cz = Math.sin(a) * d, lean = (Math.random() - 0.5) * 0.35;
-      // dinding luar naik, bibir, lalu dinding dalam turun
       const path = [[R * 0.7, 0, 0.6], [R, h * 0.5, 0.85], [R * 1.15, h, 1], [R * 1.05, h + 0.06, 1], [R * 0.82, h, 0.55], [R * 0.6, h * 0.55, 0.2]];
       b.surface(32, (path.length - 1) * 6, (u, v) => {
         const s = v * (path.length - 1), k = Math.min(path.length - 2, Math.floor(s)), f = s - k, p = path[k], q = path[k + 1];
@@ -1130,13 +1117,18 @@
   let worldSpeed = 8, time = 0, shake = 0;
 
   // State Boost
-  let boostHeld = false, keyBoost = false, mouseBoost = false, btnBoost = false;
+  let boostHeld = false, keyBoost = false, mouseBoost = false, touchBoost = false, btnBoost = false;
   let boostEnergy = 100, boostOverheated = false, isBoosting = false, boostTrailTimer = 0;
+
+  // State Gyroscope
+  let gyroEnabled = false, gyroBase = null, gyroHasData = false;
 
   const $ = id => document.getElementById(id);
   const scoreEl = $("score"), bestEl = $("best"), progEl = $("progress"), labelEl = $("levelLabel");
   const boostWrapEl = $("boostWrap"), boostBarEl = $("boostBar"), boostBtn = $("boostBtn");
+  const gyroBtn = $("gyroBtn"), calBtn = $("calBtn");
   const toastEl = $("toast"), overlayEl = $("overlay"), panelEl = $("panel"), muteBtn = $("mute");
+
   function setScore(v) {
     scoreEl.textContent = `SCORE : ${v}`;
     progEl.firstElementChild.style.width = Math.min(100, (v / CONFIG.unlockScore) * 100) + "%";
@@ -1160,29 +1152,156 @@
   }
 
   // =====================================================================
-  //  INPUT (Gerak + Boost)
+  //  INPUT (Pointer, Gyroscope HP & Boost)
   // =====================================================================
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = THREE.MathUtils.clamp;
+
   function syncBoostInput() {
-    boostHeld = keyBoost || mouseBoost || btnBoost;
+    boostHeld = keyBoost || mouseBoost || touchBoost || btnBoost;
   }
+
   function setPointer(e) {
+    if (gyroEnabled && gyroHasData) return;
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
   }
+
   window.addEventListener("pointermove", setPointer);
   window.addEventListener("pointerdown", e => {
     setPointer(e);
-    if (e.target === renderer.domElement && e.pointerType === "mouse" && e.button === 0) {
-      mouseBoost = true;
-      syncBoostInput();
+    if (e.target === renderer.domElement) {
+      if (e.pointerType === "mouse" && e.button === 0) {
+        mouseBoost = true;
+        syncBoostInput();
+      } else if (e.pointerType === "touch" && gyroEnabled) {
+        // Saat mode Gyro aktif, sentuh layar di mana saja untuk Boost
+        touchBoost = true;
+        syncBoostInput();
+      }
     }
   });
   window.addEventListener("pointerup", e => {
     if (e.pointerType === "mouse") {
       mouseBoost = false;
       syncBoostInput();
+    } else if (e.pointerType === "touch") {
+      touchBoost = false;
+      syncBoostInput();
     }
   });
+  window.addEventListener("pointercancel", () => {
+    touchBoost = false;
+    syncBoostInput();
+  });
+
+  // Handler Gyroscope (DeviceOrientation)
+  function getScreenAngle() {
+    if (screen.orientation && typeof screen.orientation.angle === "number") return screen.orientation.angle;
+    if (typeof window.orientation === "number") return window.orientation;
+    return 0;
+  }
+
+  function onDeviceOrientation(e) {
+    if (!gyroEnabled || e.beta === null || e.gamma === null) return;
+    gyroHasData = true;
+
+    const angle = getScreenAngle();
+    let tiltX, tiltY;
+    if (angle === 90) {
+      tiltX = e.beta;
+      tiltY = -e.gamma;
+    } else if (angle === -90 || angle === 270) {
+      tiltX = -e.beta;
+      tiltY = e.gamma;
+    } else if (angle === 180) {
+      tiltX = -e.gamma;
+      tiltY = -e.beta;
+    } else {
+      // Portrait normal (0 derajat)
+      tiltX = e.gamma;
+      tiltY = -e.beta;
+    }
+
+    if (!gyroBase) {
+      gyroBase = { x: tiltX, y: tiltY };
+    }
+
+    const dx = tiltX - gyroBase.x;
+    const dy = tiltY - gyroBase.y;
+
+    // Deadzone kecil 1.2 derajat agar ikan stabil saat HP diam
+    const applyDeadzone = v => Math.abs(v) < 1.2 ? 0 : (v - Math.sign(v) * 1.2);
+    const nx = clamp(applyDeadzone(dx) / CONFIG.gyroSensitivity, -1, 1);
+    const ny = clamp(applyDeadzone(dy) / CONFIG.gyroSensitivity, -1, 1);
+
+    pointer.x += (nx - pointer.x) * 0.35;
+    pointer.y += (ny - pointer.y) * 0.35;
+  }
+
+  function calibrateGyro() {
+    gyroBase = null;
+    pointer.x = 0;
+    pointer.y = 0;
+  }
+
+  function updateGyroUi() {
+    gyroBtn.textContent = gyroEnabled ? "🧭 GYRO ON" : "🧭 GYRO OFF";
+    gyroBtn.classList.toggle("on", gyroEnabled);
+    calBtn.style.display = gyroEnabled ? "block" : "none";
+  }
+
+  async function toggleGyro() {
+    Sound.init();
+    if (gyroEnabled) {
+      gyroEnabled = false;
+      gyroHasData = false;
+      window.removeEventListener("deviceorientation", onDeviceOrientation);
+      updateGyroUi();
+      toast("Kontrol Gyroscope dimatikan", 1500);
+      return;
+    }
+
+    if (typeof DeviceOrientationEvent === "undefined") {
+      toast("Perangkat tidak mendukung Gyroscope", 2200);
+      return;
+    }
+
+    // Minta izin sensor pada iOS 13+
+    if (typeof DeviceOrientationEvent.requestPermission === "function") {
+      try {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== "granted") {
+          toast("Izin sensor Gyroscope ditolak", 2200);
+          return;
+        }
+      } catch (err) {
+        toast("Gagal mengakses sensor Gyroscope", 2200);
+        return;
+      }
+    }
+
+    gyroEnabled = true;
+    gyroHasData = false;
+    calibrateGyro();
+    window.addEventListener("deviceorientation", onDeviceOrientation);
+    updateGyroUi();
+    toast("GYRO AKTIF!\n<small>Miringkan HP untuk berenang</small>", 2200);
+
+    // Cek apakah sensor benar-benar mengirim data (misal jika dibuka di PC tanpa sensor)
+    setTimeout(() => {
+      if (gyroEnabled && !gyroHasData) {
+        toast("Sensor Gyro tidak terdeteksi di perangkat ini\n<small>Gunakan mouse / sentuhan layar</small>", 2800);
+      }
+    }, 1200);
+  }
+
+  gyroBtn.addEventListener("click", toggleGyro);
+  calBtn.addEventListener("click", () => {
+    calibrateGyro();
+    toast("Posisi tengah Gyro dikalibrasi!", 1300);
+  });
+  window.addEventListener("orientationchange", () => { if (gyroEnabled) calibrateGyro(); });
 
   // Tombol BOOST layar sentuh / klik
   boostBtn.addEventListener("pointerdown", e => {
@@ -1217,16 +1336,13 @@
     }
   });
   window.addEventListener("blur", () => {
-    keyBoost = mouseBoost = btnBoost = false;
+    keyBoost = mouseBoost = touchBoost = btnBoost = false;
     syncBoostInput();
   });
 
   // =====================================================================
   //  SPAWN & EFEK
   // =====================================================================
-  const rand = (a, b) => a + Math.random() * (b - a);
-  const clamp = THREE.MathUtils.clamp;
-
   function pickEnemyType() {
     const w = LEVELS[level - 1].w;
     let total = 0; for (const k in w) total += w[k];
@@ -1457,7 +1573,6 @@
         u.bell.scale.set(1.2 - pulse * 0.08, 0.95 + pulse * 0.12, 1.2 - pulse * 0.08);
         swimTo(u.swim, time * 2.4 + u.phase);
       } else if (u.type === "orca") {
-        // membidik pemain, berhenti membidik saat sudah dekat agar masih bisa dihindari
         if (state === "playing" && s.position.z < -45) {
           u.baseX += (player.position.x - u.baseX) * Math.min(1, dt * 0.8);
           u.baseY += (player.position.y - u.baseY) * Math.min(1, dt * 0.8);
@@ -1549,7 +1664,7 @@
     panelEl.innerHTML = "";
     const title = document.createElement("div"); title.className = "ptitle"; title.textContent = "MAKAN IKAN 3D";
     const sub = document.createElement("div"); sub.className = "psub";
-    sub.textContent = `Gerakkan mouse / jari untuk berenang, tahan Klik / Spasi / tombol BOOST untuk melesat.\nKumpulkan ${CONFIG.unlockScore} koin di satu level untuk membuka level berikutnya.`;
+    sub.textContent = `Gerakkan mouse / jari / Gyroscope HP untuk berenang.\nTahan Klik / Spasi / tombol BOOST untuk melesat.\nKumpulkan ${CONFIG.unlockScore} koin di satu level untuk membuka level berikutnya.`;
     const grid = document.createElement("div"); grid.id = "levels";
     LEVELS.forEach((lv, i) => {
       const n = i + 1, open = isUnlocked(n), done = bests[i] >= CONFIG.unlockScore;
@@ -1568,8 +1683,9 @@
     clearEntities();
     score = 0; setScore(0);
     boostEnergy = 100; boostOverheated = false; isBoosting = false;
-    keyBoost = mouseBoost = btnBoost = false; syncBoostInput();
+    keyBoost = mouseBoost = touchBoost = btnBoost = false; syncBoostInput();
     updateBoostHud();
+    if (gyroEnabled) calibrateGyro();
     spawnTimer = 0; coinTimer = 1.0; elapsed = 0;
     player.visible = true;
     player.position.set(0, 0, 0);
@@ -1620,14 +1736,11 @@
 
   // =====================================================================
   //  MOTION BLUR
-  //  1) dunia dirender ke tekstur (warna + kedalaman)
-  //  2) tiap piksel diburamkan sepanjang arah geraknya di layar
-  //  3) ikan pemain digambar di atasnya, jadi tetap tajam
   // =====================================================================
   const BLUR = {
-    shutter: 1 / 30,   // lama "rana" dalam detik: makin besar, makin buram
-    maxLen: 0.055,     // panjang buram maksimum (bagian dari lebar/tinggi layar)
-    samples: 14        // jumlah sampel: makin banyak, makin halus
+    shutter: 1 / 30,
+    maxLen: 0.055,
+    samples: 14
   };
   const BLUR_KEY = "makanikan3d_blur";
   const blurBtn = $("blurBtn");
@@ -1637,9 +1750,9 @@
 
   let blurTarget = null;
   if (blurSupported) {
-    blurTarget = new THREE.WebGLMultisampleRenderTarget(1, 1);   // tetap anti-aliasing
+    blurTarget = new THREE.WebGLMultisampleRenderTarget(1, 1);
     blurTarget.samples = 4;
-    blurTarget.texture.encoding = THREE.sRGBEncoding;             // warna sama dengan render langsung
+    blurTarget.texture.encoding = THREE.sRGBEncoding;
     blurTarget.depthTexture = new THREE.DepthTexture();
   }
 
@@ -1664,7 +1777,6 @@
         float depth = texture2D(tDepth, vUv).x;
         vec4 w = invViewProj * vec4(vec3(vUv, depth) * 2.0 - 1.0, 1.0);
         vec3 p = w.xyz / w.w;
-        // dunia bergerak ke +z (titik ini tadinya lebih jauh), ditambah gerak kamera
         vec2 vel = (toScreen(viewProj, p - vec3(0.0, 0.0, travel)) - vUv)
                  + (toScreen(prevViewProj, p) - vUv) * camScale;
         vel *= min(1.0, MAX_LEN / max(length(vel), 1e-5));
@@ -1673,7 +1785,7 @@
         for (int i = 0; i < SAMPLES; i++)
           sum += texture2D(tColor, vUv + vel * ((float(i) + jitter) / float(SAMPLES) - 0.5)).rgb;
         gl_FragColor = vec4(sum / float(SAMPLES), 1.0);
-        gl_FragDepthEXT = depth;   // agar ikan pemain tetap bisa tertutup benda di depannya
+        gl_FragDepthEXT = depth;
       }`
   });
   const quadScene = new THREE.Scene();
@@ -1682,7 +1794,6 @@
   quad.frustumCulled = false;
   quadScene.add(quad);
 
-  // ikan pemain di layer 1, lampu menerangi layer 0 dan 1
   player.traverse(o => o.layers.set(1));
   [hemi, sun, rim].forEach(l => l.layers.enable(1));
 
@@ -1743,10 +1854,9 @@
   // =====================================================================
   showMenu();
   let last = performance.now();
-  // turunkan resolusi otomatis bila perangkat tidak kuat (rata-rata di bawah 40 fps)
   let pixelRatio = renderer.getPixelRatio(), frames = 0, frameSum = 0;
   function autoQuality(raw) {
-    if (raw > 0.25) return;                 // tab sempat tidak aktif
+    if (raw > 0.25) return;
     frames++; frameSum += raw;
     if (frames < 90) return;
     if (frameSum / frames > 1 / 40 && pixelRatio > 0.75) {
