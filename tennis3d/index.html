@@ -1,0 +1,2453 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tenis Meja 3D</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- MediaPipe Hands (Dimuat ringan untuk mode Kamera Tangan) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1120;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+    }
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      cursor: none;
+    }
+    #game-container.show-cursor {
+      cursor: default;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* Panel ringan tanpa backdrop-filter berat agar GPU integrasi tetap mulus */
+    .ui-panel {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+    }
+    .btn-primary:active {
+      transform: translateY(0px);
+    }
+    .seg-btn {
+      transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+    .seg-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #60a5fa;
+    }
+    @keyframes popFade {
+      0% { opacity: 0; transform: translate(-50%, -40%) scale(0.88); }
+      18% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+      82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -62%) scale(0.96); }
+    }
+    .toast-anim {
+      animation: popFade 1.3s ease forwards;
+    }
+    /* Custom Scrollbar ringan untuk modal pengaturan di layar kecil */
+    .settings-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .settings-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container" class="show-cursor">
+    <!-- Garis Pemisah Split-Screen (Hanya tampil saat mode 2P) -->
+    <div id="split-divider" class="hidden pointer-events-none fixed top-0 bottom-0 left-1/2 z-10 w-[2px] -translate-x-1/2 bg-slate-300/40">
+      <span class="fixed top-20 left-1/4 -translate-x-1/2 rounded-full ui-panel px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-300">P1 (Belakang)</span>
+      <span class="fixed top-20 left-3/4 -translate-x-1/2 rounded-full ui-panel px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-300">P2 (Belakang)</span>
+    </div>
+
+    <!-- Penghitung FPS (Pojok Kiri Bawah) -->
+    <div id="fps-counter" class="hidden pointer-events-none fixed bottom-3 left-3 z-20 ui-panel rounded-xl px-2.5 py-1 text-xs font-bold tracking-wide text-emerald-400">
+      -- FPS
+    </div>
+
+    <!-- Preview Kamera Mini (PiP) untuk Mode Kamera Tangan -->
+    <div id="camera-pip" class="hidden fixed bottom-3 right-3 z-20 ui-panel rounded-2xl p-2 w-44 sm:w-52">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="cam-status-dot" class="h-2 w-2 shrink-0 rounded-full bg-amber-400"></span>
+          <span id="cam-status-text" class="truncate text-[10px] font-bold text-slate-200">Mencari tangan...</span>
+        </div>
+        <button id="btn-toggle-pip" title="Sembunyikan/Tampilkan Preview" class="shrink-0 rounded-lg bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer">
+          Mini
+        </button>
+      </div>
+      <div id="cam-preview-wrap" class="relative overflow-hidden rounded-xl bg-slate-950 border border-slate-700/70 aspect-[4/3]">
+        <video id="cam-video" class="hidden" playsinline muted></video>
+        <canvas id="cam-canvas" width="160" height="120" class="w-full h-full block"></canvas>
+        <div id="cam-loading" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 text-center p-2">
+          <div class="h-5 w-5 rounded-full border-2 border-blue-400 border-t-transparent animate-spin mb-1.5"></div>
+          <span class="text-[10px] font-semibold text-slate-200">Memuat kamera...</span>
+        </div>
+      </div>
+      <div id="cam-error-box" class="hidden mt-1.5 rounded-xl bg-rose-950/80 border border-rose-500/40 p-2 text-center">
+        <p id="cam-error-msg" class="text-[10px] text-rose-200 leading-tight mb-1.5"></p>
+        <button id="btn-fallback-mouse" class="w-full rounded-lg bg-rose-600 hover:bg-rose-500 py-1 text-[10px] font-bold text-white cursor-pointer">
+          Kembali ke Mouse
+        </button>
+      </div>
+    </div>
+
+    <!-- HUD Atas -->
+    <div id="hud" class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4 opacity-0 transition-opacity duration-200">
+      <!-- Kiri: Papan Skor -->
+      <div class="ui-panel pointer-events-auto flex items-center gap-3 sm:gap-5 rounded-2xl px-4 py-2">
+        <!-- Pemain -->
+        <div class="flex flex-col items-end">
+          <span class="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-sky-300">
+            <span id="serve-dot-player" class="inline-block h-2 w-2 rounded-full bg-amber-400"></span>
+            Pemain
+          </span>
+          <span id="score-player" class="text-2xl sm:text-3xl font-black leading-none text-white">0</span>
+        </div>
+
+        <div class="flex flex-col items-center px-1">
+          <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">VS</span>
+          <span id="deuce-badge" class="hidden rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-300 border border-amber-400/30">Deuce</span>
+        </div>
+
+        <!-- AI / P2 -->
+        <div class="flex flex-col items-start">
+          <span class="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-rose-300">
+            <span id="label-p2">AI</span>
+            <span id="serve-dot-ai" class="hidden inline-block h-2 w-2 rounded-full bg-amber-400"></span>
+          </span>
+          <span id="score-ai" class="text-2xl sm:text-3xl font-black leading-none text-white">0</span>
+        </div>
+      </div>
+
+      <!-- Kanan: Kontrol Ringkas -->
+      <div class="ui-panel pointer-events-auto flex items-center gap-1.5 sm:gap-2 rounded-2xl px-2.5 py-2">
+        <button id="btn-quick-control" title="Ganti Mode Kontrol (Mouse / Kamera Tangan)" class="rounded-xl bg-slate-800 border border-slate-600/60 px-2.5 py-1.5 text-xs font-semibold text-sky-300 hover:bg-slate-700 hover:text-white cursor-pointer">
+          Mouse
+        <select id="hud-difficulty" aria-label="Pilih Level AI" class="rounded-xl bg-slate-800 border border-slate-600/60 px-2 py-1.5 text-xs font-semibold text-slate-100 outline-none focus:border-blue-400 cursor-pointer">
+          <option value="1">Lv 1: Pemula</option>
+          <option value="2">Lv 2: Klub Lokal</option>
+          <option value="3">Lv 3: Turnamen</option>
+          <option value="4">Lv 4: Semi-Final</option>
+          <option value="5">Lv 5: Grand Final</option>
+        </select>
+
+        <button id="btn-pause" title="Jeda" class="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-800 border border-slate-600/60 text-slate-200 hover:bg-slate-700 hover:text-white cursor-pointer">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6" />
+          </svg>
+        </button>
+
+        <button id="btn-open-settings-hud" title="Pengaturan Grafik" class="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-800 border border-slate-600/60 text-slate-200 hover:bg-slate-700 hover:text-white cursor-pointer">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+
+        <button id="btn-mute" title="Suara" class="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-800 border border-slate-600/60 text-slate-200 hover:bg-slate-700 hover:text-white cursor-pointer">
+          <svg id="icon-sound-on" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07" />
+          </svg>
+          <svg id="icon-sound-off" class="hidden h-4 w-4 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6" />
+          </svg>
+        </button>
+
+        <button id="btn-restart" class="rounded-xl bg-slate-800 border border-slate-600/60 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-700 hover:text-white cursor-pointer">
+          Ulang
+        </button>
+      </div>
+    </div>
+
+    <!-- Petunjuk Servis Bawah -->
+    <div id="serve-hint" class="pointer-events-none fixed bottom-6 left-1/2 z-20 -translate-x-1/2 rounded-full ui-panel px-4 py-1.5 text-xs sm:text-sm font-semibold text-amber-300 opacity-0 transition-opacity duration-200">
+      Klik kiri untuk servis
+    </div>
+
+    <!-- Notifikasi Poin / Status -->
+    <div id="toast" class="pointer-events-none fixed top-1/3 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-center opacity-0">
+      <div id="toast-text" class="rounded-2xl ui-panel px-5 py-2 text-lg sm:text-2xl font-extrabold tracking-tight text-white"></div>
+    </div>
+
+    <!-- Overlay Layar Awal -->
+    <div id="start-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80">
+      <div class="ui-panel w-full max-w-md rounded-3xl p-6 sm:p-7 text-center">
+        <div class="flex flex-col items-end">
+          <span class="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-sky-300">
+            <span id="serve-dot-player" class="inline-block h-2 w-2 rounded-full bg-amber-400"></span>
+            <span id="label-p1">Pemain</span>
+          </span>
+          <span id="score-player" class="text-2xl sm:text-3xl font-black leading-none text-white">0</span>
+        </div>
+
+        <h1 class="text-3xl font-black tracking-tight text-white">Tenis Meja 3D</h1>
+        <p class="mt-1.5 text-xs sm:text-sm text-slate-300">
+          Main sendiri lawan AI atau 2 pemain offline (Kiri vs Kanan)
+        </p>
+
+        <!-- Pilihan Mode Pertandingan (1P / 2P Offline) -->
+        <div class="mt-4">
+          <p class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Mode Pertandingan</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-match="1p" class="match-btn seg-btn active rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              1P vs AI
+            </button>
+            <button data-match="2p" class="match-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              2P Lokal (Kiri/Kanan)
+            </button>
+          </div>
+        </div>
+
+        <!-- Pilihan Mode Kontrol Cepat (1P) -->
+        <div id="menu-ctrl-1p" class="mt-4">
+          <p class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Mode Kontrol</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-ctrl="mouse" class="ctrl-btn seg-btn active rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              Mouse (Ringan)
+            </button>
+            <button data-ctrl="camera" class="ctrl-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              Kamera (Tangan)
+            </button>
+          </div>
+        </div>
+
+        <!-- Pilihan Mode Kontrol Cepat (2P Lokal) -->
+        <div id="menu-ctrl-2p" class="hidden mt-4">
+          <p class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Kontrol 2 Pemain</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-ctrl2p="kb_mouse" class="ctrl2p-btn seg-btn active rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              Keyboard + Mouse
+            </button>
+            <button data-ctrl2p="camera2" class="ctrl2p-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              Kamera 2 Tangan
+            </button>
+          </div>
+          <p id="hint-ctrl-2p" class="mt-1.5 text-[10px] text-slate-400">
+            P1 (Kiri): WASD + Spasi &bull; P2 (Kanan): Mouse + Klik
+          </p>
+        </div>
+
+        <!-- Pilihan Preset Grafik Cepat -->
+        <div class="mt-5">
+          <p class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Preset Grafik</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-preset="low" class="preset-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              Kentang
+            </button>
+            <button data-preset="medium" class="preset-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              Sedang
+            </button>
+            <button data-preset="high" class="preset-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              Tinggi
+            </button>
+          </div>
+        </div>
+
+        <!-- Pilihan Level AI (1-5 dengan Unlock) -->
+        <div id="menu-diff-section" class="mt-4">
+          <div class="mb-2 flex items-center justify-between">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pilih Level AI</p>
+            <span id="menu-level-theme" class="text-[11px] font-bold text-sky-300">GOR Kampus</span>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5">
+            <button data-level="1" class="level-btn seg-btn active rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer">1</button>
+            <button data-level="2" class="level-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer">2</button>
+            <button data-level="3" class="level-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer">3</button>
+            <button data-level="4" class="level-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer">4</button>
+            <button data-level="5" class="level-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer">5</button>
+          </div>
+          <p id="menu-level-desc" class="mt-1.5 text-[10px] text-slate-400">Menangkan pertandingan untuk membuka level berikutnya</p>
+        </div>
+
+        <button id="btn-start" class="btn-primary mt-5 w-full rounded-2xl py-3 text-base font-bold text-white cursor-pointer">
+          Mulai Main
+        </button>
+
+        <button id="btn-open-settings-menu" class="mt-2.5 w-full rounded-xl border border-slate-600/60 bg-slate-800/80 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+          Pengaturan Grafik Lengkap
+        </button>
+
+        <div class="mt-3.5 flex items-center justify-center gap-3 text-[11px] text-slate-400">
+          <span>Menang pertama 11 poin</span>
+          <span>&bull;</span>
+          <span>5 Level Arena</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Overlay Jeda -->
+    <div id="pause-overlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75">
+      <div class="ui-panel w-full max-w-xs rounded-3xl p-6 text-center">
+        <h2 class="text-2xl font-black text-white">Permainan Dijeda</h2>
+        <p class="mt-1 text-xs text-slate-400">Tekan Lanjutkan untuk bermain lagi</p>
+        <div class="mt-5 flex flex-col gap-2.5">
+          <button id="btn-resume" class="btn-primary w-full rounded-xl py-2.5 text-sm font-bold text-white cursor-pointer">Lanjutkan</button>
+          <button id="btn-open-settings-pause" class="w-full rounded-xl border border-slate-600/60 bg-slate-800 py-2.5 text-sm font-semibold text-slate-100 hover:bg-slate-700 cursor-pointer">Pengaturan Grafik</button>
+          <button id="btn-restart-pause" class="w-full rounded-xl border border-slate-600/60 bg-slate-800 py-2.5 text-sm font-semibold text-slate-100 hover:bg-slate-700 cursor-pointer">Mulai Ulang</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Pengaturan Grafik Lengkap -->
+    <div id="settings-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/80">
+      <div class="ui-panel w-full max-w-md max-h-[90vh] overflow-y-auto settings-scroll rounded-3xl p-5 sm:p-6">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-3">
+          <h2 class="text-lg font-extrabold text-white">Pengaturan Grafik</h2>
+          <button id="btn-close-settings" class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer">Tutup</button>
+        </div>
+
+        <div class="mt-4 space-y-4 text-xs sm:text-sm">
+          <!-- Mode Kontrol -->
+          <div>
+            <label class="mb-1.5 block text-xs font-semibold text-slate-300">Mode Kontrol</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button data-ctrl="mouse" class="ctrl-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 cursor-pointer">Mouse (Ringan)</button>
+              <button data-ctrl="camera" class="ctrl-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 cursor-pointer">Kamera (Tangan)</button>
+            </div>
+          </div>
+
+          <!-- Pengaturan Kamera Tangan -->
+          <div class="rounded-xl border border-slate-700/70 bg-slate-800/40 p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label for="opt-hand-sens" class="text-xs font-semibold text-slate-300">Sensitivitas Gerak Tangan</label>
+              <span id="label-hand-sens" class="text-xs font-bold text-sky-400">1.3x</span>
+            </div>
+            <input id="opt-hand-sens" type="range" min="0.8" max="2.4" step="0.1" value="1.3" class="w-full accent-blue-500 cursor-pointer" />
+            <div>
+              <label for="opt-cam-interval" class="mb-1 block text-xs font-semibold text-slate-300">Kecepatan Deteksi Kamera</label>
+              <select id="opt-cam-interval" class="w-full rounded-lg border border-slate-600/60 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-white outline-none focus:border-blue-400">
+                <option value="125">Hemat CPU (~8 Hz - Paling Ringan)</option>
+                <option value="95">Seimbang (~11 Hz)</option>
+                <option value="65">Responsif (~15 Hz)</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-xs text-slate-300">Balik Sumbu Horizontal (Mirror)</span>
+              <input id="opt-cam-mirror" type="checkbox" class="h-4 w-4 accent-blue-500 cursor-pointer" checked />
+            </div>
+          </div>
+
+          <!-- Preset -->
+          <div>
+            <label class="mb-1.5 block text-xs font-semibold text-slate-300">Preset Kualitas</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-preset="low" class="preset-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 cursor-pointer">Kentang (Rendah)</button>
+              <button data-preset="medium" class="preset-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 cursor-pointer">Sedang</button>
+              <button data-preset="high" class="preset-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 cursor-pointer">Tinggi</button>
+            </div>
+          </div>
+
+          <!-- Skala Resolusi -->
+          <div>
+            <div class="mb-1.5 flex items-center justify-between">
+              <label class="text-xs font-semibold text-slate-300">Skala Resolusi Render</label>
+              <span id="label-res-scale" class="font-bold text-sky-400">0.85x</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button data-res="0.5" class="res-btn seg-btn rounded-lg border border-slate-600/60 bg-slate-800 py-1.5 text-xs font-semibold text-slate-200 cursor-pointer">0.5x</button>
+              <button data-res="0.75" class="res-btn seg-btn rounded-lg border border-slate-600/60 bg-slate-800 py-1.5 text-xs font-semibold text-slate-200 cursor-pointer">0.75x</button>
+              <button data-res="1.0" class="res-btn seg-btn rounded-lg border border-slate-600/60 bg-slate-800 py-1.5 text-xs font-semibold text-slate-200 cursor-pointer">1.0x</button>
+              <button data-res="1.25" class="res-btn seg-btn rounded-lg border border-slate-600/60 bg-slate-800 py-1.5 text-xs font-semibold text-slate-200 cursor-pointer">1.25x</button>
+            </div>
+          </div>
+
+          <!-- Kualitas Bayangan -->
+          <div>
+            <label class="mb-1.5 block text-xs font-semibold text-slate-300">Kualitas Bayangan</label>
+            <select id="opt-shadow" class="w-full rounded-xl border border-slate-600/60 bg-slate-800 px-3 py-2 text-xs font-semibold text-white outline-none focus:border-blue-400">
+              <option value="off">Mati (Paling Ringan)</option>
+              <option value="blob">Blob Sederhana (Disarankan)</option>
+              <option value="realtime">Real-time (Berat)</option>
+            </select>
+          </div>
+
+          <!-- Target FPS -->
+          <div>
+            <label class="mb-1.5 block text-xs font-semibold text-slate-300">Batas FPS (Hemat CPU/Baterai)</label>
+            <select id="opt-fps-limit" class="w-full rounded-xl border border-slate-600/60 bg-slate-800 px-3 py-2 text-xs font-semibold text-white outline-none focus:border-blue-400">
+              <option value="30">30 FPS (Hemat Daya)</option>
+              <option value="60">60 FPS (Standar)</option>
+              <option value="0">Tanpa Batas</option>
+            </select>
+          </div>
+
+          <!-- Toggle Jejak Bola & Partikel -->
+          <div class="flex items-center justify-between rounded-xl border border-slate-700/70 bg-slate-800/50 px-3 py-2.5">
+            <div>
+              <div class="text-xs font-semibold text-slate-200">Efek Jejak Bola & Partikel</div>
+              <div class="text-[10px] text-slate-400">Matikan agar lebih ringan di spek kentang</div>
+            </div>
+            <input id="opt-effects" type="checkbox" class="h-4 w-4 accent-blue-500 cursor-pointer" />
+          </div>
+
+          <!-- Toggle Penghitung FPS -->
+          <div class="flex items-center justify-between rounded-xl border border-slate-700/70 bg-slate-800/50 px-3 py-2.5">
+            <div>
+              <div class="text-xs font-semibold text-slate-200">Tampilkan Penghitung FPS</div>
+              <div class="text-[10px] text-slate-400">Hijau &ge;50, Kuning 30-49, Merah &lt;30</div>
+            </div>
+            <input id="opt-show-fps" type="checkbox" class="h-4 w-4 accent-blue-500 cursor-pointer" />
+          </div>
+
+          <!-- Toggle Suara Efek -->
+          <div class="flex items-center justify-between rounded-xl border border-slate-700/70 bg-slate-800/50 px-3 py-2.5">
+            <div>
+              <div class="text-xs font-semibold text-slate-200">Suara Efek</div>
+              <div class="text-[10px] text-slate-400">Pantulan meja, pukulan raket, dan skor</div>
+            </div>
+            <input id="opt-sound" type="checkbox" class="h-4 w-4 accent-blue-500 cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="mt-5 flex gap-2 border-t border-slate-700/70 pt-4">
+          <button id="btn-reset-settings" class="flex-1 rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+            Reset Default
+          </button>
+          <button id="btn-done-settings" class="btn-primary flex-1 rounded-xl py-2 text-xs font-bold text-white cursor-pointer">
+            Selesai
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Overlay Akhir Pertandingan -->
+    <div id="gameover-overlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80">
+      <div class="ui-panel w-full max-w-sm rounded-3xl p-6 text-center">
+        <div id="gameover-badge" class="mx-auto mb-3 inline-flex rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider"></div>
+        <h2 id="gameover-title" class="text-3xl font-black text-white"></h2>
+        <div class="my-5 flex items-center justify-center gap-6">
+          <div class="text-center">
+            <div id="final-label-p1" class="text-xs font-semibold uppercase tracking-wider text-sky-300">Pemain</div>
+            <div id="final-player" class="text-4xl font-black text-white">0</div>
+          </div>
+          <div class="text-2xl font-bold text-slate-500">-</div>
+        <div class="flex flex-col gap-2">
+          <button id="btn-next-level" class="hidden btn-primary w-full rounded-2xl py-3 text-base font-bold text-white cursor-pointer">
+            Lanjut Level Berikutnya
+          </button>
+          <button id="btn-play-again" class="w-full rounded-2xl border border-slate-600/60 bg-slate-800 py-2.5 text-sm font-bold text-white hover:bg-slate-700 cursor-pointer">
+            Main Lagi
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PENGATURAN GRAFIK & PRESET (DISIMPAN DI LOCALSTORAGE)
+    // =========================================================================
+    const STORAGE_KEY = 'tenis_meja_3d_gfx_v1';
+
+    const PRESETS = {
+      low: {
+        preset: 'low',
+        resScale: 0.65,
+        shadow: 'blob',     // 'off' | 'blob' | 'realtime'
+        effects: false,     // trail & partikel
+        fpsLimit: 60,       // 30 | 60 | 0 (tanpa batas)
+        showFps: true,
+        sound: true,
+        matchMode: '1p',    // '1p' | '2p'
+        controlMode: 'mouse',
+        control2p: 'kb_mouse', // 'kb_mouse' | 'camera2'
+        handSensitivity: 1.3,
+        camMirror: true,
+        camIntervalMs: 125
+      },
+      medium: {
+        preset: 'medium',
+        resScale: 0.85,
+        shadow: 'blob',
+        effects: true,
+        fpsLimit: 60,
+        showFps: false,
+        sound: true,
+        matchMode: '1p',
+        controlMode: 'mouse',
+        control2p: 'kb_mouse',
+        handSensitivity: 1.3,
+        camMirror: true,
+        camIntervalMs: 95
+      },
+      high: {
+        preset: 'high',
+        resScale: 1.0,
+        shadow: 'realtime',
+        effects: true,
+        fpsLimit: 0,
+        showFps: false,
+        sound: true,
+        matchMode: '1p',
+        controlMode: 'mouse',
+        control2p: 'kb_mouse',
+        handSensitivity: 1.3,
+        camMirror: true,
+        camIntervalMs: 65
+      }
+    };
+
+    const DEFAULT_SETTINGS = { ...PRESETS.low };
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { ...DEFAULT_SETTINGS, ...parsed };
+        }
+      } catch (e) {}
+      return { ...DEFAULT_SETTINGS };
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(gfx));
+      } catch (e) {}
+    }
+
+    let gfx = loadSettings();
+
+    // =========================================================================
+    // 2. AUDIO PROSEDURAL (WEB AUDIO API)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = !gfx.sound;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      setMuted(muted) {
+        this.muted = muted;
+      }
+
+      playTone(freq, endFreq, duration, type = 'sine', volume = 0.2) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== freq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+          }
+          gain.gain.setValueAtTime(volume, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {}
+      }
+
+      paddleHit(power = 0.5) {
+        const vol = Math.min(0.3, 0.14 + power * 0.14);
+        const pitch = 380 + power * 210;
+        this.playTone(pitch, pitch * 0.45, 0.07, 'triangle', vol);
+      }
+
+      tableBounce(speed = 1) {
+        const vol = Math.min(0.22, 0.08 + speed * 0.028);
+        this.playTone(900 + Math.min(260, speed * 25), 420, 0.05, 'sine', vol);
+      }
+
+      netHit() {
+        this.playTone(220, 95, 0.11, 'sawtooth', 0.1);
+      }
+
+      scorePlayer() {
+        this.playTone(523.25, 523.25, 0.11, 'sine', 0.13);
+        setTimeout(() => this.playTone(659.25, 659.25, 0.13, 'sine', 0.13), 85);
+        setTimeout(() => this.playTone(783.99, 783.99, 0.2, 'sine', 0.14), 170);
+      }
+
+      scoreAI() {
+        this.playTone(320, 260, 0.13, 'triangle', 0.13);
+        setTimeout(() => this.playTone(240, 190, 0.22, 'triangle', 0.13), 115);
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // =========================================================================
+    // 3. KONSTANTA ARENA
+    // =========================================================================
+    const TABLE_WIDTH = 1.525;
+    const TABLE_LENGTH = 2.74;
+    const HALF_W = TABLE_WIDTH / 2;
+    const HALF_L = TABLE_LENGTH / 2;
+    const TABLE_THICK = 0.06;
+    const NET_HEIGHT = 0.1525;
+    const BALL_RADIUS = 0.032;
+    const PADDLE_RADIUS = 0.115;
+    const GRAVITY = 8.4;
+
+    const PROGRESS_KEY = 'tenis_meja_3d_progress_v1';
+
+    // 5 Level AI dengan latar arena & warna penonton berbeda (tetap ringan)
+    const LEVELS = [
+      {
+        level: 1,
+        name: 'Pemula',
+        arena: 'GOR Kampus',
+        speed: 2.25,
+        error: 0.24,
+        smashChance: 0.04,
+        bg: 0x0f1b2e,
+        wall: 0x16243b,
+        accent: 0x1e3a5f,
+        banner: 0x38bdf8,
+        floor: 0x111c2d,
+        bleacher: 0x1e293b,
+        lightStrip: 0xbae6fd,
+        tableColor: 0x164e87
+      },
+      {
+        level: 2,
+        name: 'Klub Lokal',
+        arena: 'Aula Klub',
+        speed: 2.85,
+        error: 0.17,
+        smashChance: 0.12,
+        bg: 0x0a1f1c,
+        wall: 0x102e29,
+        accent: 0x134e4a,
+        banner: 0x34d399,
+        floor: 0x0f2420,
+        bleacher: 0x1f3632,
+        lightStrip: 0xa7f3d0,
+        tableColor: 0x0f5c4e
+      },
+      {
+        level: 3,
+        name: 'Turnamen Kota',
+        arena: 'Gelanggang Kota',
+        speed: 3.45,
+        error: 0.11,
+        smashChance: 0.20,
+        bg: 0x0b1120,
+        wall: 0x111a33,
+        accent: 0x172554,
+        banner: 0x22d3ee,
+        floor: 0x0e1526,
+        bleacher: 0x1e293b,
+        lightStrip: 0x67e8f9,
+        tableColor: 0x1d4ed8
+      },
+      {
+        level: 4,
+        name: 'Semi-Final',
+        arena: 'Arena Provinsi',
+        speed: 4.15,
+        error: 0.07,
+        smashChance: 0.30,
+        bg: 0x181028,
+        wall: 0x23173b,
+        accent: 0x3b1f63,
+        banner: 0xc084fc,
+        floor: 0x160f24,
+        bleacher: 0x2b1f42,
+        lightStrip: 0xe9d5ff,
+        tableColor: 0x3730a3
+      },
+      {
+        level: 5,
+        name: 'Grand Final',
+        arena: 'Stadion Dunia',
+        speed: 4.95,
+        error: 0.035,
+        smashChance: 0.44,
+        bg: 0x1f0d12,
+        wall: 0x2d131a,
+        accent: 0x5c1f2e,
+        banner: 0xfbbf24,
+        floor: 0x1a0b0f,
+        bleacher: 0x3a1c24,
+        lightStrip: 0xfde68a,
+        tableColor: 0x7f1d1d
+      }
+    ];
+
+    function loadUnlockedLevel() {
+      try {
+        const val = parseInt(localStorage.getItem(PROGRESS_KEY), 10);
+        if (!isNaN(val) && val >= 1 && val <= LEVELS.length) return val;
+      } catch (e) {}
+      return 1;
+    }
+
+    function saveUnlockedLevel(lvl) {
+      try {
+        localStorage.setItem(PROGRESS_KEY, String(Math.min(LEVELS.length, Math.max(1, lvl))));
+      } catch (e) {}
+    }
+
+    let unlockedLevel = loadUnlockedLevel();
+
+    // =========================================================================
+    // 4. ELEMEN DOM
+    // =========================================================================
+    const container = document.getElementById('game-container');
+    const splitDivider = document.getElementById('split-divider');
+    const fpsCounter = document.getElementById('fps-counter');
+    const hud = document.getElementById('hud');
+    const startOverlay = document.getElementById('start-overlay');
+    const pauseOverlay = document.getElementById('pause-overlay');
+    const settingsOverlay = document.getElementById('settings-overlay');
+    const gameoverOverlay = document.getElementById('gameover-overlay');
+    const scorePlayerEl = document.getElementById('score-player');
+    const scoreAiEl = document.getElementById('score-ai');
+    const serveDotPlayer = document.getElementById('serve-dot-player');
+    const serveDotAi = document.getElementById('serve-dot-ai');
+    const deuceBadge = document.getElementById('deuce-badge');
+    const serveHint = document.getElementById('serve-hint');
+    const toast = document.getElementById('toast');
+    const toastText = document.getElementById('toast-text');
+    const hudDifficulty = document.getElementById('hud-difficulty');
+    const iconSoundOn = document.getElementById('icon-sound-on');
+    const iconSoundOff = document.getElementById('icon-sound-off');
+    const btnQuickControl = document.getElementById('btn-quick-control');
+
+    // Elemen Kamera PiP
+    const cameraPip = document.getElementById('camera-pip');
+    const camVideo = document.getElementById('cam-video');
+    const camCanvas = document.getElementById('cam-canvas');
+    const camCtx = camCanvas.getContext('2d');
+    const camStatusDot = document.getElementById('cam-status-dot');
+    const camStatusText = document.getElementById('cam-status-text');
+    const camLoading = document.getElementById('cam-loading');
+    const camPreviewWrap = document.getElementById('cam-preview-wrap');
+    const camErrorBox = document.getElementById('cam-error-box');
+    const camErrorMsg = document.getElementById('cam-error-msg');
+    const btnTogglePip = document.getElementById('btn-toggle-pip');
+    const btnFallbackMouse = document.getElementById('btn-fallback-mouse');
+
+    // Elemen Pengaturan
+    const optShadow = document.getElementById('opt-shadow');
+    const optFpsLimit = document.getElementById('opt-fps-limit');
+    const optEffects = document.getElementById('opt-effects');
+    const optShowFps = document.getElementById('opt-show-fps');
+    const optSound = document.getElementById('opt-sound');
+    const labelResScale = document.getElementById('label-res-scale');
+    const optHandSens = document.getElementById('opt-hand-sens');
+    const labelHandSens = document.getElementById('label-hand-sens');
+    const optCamInterval = document.getElementById('opt-cam-interval');
+    const optCamMirror = document.getElementById('opt-cam-mirror');
+
+    const labelP1 = document.getElementById('label-p1');
+    const labelP2 = document.getElementById('label-p2');
+    const menuCtrl1p = document.getElementById('menu-ctrl-1p');
+    const menuCtrl2p = document.getElementById('menu-ctrl-2p');
+    const menuDiffSection = document.getElementById('menu-diff-section');
+    const hintCtrl2p = document.getElementById('hint-ctrl-2p');
+    const menuLevelTheme = document.getElementById('menu-level-theme');
+    const menuLevelDesc = document.getElementById('menu-level-desc');
+    const btnNextLevel = document.getElementById('btn-next-level');
+    let scene, camera, camera2, renderer, overheadLight, floorMesh, tableTopMesh, playerPaddle, playerPaddleHead, playerPaddleRim, aiPaddle, aiPaddleHead, ballMesh, ballShadow;
+    let materials = {};
+    // Cache tekstur gambar latar 2D per level (super ringan, 0 geometri penonton 3D)
+    const levelBgTextures = {};
+
+    // Object pool untuk partikel smash (tanpa alokasi di render loop)
+    const PARTICLE_POOL_SIZE = 14;
+    const particlePool = [];
+
+    // Object pool untuk jejak bola (trail)
+    const TRAIL_POOL_SIZE = 7;
+    const trailPool = [];
+    let trailIndex = 0;
+    let trailTimer = 0;
+
+    function initMaterials() {
+      // Material ringan (Low/Medium)
+      materials.tableBasic = new THREE.MeshLambertMaterial({ color: 0x164e87 });
+      materials.tableHigh = new THREE.MeshPhongMaterial({ color: 0x164e87, shininess: 48, specular: 0x3b82f6 });
+
+      materials.floorBasic = new THREE.MeshBasicMaterial({ color: 0x111827 });
+      materials.floorHigh = new THREE.MeshLambertMaterial({ color: 0x111827 });
+
+      materials.ballBasic = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+      materials.ballHigh = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 90, specular: 0xf8fafc });
+
+      materials.playerHeadBasic = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.45 });
+      materials.playerHeadHigh = new THREE.MeshPhongMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.5, shininess: 60 });
+
+      materials.aiHeadBasic = new THREE.MeshLambertMaterial({ color: 0xe11d48 });
+      materials.aiHeadHigh = new THREE.MeshPhongMaterial({ color: 0xe11d48, shininess: 50 });
+    }
+
+    function initThree() {
+      initMaterials();
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1120);
+
+      camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 22);
+      camera.position.set(0, 1.08, HALF_L + 1.48);
+      camera.lookAt(0, 0.06, -0.35);
+
+      // Kamera kedua untuk Split-Screen P2 (tampak belakang dari sisi -Z)
+      camera2 = new THREE.PerspectiveCamera(50, (window.innerWidth / 2) / window.innerHeight, 0.1, 22);
+      camera2.position.set(0, 1.08, -HALF_L - 1.48);
+      camera2.lookAt(0, 0.06, 0.35);
+
+      // powerPreference: 'default' ramah GPU integrasi
+      renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        powerPreference: 'default',
+        stencil: false
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = false;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Pencahayaan ringan (2 lampu cukup)
+      const ambient = new THREE.AmbientLight(0xdbeafe, 0.72);
+      scene.add(ambient);
+
+      overheadLight = new THREE.DirectionalLight(0xffffff, 0.9);
+      overheadLight.position.set(0.4, 3.8, 0.6);
+      overheadLight.shadow.mapSize.width = 512;
+      overheadLight.shadow.mapSize.height = 512;
+      overheadLight.shadow.camera.near = 0.5;
+      overheadLight.shadow.camera.far = 9;
+      const s = 2.4;
+      overheadLight.shadow.camera.left = -s;
+      overheadLight.shadow.camera.right = s;
+      overheadLight.shadow.camera.top = s;
+      overheadLight.shadow.camera.bottom = -s;
+      scene.add(overheadLight);
+
+      buildArena();
+      buildTable();
+      buildPaddles();
+      buildBallAndPools();
+
+      applyGraphicsSettings(false);
+      window.addEventListener('resize', onResize);
+    }
+
+    function buildArena() {
+      floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), materials.floorBasic);
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.position.y = -0.76;
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+    }
+
+    // Buat gambar latar 2D ringan per level (tanpa geometri 3D dinding/penonton)
+    function getLevelBackgroundTexture(lvlNum) {
+      if (levelBgTextures[lvlNum]) return levelBgTextures[lvlNum];
+
+      const cfg = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, lvlNum - 1))];
+      const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      // Gradasi latar arena
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, hex(cfg.bg));
+      grad.addColorStop(0.55, hex(cfg.wall));
+      grad.addColorStop(1, hex(cfg.floor));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Lampu sorot atas stadion
+      ctx.fillStyle = hex(cfg.lightStrip);
+      ctx.globalAlpha = 0.28;
+      ctx.fillRect(48, 18, 416, 10);
+      ctx.globalAlpha = 0.1;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        const lx = 80 + i * 116;
+        ctx.moveTo(lx - 22, 28);
+        ctx.lineTo(lx + 22, 28);
+        ctx.lineTo(lx + 75, 220);
+        ctx.lineTo(lx - 75, 220);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Dinding aksen & banner arena
+      ctx.fillStyle = hex(cfg.accent);
+      ctx.fillRect(0, 128, 512, 34);
+      ctx.fillStyle = hex(cfg.banner);
+      ctx.fillRect(0, 124, 512, 5);
+
+      // Tulisan nama arena di banner gambar
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.font = 'bold 14px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`LV ${cfg.level} • ${cfg.arena.toUpperCase()}`, 256, 149);
+
+      // Siluet penonton datar pada gambar latar (0 draw call 3D)
+      const palette = ['#38bdf8', '#f43f5e', '#fbbf24', '#34d399', '#a78bfa', '#e2e8f0'];
+      for (let row = 0; row < 3; row++) {
+        const baseY = 178 + row * 22;
+        ctx.fillStyle = hex(cfg.bleacher);
+        ctx.fillRect(0, baseY - 2, 512, 24);
+        for (let i = 0; i < 28; i++) {
+          const px = i * 19 + (row % 2) * 9;
+          ctx.fillStyle = palette[(i + row * 3) % palette.length];
+          ctx.globalAlpha = 0.26 + row * 0.08;
+          ctx.beginPath();
+          ctx.arc(px, baseY + 2, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(px - 4.5, baseY + 7, 9, 10);
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      levelBgTextures[lvlNum] = tex;
+      return tex;
+    }
+
+    function applyLevelTheme(lvlNum) {
+      const cfg = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, lvlNum - 1))];
+      if (!scene) return;
+      scene.background = getLevelBackgroundTexture(cfg.level);
+      materials.floorBasic.color.setHex(cfg.floor);
+      materials.floorHigh.color.setHex(cfg.floor);
+      materials.tableBasic.color.setHex(cfg.tableColor);
+      materials.tableHigh.color.setHex(cfg.tableColor);
+      if (menuLevelTheme) menuLevelTheme.textContent = `Lv ${cfg.level}: ${cfg.name} (${cfg.arena})`;
+    }
+
+    function syncLevelUI() {
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        const lvl = parseInt(btn.dataset.level, 10);
+        const locked = lvl > unlockedLevel;
+        btn.disabled = locked;
+        btn.textContent = locked ? `${lvl} 🔒` : String(lvl);
+        btn.classList.toggle('opacity-45', locked);
+        btn.classList.toggle('cursor-not-allowed', locked);
+        btn.classList.toggle('cursor-pointer', !locked);
+        btn.classList.toggle('active', lvl === state.level);
+      });
+      Array.from(hudDifficulty.options).forEach((opt) => {
+        const lvl = parseInt(opt.value, 10);
+        const cfg = LEVELS[lvl - 1];
+        opt.disabled = lvl > unlockedLevel;
+        opt.textContent = lvl > unlockedLevel
+          ? `🔒 Lv ${lvl}: ${cfg.name}`
+          : `Lv ${lvl}: ${cfg.name}`;
+      });
+      hudDifficulty.value = String(state.level);
+      const cur = LEVELS[state.level - 1];
+      if (menuLevelTheme) menuLevelTheme.textContent = `Lv ${cur.level}: ${cur.name} (${cur.arena})`;
+      if (menuLevelDesc) {
+        menuLevelDesc.textContent = state.level < LEVELS.length
+          ? `Kalahkan AI untuk membuka Level ${state.level + 1} (${LEVELS[state.level].arena})`
+          : 'Level Terakhir! Taklukkan Stadion Dunia!';
+      }
+    }
+
+    function setLevel(lvlNum) {
+      const clamped = Math.max(1, Math.min(unlockedLevel, lvlNum));
+      state.level = clamped;
+      applyLevelTheme(clamped);
+      syncLevelUI();
+    }
+
+    function getCurrentAiConfig() {
+      return LEVELS[Math.max(0, Math.min(LEVELS.length - 1, state.level - 1))];
+    }
+
+    function buildTable() {
+      const tableGroup = new THREE.Group();
+
+      tableTopMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(TABLE_WIDTH, TABLE_THICK, TABLE_LENGTH),
+        materials.tableBasic
+      );
+      tableTopMesh.position.y = -TABLE_THICK / 2;
+      tableTopMesh.receiveShadow = true;
+      tableGroup.add(tableTopMesh);
+
+      // Garis putih meja (MeshBasicMaterial)
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
+      const lw = 0.022;
+      const ly = 0.0015;
+
+      const sideGeo = new THREE.PlaneGeometry(lw, TABLE_LENGTH);
+      const leftLine = new THREE.Mesh(sideGeo, lineMat);
+      leftLine.rotation.x = -Math.PI / 2;
+      leftLine.position.set(-HALF_W + lw / 2, ly, 0);
+      tableGroup.add(leftLine);
+
+      const rightLine = leftLine.clone();
+      rightLine.position.x = HALF_W - lw / 2;
+      tableGroup.add(rightLine);
+
+      const endGeo = new THREE.PlaneGeometry(TABLE_WIDTH, lw);
+      const nearLine = new THREE.Mesh(endGeo, lineMat);
+      nearLine.rotation.x = -Math.PI / 2;
+      nearLine.position.set(0, ly, HALF_L - lw / 2);
+      tableGroup.add(nearLine);
+
+      const farLine = nearLine.clone();
+      farLine.position.z = -HALF_L + lw / 2;
+      tableGroup.add(farLine);
+
+      const centerLine = new THREE.Mesh(new THREE.PlaneGeometry(0.012, TABLE_LENGTH), lineMat);
+      centerLine.rotation.x = -Math.PI / 2;
+      centerLine.position.set(0, ly, 0);
+      tableGroup.add(centerLine);
+
+      // Kaki meja low-poly
+      const legMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+      const legGeo = new THREE.BoxGeometry(0.06, 0.72, 0.06);
+      [
+        [-HALF_W + 0.14, -0.4, -HALF_L + 0.22],
+        [ HALF_W - 0.14, -0.4, -HALF_L + 0.22],
+        [-HALF_W + 0.14, -0.4,  HALF_L - 0.22],
+        [ HALF_W - 0.14, -0.4,  HALF_L - 0.22]
+      ].forEach(([x, y, z]) => {
+        const leg = new THREE.Mesh(legGeo, legMat);
+        leg.position.set(x, y, z);
+        tableGroup.add(leg);
+      });
+
+      // Net sederhana & pita atas
+      const netMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(TABLE_WIDTH + 0.12, NET_HEIGHT, 0.012),
+        new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.38 })
+      );
+      netMesh.position.set(0, NET_HEIGHT / 2, 0);
+      tableGroup.add(netMesh);
+
+      const tapeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(TABLE_WIDTH + 0.14, 0.018, 0.016),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      tapeMesh.position.set(0, NET_HEIGHT, 0);
+      tableGroup.add(tapeMesh);
+
+      const postGeo = new THREE.BoxGeometry(0.022, NET_HEIGHT + 0.04, 0.022);
+      const postMat = new THREE.MeshBasicMaterial({ color: 0x475569 });
+      const lPost = new THREE.Mesh(postGeo, postMat);
+      lPost.position.set(-HALF_W - 0.07, NET_HEIGHT / 2, 0);
+      tableGroup.add(lPost);
+      const rPost = lPost.clone();
+      rPost.position.x = HALF_W + 0.07;
+      tableGroup.add(rPost);
+
+      scene.add(tableGroup);
+    }
+
+    function createPaddle(headMat, rimColor, isPlayer) {
+      const group = new THREE.Group();
+      // Low-poly cylinder (14 segmen)
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(PADDLE_RADIUS, PADDLE_RADIUS, 0.015, 14), headMat);
+      head.rotation.x = Math.PI / 2;
+      head.castShadow = true;
+      group.add(head);
+
+      // Ring tepi sederhana
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(PADDLE_RADIUS, 0.008, 6, 16),
+        new THREE.MeshBasicMaterial({ color: rimColor })
+      );
+      group.add(rim);
+
+      const handle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.032, 0.13, 0.02),
+        new THREE.MeshBasicMaterial({ color: 0xb45309 })
+      );
+      handle.position.set(0, -PADDLE_RADIUS - 0.05, 0);
+      group.add(handle);
+
+      if (isPlayer) {
+        playerPaddleHead = head;
+        playerPaddleRim = rim;
+      } else {
+        aiPaddleHead = head;
+      }
+      return group;
+    }
+
+    function buildPaddles() {
+      playerPaddle = createPaddle(materials.playerHeadBasic, 0x7dd3fc, true);
+      playerPaddle.position.set(0, 0.22, HALF_L + 0.08);
+      scene.add(playerPaddle);
+
+      aiPaddle = createPaddle(materials.aiHeadBasic, 0xfda4af, false);
+      aiPaddle.position.set(0, 0.22, -HALF_L - 0.05);
+      scene.add(aiPaddle);
+    }
+
+    function buildBallAndPools() {
+      // Bola low-poly (12x10 segmen)
+      ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 12, 10), materials.ballBasic);
+      ballMesh.castShadow = true;
+      scene.add(ballMesh);
+
+      // Blob shadow / marker posisi jatuh di meja
+      ballShadow = new THREE.Mesh(
+        new THREE.CircleGeometry(BALL_RADIUS * 1.2, 12),
+        new THREE.MeshBasicMaterial({
+          color: 0x020617,
+          transparent: true,
+          opacity: 0.5,
+          depthWrite: false
+        })
+      );
+      ballShadow.rotation.x = -Math.PI / 2;
+      ballShadow.position.y = 0.004;
+      scene.add(ballShadow);
+
+      // Object Pool Partikel Smash
+      const pGeo = new THREE.BoxGeometry(0.018, 0.018, 0.018);
+      for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0xfbbf24 : 0x38bdf8,
+          transparent: true,
+          opacity: 0.9
+        });
+        const mesh = new THREE.Mesh(pGeo, mat);
+        mesh.visible = false;
+        mesh.userData = { vel: new THREE.Vector3(), life: 0 };
+        scene.add(mesh);
+        particlePool.push(mesh);
+      }
+
+      // Object Pool Jejak Bola (Trail)
+      const tGeo = new THREE.SphereGeometry(BALL_RADIUS * 0.65, 6, 5);
+      for (let i = 0; i < TRAIL_POOL_SIZE; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0x93c5fd,
+          transparent: true,
+          opacity: 0
+        });
+        const mesh = new THREE.Mesh(tGeo, mat);
+        mesh.visible = false;
+        scene.add(mesh);
+        trailPool.push(mesh);
+      }
+    }
+
+    function spawnSmashParticles(pos) {
+      if (!gfx.effects) return;
+      for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+        const p = particlePool[i];
+        p.visible = true;
+        p.position.copy(pos);
+        p.userData.vel.set(
+          (Math.random() - 0.5) * 2.4,
+          (Math.random() - 0.2) * 1.9,
+          (Math.random() - 0.5) * 2.4
+        );
+        p.userData.life = 0.32 + Math.random() * 0.16;
+        p.material.opacity = 0.9;
+      }
+    }
+
+    function updateParticles(dt) {
+      for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+        const p = particlePool[i];
+        if (!p.visible) continue;
+        p.userData.life -= dt;
+        if (p.userData.life <= 0) {
+          p.visible = false;
+          continue;
+        }
+        p.position.addScaledVector(p.userData.vel, dt);
+        p.material.opacity = Math.max(0, p.userData.life * 2.2);
+      }
+    }
+
+    function updateTrail(dt) {
+      if (!gfx.effects || state.waitingServe || state.mode !== 'playing') {
+        for (let i = 0; i < TRAIL_POOL_SIZE; i++) trailPool[i].visible = false;
+        return;
+      }
+      trailTimer += dt;
+      if (trailTimer >= 0.025) {
+        trailTimer = 0;
+        const t = trailPool[trailIndex];
+        t.visible = true;
+        t.position.copy(ball.pos);
+        t.material.opacity = 0.38;
+        trailIndex = (trailIndex + 1) % TRAIL_POOL_SIZE;
+      }
+      for (let i = 0; i < TRAIL_POOL_SIZE; i++) {
+        const t = trailPool[i];
+        if (!t.visible) continue;
+        t.material.opacity -= dt * 2.1;
+        if (t.material.opacity <= 0.02) t.visible = false;
+      }
+    }
+
+    // Terapkan Pengaturan Grafik Secara Langsung (Live Apply)
+    function applyGraphicsSettings(shouldSave = true) {
+      if (shouldSave) saveSettings();
+
+      // 1. Resolusi Render
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      renderer.setPixelRatio(Math.max(0.5, dpr * gfx.resScale));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      // 2. Kualitas Bayangan
+      const useRealtimeShadow = gfx.shadow === 'realtime';
+      renderer.shadowMap.enabled = useRealtimeShadow;
+      overheadLight.castShadow = useRealtimeShadow;
+      tableTopMesh.material = useRealtimeShadow ? materials.tableHigh : materials.tableBasic;
+      floorMesh.material = useRealtimeShadow ? materials.floorHigh : materials.floorBasic;
+      ballMesh.material = useRealtimeShadow ? materials.ballHigh : materials.ballBasic;
+      playerPaddleHead.material = useRealtimeShadow ? materials.playerHeadHigh : materials.playerHeadBasic;
+      aiPaddleHead.material = useRealtimeShadow ? materials.aiHeadHigh : materials.aiHeadBasic;
+
+      tableTopMesh.material.needsUpdate = true;
+      floorMesh.material.needsUpdate = true;
+
+      // 3. Efek Jejak & Partikel
+      if (!gfx.effects) {
+        particlePool.forEach((p) => (p.visible = false));
+        trailPool.forEach((t) => (t.visible = false));
+      }
+
+      // 4. Penghitung FPS
+      fpsCounter.classList.toggle('hidden', !gfx.showFps);
+
+      // 5. Suara
+      sound.setMuted(!gfx.sound);
+      iconSoundOn.classList.toggle('hidden', !gfx.sound);
+      iconSoundOff.classList.toggle('hidden', gfx.sound);
+
+      syncSettingsUI();
+    }
+
+    function syncSettingsUI() {
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.preset === gfx.preset);
+      });
+      document.querySelectorAll('.res-btn').forEach((btn) => {
+        btn.classList.toggle('active', Math.abs(parseFloat(btn.dataset.res) - gfx.resScale) < 0.01);
+      });
+      document.querySelectorAll('.ctrl-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.ctrl === gfx.controlMode);
+      });
+      document.querySelectorAll('.match-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.match === gfx.matchMode);
+      });
+      document.querySelectorAll('.ctrl2p-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.ctrl2p === gfx.control2p);
+      });
+
+      const is2p = gfx.matchMode === '2p';
+      splitDivider.classList.toggle('hidden', !is2p);
+      menuCtrl1p.classList.toggle('hidden', is2p);
+      menuCtrl2p.classList.toggle('hidden', !is2p);
+      menuDiffSection.classList.toggle('hidden', is2p);
+      hudDifficulty.classList.toggle('hidden', is2p);
+      labelP1.textContent = is2p ? 'P1 (Kiri)' : 'Pemain';
+      labelP2.textContent = is2p ? 'P2 (Kanan)' : 'AI';
+      hintCtrl2p.textContent = gfx.control2p === 'camera2'
+        ? 'Tangan Kiri: P1 (Biru) • Tangan Kanan: P2 (Merah) • Kepal untuk servis'
+        : 'P1 (Kiri): WASD + Spasi • P2 (Kanan): Mouse + Klik';
+
+      const camActiveMode = isCameraActiveMode();
+      btnQuickControl.textContent = is2p
+        ? (gfx.control2p === 'camera2' ? 'Kamera 2T' : 'KB+Mouse')
+        : (gfx.controlMode === 'camera' ? 'Kamera' : 'Mouse');
+      btnQuickControl.classList.toggle('text-emerald-300', camActiveMode);
+      btnQuickControl.classList.toggle('text-sky-300', !camActiveMode);
+
+      labelResScale.textContent = `${gfx.resScale.toFixed(2).replace(/\.00$/, '.0')}x`;
+      optShadow.value = gfx.shadow;
+      optFpsLimit.value = String(gfx.fpsLimit);
+      optEffects.checked = gfx.effects;
+      optShowFps.checked = gfx.showFps;
+      optSound.checked = gfx.sound;
+      optHandSens.value = String(gfx.handSensitivity);
+      labelHandSens.textContent = `${Number(gfx.handSensitivity).toFixed(1)}x`;
+      optCamInterval.value = String(gfx.camIntervalMs || 125);
+      optCamMirror.checked = gfx.camMirror;
+    }
+
+    function isCameraActiveMode() {
+      return gfx.matchMode === '2p' ? gfx.control2p === 'camera2' : gfx.controlMode === 'camera';
+    }
+
+    // =========================================================================
+    // 5B. PENGONTROL KAMERA & DETEKSI GENGGAMAN TANGAN (MEDIAPIPE HANDS)
+    // =========================================================================
+    // Buffer offscreen kecil (160x120) agar webcam 720p/1080p tidak membebani MediaPipe
+    const handInputCanvas = document.createElement('canvas');
+    handInputCanvas.width = 160;
+    handInputCanvas.height = 120;
+    const handInputCtx = handInputCanvas.getContext('2d', { alpha: false });
+
+    const handCtrl = {
+      active: false,
+      stream: null,
+      hands: null,
+      busy: false,
+      lastDetectTime: 0,
+      detectIntervalMs: gfx.camIntervalMs || 125, // Default ~8 Hz agar sangat ringan
+      detected: false,
+      isFist: false,
+      prevFist: false,
+      palmX: 0.5,
+      palmY: 0.5,
+      p2Detected: false,
+      p2IsFist: false,
+      p2PrevFist: false,
+      p2PalmX: 0.75,
+      p2PalmY: 0.5,
+      pipMinimized: false
+    };
+
+    function setCamStatus(text, colorClass) {
+      camStatusText.textContent = text;
+      camStatusDot.className = `h-2 w-2 shrink-0 rounded-full ${colorClass}`;
+    }
+
+    function showCamError(msg) {
+      camLoading.classList.add('hidden');
+      camErrorMsg.textContent = msg;
+      camErrorBox.classList.remove('hidden');
+      setCamStatus('Kamera Error', 'bg-rose-500');
+    }
+
+    function stopHandCamera() {
+      handCtrl.active = false;
+      handCtrl.detected = false;
+      handCtrl.isFist = false;
+      handCtrl.prevFist = false;
+      handCtrl.busy = false;
+      if (handCtrl.stream) {
+        handCtrl.stream.getTracks().forEach((t) => t.stop());
+        handCtrl.stream = null;
+      }
+      camVideo.srcObject = null;
+      cameraPip.classList.add('hidden');
+      camErrorBox.classList.add('hidden');
+      if (playerPaddleRim) playerPaddleRim.material.color.setHex(0x7dd3fc);
+    }
+
+    async function startHandCamera() {
+      if (handCtrl.active) return;
+      cameraPip.classList.remove('hidden');
+      camErrorBox.classList.add('hidden');
+      camLoading.classList.remove('hidden');
+      setCamStatus('Memuat kamera...', 'bg-amber-400');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showCamError('Browser ini tidak mendukung akses kamera.');
+        return;
+      }
+      if (typeof Hands === 'undefined') {
+        showCamError('Model AI tangan gagal dimuat. Periksa koneksi internet.');
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 160, max: 320 },
+            height: { ideal: 120, max: 240 },
+            frameRate: { ideal: 15, max: 24 },
+            facingMode: 'user'
+          },
+          audio: false
+        });
+        handCtrl.stream = stream;
+        camVideo.srcObject = stream;
+        await camVideo.play();
+
+        if (!handCtrl.hands) {
+          handCtrl.hands = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+          });
+          handCtrl.hands.setOptions({
+            maxNumHands: gfx.matchMode === '2p' ? 2 : 1,
+            modelComplexity: 0, // Paling ringan untuk spek kentang
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.35 // Tracking lebih lengket agar jarang re-detect
+          });
+          handCtrl.hands.onResults(onHandResults);
+        } else {
+          handCtrl.hands.setOptions({ maxNumHands: gfx.matchMode === '2p' ? 2 : 1 });
+        }
+
+        handCtrl.active = true;
+        handCtrl.lastDetectTime = 0;
+        camLoading.classList.add('hidden');
+        setCamStatus(gfx.matchMode === '2p' ? 'Mencari 2 tangan...' : 'Mencari tangan...', 'bg-amber-400');
+      } catch (err) {
+        stopHandCamera();
+        cameraPip.classList.remove('hidden');
+        showCamError('Izin kamera ditolak atau kamera tidak tersedia.');
+      }
+    }
+
+    function dist2D(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function onHandResults(results) {
+      if (!handCtrl.active) return;
+
+      // Gambar preview kamera mini jika tidak di-minimize
+      if (!handCtrl.pipMinimized) {
+        camCtx.save();
+        if (gfx.camMirror) {
+          camCtx.translate(camCanvas.width, 0);
+          camCtx.scale(-1, 1);
+        }
+        camCtx.drawImage(results.image, 0, 0, camCanvas.width, camCanvas.height);
+        camCtx.restore();
+      }
+
+      const list = results.multiHandLandmarks || [];
+      const is2p = gfx.matchMode === '2p';
+
+      // Garis pemisah tengah di preview PiP saat mode Kamera 2 Tangan
+      if (is2p && !handCtrl.pipMinimized) {
+        camCtx.save();
+        camCtx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        camCtx.setLineDash([4, 4]);
+        camCtx.lineWidth = 1.5;
+        camCtx.beginPath();
+        camCtx.moveTo(camCanvas.width * 0.5, 0);
+        camCtx.lineTo(camCanvas.width * 0.5, camCanvas.height);
+        camCtx.stroke();
+        camCtx.restore();
+      }
+
+      if (list.length === 0) {
+        handCtrl.detected = false;
+        handCtrl.isFist = false;
+        handCtrl.p2Detected = false;
+        handCtrl.p2IsFist = false;
+        setCamStatus(is2p ? 'Mencari 2 tangan...' : 'Mencari tangan...', 'bg-amber-400');
+        return;
+      }
+
+      const evalHand = (landmarks) => {
+        const wrist = landmarks[0];
+        const midMcp = landmarks[9];
+        const rawX = (wrist.x + midMcp.x) * 0.5;
+        const rawY = (wrist.y + midMcp.y) * 0.5;
+        const palmX = gfx.camMirror ? (1 - rawX) : rawX;
+        const palmY = rawY;
+        const palmScale = Math.max(0.06, dist2D(wrist, midMcp));
+        const tipIdx = [8, 12, 16, 20];
+        let curledCount = 0;
+        for (let i = 0; i < tipIdx.length; i++) {
+          if (dist2D(landmarks[tipIdx[i]], wrist) < palmScale * 1.18) curledCount++;
+        }
+        return { palmX, palmY, isFist: curledCount >= 3 };
+      };
+
+      const drawHandDot = (h, colorFill) => {
+        if (handCtrl.pipMinimized) return;
+        const px = h.palmX * camCanvas.width;
+        const py = h.palmY * camCanvas.height;
+        camCtx.beginPath();
+        camCtx.arc(px, py, h.isFist ? 9 : 6.5, 0, Math.PI * 2);
+        camCtx.fillStyle = colorFill;
+        camCtx.fill();
+        camCtx.lineWidth = 2;
+        camCtx.strokeStyle = '#ffffff';
+        camCtx.stroke();
+      };
+
+      const sens = Number(gfx.handSensitivity) || 1.3;
+
+      if (!is2p) {
+        const h = evalHand(list[0]);
+        handCtrl.detected = true;
+        handCtrl.palmX = h.palmX;
+        handCtrl.palmY = h.palmY;
+        handCtrl.prevFist = handCtrl.isFist;
+        handCtrl.isFist = h.isFist;
+
+        if (handCtrl.isFist) {
+          setCamStatus(state.waitingServe && state.server === 'player' ? 'Genggaman! (Servis)' : 'Genggaman Kuat!', 'bg-emerald-400');
+        } else {
+          setCamStatus('Tangan Terbuka', 'bg-sky-400');
+        }
+        drawHandDot(h, h.isFist ? 'rgba(52, 211, 153, 0.85)' : 'rgba(56, 189, 248, 0.8)');
+
+        const nx = THREE.MathUtils.clamp((h.palmX - 0.5) * 2 * sens, -1, 1);
+        const ny = THREE.MathUtils.clamp(-(h.palmY - 0.5) * 2 * sens, -1, 1);
+        mouse.nx = nx;
+        mouse.ny = ny;
+        mouse.targetX = THREE.MathUtils.clamp(nx * (HALF_W + 0.35), -HALF_W - 0.35, HALF_W + 0.35);
+        mouse.targetY = THREE.MathUtils.clamp(0.28 + ny * 0.36, 0.08, 0.78);
+        mouse.targetZ = THREE.MathUtils.clamp(HALF_L + 0.08 - ny * 0.18, HALF_L - 0.14, HALF_L + 0.28);
+
+        if (handCtrl.isFist && !handCtrl.prevFist && state.mode === 'playing' && state.waitingServe && state.server === 'player') {
+          performPlayerServe();
+        }
+      } else {
+        // Mode 2P Lokal: Pisah berdasarkan sisi kiri (P1) dan sisi kanan (P2)
+        let leftHand = null;
+        let rightHand = null;
+        for (let i = 0; i < list.length; i++) {
+          const h = evalHand(list[i]);
+          if (h.palmX < 0.5) {
+            if (!leftHand || h.palmX < leftHand.palmX) leftHand = h;
+          } else {
+            if (!rightHand || h.palmX > rightHand.palmX) rightHand = h;
+          }
+        }
+
+        handCtrl.detected = Boolean(leftHand);
+        handCtrl.p2Detected = Boolean(rightHand);
+
+        if (leftHand) {
+          handCtrl.palmX = leftHand.palmX;
+          handCtrl.palmY = leftHand.palmY;
+          handCtrl.prevFist = handCtrl.isFist;
+          handCtrl.isFist = leftHand.isFist;
+          drawHandDot(leftHand, leftHand.isFist ? 'rgba(52, 211, 153, 0.9)' : 'rgba(56, 189, 248, 0.85)');
+
+          // Map separuh kiri [0..0.5] -> lebar meja X
+          const nx = THREE.MathUtils.clamp((leftHand.palmX - 0.25) * 4 * sens, -1, 1);
+          const ny = THREE.MathUtils.clamp(-(leftHand.palmY - 0.5) * 2 * sens, -1, 1);
+          mouse.targetX = THREE.MathUtils.clamp(nx * (HALF_W + 0.25), -HALF_W - 0.25, HALF_W + 0.25);
+          mouse.targetY = THREE.MathUtils.clamp(0.28 + ny * 0.36, 0.08, 0.78);
+          mouse.targetZ = HALF_L + 0.08;
+
+          if (handCtrl.isFist && !handCtrl.prevFist && state.mode === 'playing' && state.waitingServe && state.server === 'player') {
+            performPlayerServe();
+          }
+        } else {
+          handCtrl.isFist = false;
+        }
+
+        if (rightHand) {
+          handCtrl.p2PalmX = rightHand.palmX;
+          handCtrl.p2PalmY = rightHand.palmY;
+          handCtrl.p2PrevFist = handCtrl.p2IsFist;
+          handCtrl.p2IsFist = rightHand.isFist;
+          drawHandDot(rightHand, rightHand.isFist ? 'rgba(52, 211, 153, 0.9)' : 'rgba(244, 63, 94, 0.85)');
+
+          // Map separuh kanan [0.5..1.0] -> lebar meja X (dibalik karena kamera P2 menghadap +Z)
+          const nx2 = THREE.MathUtils.clamp((rightHand.palmX - 0.75) * 4 * sens, -1, 1);
+          const ny2 = THREE.MathUtils.clamp(-(rightHand.palmY - 0.5) * 2 * sens, -1, 1);
+          p2Input.targetX = THREE.MathUtils.clamp(-nx2 * (HALF_W + 0.25), -HALF_W - 0.25, HALF_W + 0.25);
+          p2Input.targetY = THREE.MathUtils.clamp(0.28 + ny2 * 0.36, 0.08, 0.78);
+
+          if (handCtrl.p2IsFist && !handCtrl.p2PrevFist && state.mode === 'playing' && state.waitingServe && state.server === 'ai') {
+            performAiServe();
+          }
+        } else {
+          handCtrl.p2IsFist = false;
+        }
+
+        setCamStatus(`P1:${leftHand ? 'OK' : '-'}  P2:${rightHand ? 'OK' : '-'}`, (leftHand && rightHand) ? 'bg-emerald-400' : 'bg-amber-400');
+      }
+    }
+
+    function pumpHandDetection(now) {
+      if (document.hidden || !isCameraActiveMode() || !handCtrl.active || !handCtrl.hands || handCtrl.busy) return;
+      const interval = gfx.camIntervalMs || handCtrl.detectIntervalMs;
+      if (now - handCtrl.lastDetectTime < interval) return;
+      if (camVideo.readyState < 2 || camVideo.paused) return;
+
+      handCtrl.lastDetectTime = now;
+      handCtrl.busy = true;
+      // Perkecil frame webcam ke 160x120 sebelum dikirim ke AI
+      handInputCtx.drawImage(camVideo, 0, 0, handInputCanvas.width, handInputCanvas.height);
+      handCtrl.hands.send({ image: handInputCanvas }).catch(() => {}).finally(() => {
+        handCtrl.busy = false;
+      });
+    }
+
+    function setControlMode(mode) {
+      gfx.controlMode = mode === 'camera' ? 'camera' : 'mouse';
+      saveSettings();
+      syncSettingsUI();
+      if (isCameraActiveMode()) {
+        startHandCamera();
+      } else {
+        stopHandCamera();
+      }
+    }
+
+    function setMatchMode(mode) {
+      gfx.matchMode = mode === '2p' ? '2p' : '1p';
+      saveSettings();
+      syncSettingsUI();
+      if (isCameraActiveMode()) {
+        if (handCtrl.hands) {
+          handCtrl.hands.setOptions({ maxNumHands: gfx.matchMode === '2p' ? 2 : 1 });
+        }
+        startHandCamera();
+      } else {
+        stopHandCamera();
+      }
+    }
+
+    function setControl2p(mode) {
+      gfx.control2p = mode === 'camera2' ? 'camera2' : 'kb_mouse';
+      saveSettings();
+      syncSettingsUI();
+      if (isCameraActiveMode()) {
+        if (handCtrl.hands) {
+          handCtrl.hands.setOptions({ maxNumHands: 2 });
+        }
+        startHandCamera();
+      } else {
+        stopHandCamera();
+      }
+    }
+
+    // =========================================================================
+    // 6. STATE PERMAINAN & FISIKA (SWEPT COLLISION + CLAMPED DT)
+    // =========================================================================
+    const state = {
+      mode: 'menu', // 'menu' | 'playing' | 'paused' | 'point_pause' | 'gameover'
+      prevModeBeforeSettings: 'menu',
+      level: Math.min(1, unlockedLevel),
+      playerScore: 0,
+      aiScore: 0,
+      server: 'player',
+      waitingServe: true,
+      pauseTimer: 0,
+      lastHitter: null,
+      bouncesOnPlayerSide: 0,
+      bouncesOnAiSide: 0,
+      aiTargetX: 0,
+      aiTargetY: 0.25,
+      aiServeTimer: 0
+    };
+
+    const ball = {
+      pos: new THREE.Vector3(0, 0.28, HALF_L - 0.05),
+      vel: new THREE.Vector3(0, 0, 0),
+      spinX: 0
+    };
+
+    const mouse = {
+      nx: 0,
+      ny: 0,
+      targetX: 0,
+      targetY: 0.24,
+      targetZ: HALF_L + 0.08,
+      vx: 0,
+      vy: 0
+    };
+
+    const p2Input = {
+      targetX: 0,
+      targetY: 0.24,
+      vx: 0,
+      vy: 0
+    };
+
+    const keysDown = {};
+
+    function resetBallForServe() {
+      ball.vel.set(0, 0, 0);
+      ball.spinX = 0;
+      state.lastHitter = null;
+      state.bouncesOnPlayerSide = 0;
+      state.bouncesOnAiSide = 0;
+      state.waitingServe = true;
+
+      if (state.server === 'player') {
+        ball.pos.set(playerPaddle.position.x, Math.max(0.24, playerPaddle.position.y + 0.04), HALF_L - 0.05);
+        serveHint.textContent = gfx.matchMode === '2p'
+          ? (gfx.control2p === 'camera2' ? 'Giliran P1 (Kiri): Kepal tangan kiri untuk servis' : 'Giliran P1 (Kiri): Tekan SPASI untuk servis')
+          : (gfx.controlMode === 'camera' ? 'Kepal tangan untuk servis' : 'Klik kiri untuk servis');
+        serveHint.classList.remove('opacity-0');
+      } else {
+        ball.pos.set(0, 0.34, -HALF_L + 0.08);
+        if (gfx.matchMode === '2p') {
+          serveHint.textContent = gfx.control2p === 'camera2'
+            ? 'Giliran P2 (Kanan): Kepal tangan kanan untuk servis'
+            : 'Giliran P2 (Kanan): Klik kiri mouse untuk servis';
+          serveHint.classList.remove('opacity-0');
+        } else {
+          state.aiServeTimer = 0.85;
+          serveHint.classList.add('opacity-0');
+        }
+      }
+      updateServeIndicators();
+    }
+
+    function updateServeIndicators() {
+      scorePlayerEl.textContent = state.playerScore;
+      scoreAiEl.textContent = state.aiScore;
+      deuceBadge.classList.add('hidden');
+      serveDotPlayer.classList.toggle('hidden', state.server !== 'player');
+      serveDotAi.classList.toggle('hidden', state.server !== 'ai');
+    }
+
+    function showToast(msg) {
+      toastText.textContent = msg;
+      toast.classList.remove('toast-anim');
+      void toast.offsetWidth;
+      toast.classList.add('toast-anim');
+    }
+
+    function computeServer() {
+      const total = state.playerScore + state.aiScore;
+      state.server = (Math.floor(total / 2) % 2 === 0) ? 'player' : 'ai';
+    }
+
+    function awardPoint(winner, reason) {
+      if (state.mode !== 'playing') return;
+      const is2p = gfx.matchMode === '2p';
+
+      if (winner === 'player') {
+        state.playerScore++;
+        sound.scorePlayer();
+        showToast(reason || (is2p ? 'Poin P1 (Kiri)!' : 'Poin untuk Kamu!'));
+      } else {
+        state.aiScore++;
+        sound.scoreAI();
+        showToast(reason || (is2p ? 'Poin P2 (Kanan)!' : 'Poin untuk AI'));
+      }
+
+      computeServer();
+      updateServeIndicators();
+      serveHint.classList.add('opacity-0');
+
+      const p = state.playerScore;
+      const a = state.aiScore;
+      // Menang langsung saat mencapai 11 poin
+      if (p >= 11 || a >= 11) {
+        state.mode = 'gameover';
+        container.classList.add('show-cursor');
+        showGameOver(p >= 11);
+        return;
+      }
+
+      state.mode = 'point_pause';
+      state.pauseTimer = 1.0;
+    }
+
+    function showGameOver(playerWon) {
+      document.getElementById('final-player').textContent = state.playerScore;
+      document.getElementById('final-ai').textContent = state.aiScore;
+      const title = document.getElementById('gameover-title');
+      const badge = document.getElementById('gameover-badge');
+      const is2p = gfx.matchMode === '2p';
+      document.getElementById('final-label-p1').textContent = is2p ? 'P1 (Kiri)' : 'Pemain';
+      document.getElementById('final-label-p2').textContent = is2p ? 'P2 (Kanan)' : `AI Lv ${state.level}`;
+
+      let canAdvance = false;
+      if (playerWon) {
+        if (!is2p && state.level < LEVELS.length) {
+          if (unlockedLevel <= state.level) {
+            unlockedLevel = state.level + 1;
+            saveUnlockedLevel(unlockedLevel);
+          }
+          canAdvance = true;
+          badge.textContent = `Level ${state.level + 1} Terbuka!`;
+        } else {
+          badge.textContent = !is2p ? 'Juara Grand Final!' : 'Kemenangan';
+        }
+        title.textContent = is2p ? 'P1 (Kiri) Menang!' : 'Kamu Menang!';
+        badge.className = 'mx-auto mb-3 inline-flex rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+      } else {
+        title.textContent = is2p ? 'P2 (Kanan) Menang!' : 'Kamu Kalah';
+        badge.textContent = is2p ? 'Kemenangan' : 'Coba Lagi';
+        badge.className = 'mx-auto mb-3 inline-flex rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/30';
+      }
+      btnNextLevel.classList.toggle('hidden', !canAdvance);
+      syncLevelUI();
+      gameoverOverlay.classList.remove('hidden');
+    }
+
+    function startNewGame() {
+      sound.init();
+      state.playerScore = 0;
+      state.aiScore = 0;
+      state.server = 'player';
+      state.mode = 'playing';
+      startOverlay.classList.add('hidden');
+      pauseOverlay.classList.add('hidden');
+      settingsOverlay.classList.add('hidden');
+      gameoverOverlay.classList.add('hidden');
+      hud.classList.remove('opacity-0');
+      container.classList.remove('show-cursor');
+      resetBallForServe();
+    }
+
+    function pauseGame() {
+      if (state.mode !== 'playing') return;
+      state.mode = 'paused';
+      pauseOverlay.classList.remove('hidden');
+      container.classList.add('show-cursor');
+    }
+
+    function resumeGame() {
+      if (state.mode !== 'paused') return;
+      state.mode = 'playing';
+      pauseOverlay.classList.add('hidden');
+      container.classList.remove('show-cursor');
+    }
+
+    function openSettings() {
+      state.prevModeBeforeSettings = state.mode;
+      if (state.mode === 'playing') state.mode = 'paused';
+      settingsOverlay.classList.remove('hidden');
+      container.classList.add('show-cursor');
+      syncSettingsUI();
+    }
+
+    function closeSettings() {
+      settingsOverlay.classList.add('hidden');
+      if (state.prevModeBeforeSettings === 'playing') {
+        state.mode = 'playing';
+        pauseOverlay.classList.add('hidden');
+        container.classList.remove('show-cursor');
+      }
+    }
+
+    function performPlayerServe() {
+      if (state.mode !== 'playing' || !state.waitingServe || state.server !== 'player') return;
+      sound.init();
+      state.waitingServe = false;
+      state.lastHitter = 'player';
+      state.bouncesOnPlayerSide = 0;
+      state.bouncesOnAiSide = 0;
+      serveHint.classList.add('opacity-0');
+
+      const aimX = THREE.MathUtils.clamp(mouse.vx * 0.35 - playerPaddle.position.x * 0.4, -1.1, 1.1);
+      ball.pos.set(playerPaddle.position.x, Math.max(0.24, playerPaddle.position.y), HALF_L - 0.12);
+      ball.vel.set(aimX, 1.85, -3.95);
+      ball.spinX = THREE.MathUtils.clamp(mouse.vx * 0.65, -2.5, 2.5);
+      sound.paddleHit(0.35);
+    }
+
+    function performAiServe() {
+      if (state.mode !== 'playing' || !state.waitingServe || state.server !== 'ai') return;
+      state.waitingServe = false;
+      state.lastHitter = 'ai';
+      state.bouncesOnPlayerSide = 0;
+      state.bouncesOnAiSide = 0;
+      serveHint.classList.add('opacity-0');
+
+      const aimX = gfx.matchMode === '2p'
+        ? THREE.MathUtils.clamp(p2Input.vx * 0.35 - aiPaddle.position.x * 0.35, -1.0, 1.0)
+        : ((Math.random() - 0.5) * 0.85 - ball.pos.x) * 0.9;
+      ball.pos.set(aiPaddle.position.x, Math.max(0.24, aiPaddle.position.y), -HALF_L + 0.14);
+      ball.vel.set(aimX, 1.9, 3.85);
+      ball.spinX = gfx.matchMode === '2p' ? THREE.MathUtils.clamp(p2Input.vx * 0.5, -2.0, 2.0) : (Math.random() - 0.5) * 1.2;
+      sound.paddleHit(0.3);
+    }
+
+    // =========================================================================
+    // 7. EVENT KONTROL & UI
+    // =========================================================================
+    function handlePointerMove(clientX, clientY) {
+      if (gfx.matchMode === '2p') {
+        if (gfx.control2p === 'kb_mouse') {
+          const nx = (clientX / window.innerWidth) * 2 - 1;
+          const ny = -(clientY / window.innerHeight) * 2 + 1;
+          // Dibalik sumbu X agar gerakan mouse ke kanan/kiri sesuai sudut pandang belakang P2
+          p2Input.targetX = THREE.MathUtils.clamp(-nx * (HALF_W + 0.35), -HALF_W - 0.35, HALF_W + 0.35);
+          p2Input.targetY = THREE.MathUtils.clamp(0.28 + ny * 0.36, 0.08, 0.78);
+        }
+        return;
+      }
+      if (gfx.controlMode === 'camera' && handCtrl.detected) return;
+      mouse.nx = (clientX / window.innerWidth) * 2 - 1;
+      mouse.ny = -(clientY / window.innerHeight) * 2 + 1;
+
+      mouse.targetX = THREE.MathUtils.clamp(mouse.nx * (HALF_W + 0.35), -HALF_W - 0.35, HALF_W + 0.35);
+      mouse.targetY = THREE.MathUtils.clamp(0.28 + mouse.ny * 0.36, 0.08, 0.78);
+      mouse.targetZ = THREE.MathUtils.clamp(HALF_L + 0.08 - mouse.ny * 0.18, HALF_L - 0.14, HALF_L + 0.28);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      keysDown[e.code] = true;
+      if (e.code === 'Space' && state.mode === 'playing' && state.waitingServe && state.server === 'player') {
+        e.preventDefault();
+        performPlayerServe();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      keysDown[e.code] = false;
+    });
+
+    window.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches.length > 0) {
+        handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    container.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && state.mode === 'playing' && state.waitingServe) {
+        if (gfx.matchMode === '2p' && state.server === 'ai') {
+          performAiServe();
+        } else if (state.server === 'player') {
+          performPlayerServe();
+        }
+      }
+    });
+    container.addEventListener('touchstart', () => {
+      if (state.mode === 'playing' && state.waitingServe && state.server === 'player') {
+        performPlayerServe();
+      }
+    }, { passive: true });
+    // Mode Kontrol (Mouse / Kamera Tangan) & Mode Pertandingan (1P / 2P)
+    document.querySelectorAll('.match-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setMatchMode(btn.dataset.match));
+    });
+    document.querySelectorAll('.ctrl2p-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setControl2p(btn.dataset.ctrl2p));
+    });
+    document.querySelectorAll('.ctrl-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setControlMode(btn.dataset.ctrl));
+    });
+    btnQuickControl.addEventListener('click', () => {
+      if (gfx.matchMode === '2p') {
+        setControl2p(gfx.control2p === 'camera2' ? 'kb_mouse' : 'camera2');
+      } else {
+        setControlMode(gfx.controlMode === 'camera' ? 'mouse' : 'camera');
+      }
+    });
+    btnFallbackMouse.addEventListener('click', () => {
+      if (gfx.matchMode === '2p') setControl2p('kb_mouse');
+      else setControlMode('mouse');
+    });
+    btnTogglePip.addEventListener('click', () => {
+      handCtrl.pipMinimized = !handCtrl.pipMinimized;
+      camPreviewWrap.classList.toggle('hidden', handCtrl.pipMinimized);
+      btnTogglePip.textContent = handCtrl.pipMinimized ? 'Buka' : 'Mini';
+    });
+
+    optHandSens.addEventListener('input', (e) => {
+      gfx.handSensitivity = parseFloat(e.target.value);
+      labelHandSens.textContent = `${gfx.handSensitivity.toFixed(1)}x`;
+      saveSettings();
+    });
+    optCamInterval.addEventListener('change', (e) => {
+      gfx.camIntervalMs = parseInt(e.target.value, 10);
+      handCtrl.detectIntervalMs = gfx.camIntervalMs;
+      saveSettings();
+    });
+    optCamMirror.addEventListener('change', (e) => {
+      gfx.camMirror = e.target.checked;
+      saveSettings();
+    });
+
+    // Skala Resolusi
+    document.querySelectorAll('.res-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        gfx.resScale = parseFloat(btn.dataset.res);
+        applyGraphicsSettings(true);
+      });
+    });
+
+    optShadow.addEventListener('change', (e) => {
+      gfx.shadow = e.target.value;
+      applyGraphicsSettings(true);
+    });
+    optFpsLimit.addEventListener('change', (e) => {
+      gfx.fpsLimit = parseInt(e.target.value, 10);
+      applyGraphicsSettings(true);
+    });
+    optEffects.addEventListener('change', (e) => {
+      gfx.effects = e.target.checked;
+      applyGraphicsSettings(true);
+    });
+    optShowFps.addEventListener('change', (e) => {
+      gfx.showFps = e.target.checked;
+      applyGraphicsSettings(true);
+    });
+    optSound.addEventListener('change', (e) => {
+      sound.init();
+      gfx.sound = e.target.checked;
+      applyGraphicsSettings(true);
+    });
+
+    // Pilihan Level AI (1-5)
+    document.querySelectorAll('.level-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lvl = parseInt(btn.dataset.level, 10);
+        if (lvl <= unlockedLevel) setLevel(lvl);
+      });
+    });
+    hudDifficulty.addEventListener('change', (e) => {
+      const lvl = parseInt(e.target.value, 10);
+      if (lvl <= unlockedLevel) setLevel(lvl);
+    });
+    btnNextLevel.addEventListener('click', () => {
+      if (state.level < LEVELS.length && state.level + 1 <= unlockedLevel) {
+        setLevel(state.level + 1);
+      }
+      startNewGame();
+    });
+
+    // Tombol Navigasi
+    document.getElementById('btn-start').addEventListener('click', startNewGame);
+    document.getElementById('btn-restart').addEventListener('click', startNewGame);
+    document.getElementById('btn-restart-pause').addEventListener('click', startNewGame);
+    document.getElementById('btn-play-again').addEventListener('click', startNewGame);
+    document.getElementById('btn-pause').addEventListener('click', pauseGame);
+    document.getElementById('btn-resume').addEventListener('click', resumeGame);
+
+    document.getElementById('btn-open-settings-menu').addEventListener('click', openSettings);
+    document.getElementById('btn-open-settings-hud').addEventListener('click', openSettings);
+    document.getElementById('btn-open-settings-pause').addEventListener('click', openSettings);
+    document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+    document.getElementById('btn-done-settings').addEventListener('click', closeSettings);
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      sound.init();
+      gfx.sound = !gfx.sound;
+      applyGraphicsSettings(true);
+    });
+
+    function onResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = gfx.matchMode === '2p' ? (w / 2) / h : w / h;
+      camera.updateProjectionMatrix();
+      if (camera2) {
+        camera2.aspect = (w / 2) / h;
+        camera2.updateProjectionMatrix();
+      }
+      applyGraphicsSettings(false);
+    }
+
+    // =========================================================================
+    // 8. UPDATE GAME LOOP & PEMBATAS FPS
+    // =========================================================================
+    function updatePlayerPaddle(dt) {
+      // Kontrol Keyboard untuk P1 (Kiri) pada mode 2P Keyboard + Mouse
+      if (gfx.matchMode === '2p' && gfx.control2p === 'kb_mouse') {
+        const moveSpd = 2.85;
+        if (keysDown['KeyA'] || keysDown['ArrowLeft'])  mouse.targetX -= moveSpd * dt;
+        if (keysDown['KeyD'] || keysDown['ArrowRight']) mouse.targetX += moveSpd * dt;
+        if (keysDown['KeyW'] || keysDown['ArrowUp'])    mouse.targetY += moveSpd * 0.78 * dt;
+        if (keysDown['KeyS'] || keysDown['ArrowDown'])  mouse.targetY -= moveSpd * 0.78 * dt;
+        mouse.targetX = THREE.MathUtils.clamp(mouse.targetX, -HALF_W - 0.35, HALF_W + 0.35);
+        mouse.targetY = THREE.MathUtils.clamp(mouse.targetY, 0.08, 0.78);
+        mouse.targetZ = HALF_L + 0.08;
+      }
+
+      const prevX = playerPaddle.position.x;
+      const prevY = playerPaddle.position.y;
+      const lerpFactor = Math.min(1, 1 - Math.exp(-26 * dt));
+
+      playerPaddle.position.x = THREE.MathUtils.lerp(playerPaddle.position.x, mouse.targetX, lerpFactor);
+      playerPaddle.position.y = THREE.MathUtils.lerp(playerPaddle.position.y, mouse.targetY, lerpFactor);
+      playerPaddle.position.z = THREE.MathUtils.lerp(playerPaddle.position.z, mouse.targetZ, lerpFactor);
+
+      if (dt > 0) {
+        const rawVx = (playerPaddle.position.x - prevX) / dt;
+        const rawVy = (playerPaddle.position.y - prevY) / dt;
+        mouse.vx = THREE.MathUtils.lerp(mouse.vx, rawVx, Math.min(1, dt * 18));
+        mouse.vy = THREE.MathUtils.lerp(mouse.vy, rawVy, Math.min(1, dt * 18));
+      }
+
+      // Highlight hijau pada tepi raket saat genggaman tangan kuat aktif
+      if (playerPaddleRim) {
+        const fistActive = isCameraActiveMode() && handCtrl.isFist;
+        playerPaddleRim.material.color.setHex(fistActive ? 0x34d399 : 0x7dd3fc);
+      }
+
+      // Kemiringan raket dinamis (Roll Z, Pitch X, Yaw Y forehand/backhand)
+      const tiltLerp = Math.min(1, dt * 16);
+      const targetRoll = THREE.MathUtils.clamp(-playerPaddle.position.x * 0.38 - mouse.vx * 0.09, -0.68, 0.68);
+      const targetPitch = THREE.MathUtils.clamp(-0.22 - (playerPaddle.position.y - 0.28) * 0.45 + mouse.vy * 0.07, -0.58, 0.32);
+      const targetYaw = THREE.MathUtils.clamp(-playerPaddle.position.x * 0.28 - mouse.vx * 0.06, -0.42, 0.42);
+      playerPaddle.rotation.z = THREE.MathUtils.lerp(playerPaddle.rotation.z, targetRoll, tiltLerp);
+      playerPaddle.rotation.x = THREE.MathUtils.lerp(playerPaddle.rotation.x, targetPitch, tiltLerp);
+      playerPaddle.rotation.y = THREE.MathUtils.lerp(playerPaddle.rotation.y, targetYaw, tiltLerp);
+    }
+
+    function updateAiPaddle(dt, elapsed) {
+      if (gfx.matchMode === '2p') {
+        const prevX = aiPaddle.position.x;
+        const prevY = aiPaddle.position.y;
+        const lerpFactor = Math.min(1, 1 - Math.exp(-26 * dt));
+        aiPaddle.position.x = THREE.MathUtils.lerp(aiPaddle.position.x, p2Input.targetX, lerpFactor);
+        aiPaddle.position.y = THREE.MathUtils.lerp(aiPaddle.position.y, p2Input.targetY, lerpFactor);
+        aiPaddle.position.z = -HALF_L - 0.05;
+        if (dt > 0) {
+          const rawVx = (aiPaddle.position.x - prevX) / dt;
+          const rawVy = (aiPaddle.position.y - prevY) / dt;
+          p2Input.vx = THREE.MathUtils.lerp(p2Input.vx, rawVx, Math.min(1, dt * 18));
+          p2Input.vy = THREE.MathUtils.lerp(p2Input.vy, rawVy, Math.min(1, dt * 18));
+        }
+        const tiltLerp = Math.min(1, dt * 16);
+        const targetRoll2 = THREE.MathUtils.clamp(-aiPaddle.position.x * 0.38 - p2Input.vx * 0.09, -0.68, 0.68);
+        const targetPitch2 = THREE.MathUtils.clamp(0.22 + (aiPaddle.position.y - 0.28) * 0.45 - p2Input.vy * 0.07, -0.32, 0.58);
+        const targetYaw2 = THREE.MathUtils.clamp(aiPaddle.position.x * 0.28 + p2Input.vx * 0.06, -0.42, 0.42);
+        aiPaddle.rotation.z = THREE.MathUtils.lerp(aiPaddle.rotation.z, targetRoll2, tiltLerp);
+        aiPaddle.rotation.x = THREE.MathUtils.lerp(aiPaddle.rotation.x, targetPitch2, tiltLerp);
+        aiPaddle.rotation.y = THREE.MathUtils.lerp(aiPaddle.rotation.y, targetYaw2, tiltLerp);
+        return;
+      }
+
+      const cfg = getCurrentAiConfig();
+      if (ball.vel.z < 0 && !state.waitingServe) {
+        state.aiTargetX = THREE.MathUtils.clamp(
+          ball.pos.x + Math.sin(elapsed * 3.1) * cfg.error,
+          -HALF_W - 0.15,
+          HALF_W + 0.15
+        );
+        state.aiTargetY = THREE.MathUtils.clamp(ball.pos.y, 0.14, 0.65);
+      } else {
+        state.aiTargetX = THREE.MathUtils.lerp(state.aiTargetX, 0, dt * 2);
+        state.aiTargetY = 0.26;
+      }
+
+      const maxMove = cfg.speed * dt;
+      const dx = state.aiTargetX - aiPaddle.position.x;
+      const dy = state.aiTargetY - aiPaddle.position.y;
+      aiPaddle.position.x += THREE.MathUtils.clamp(dx, -maxMove, maxMove);
+      aiPaddle.position.y += THREE.MathUtils.clamp(dy, -maxMove * 0.85, maxMove * 0.85);
+      const aiTiltLerp = Math.min(1, dt * 14);
+      aiPaddle.rotation.z = THREE.MathUtils.lerp(aiPaddle.rotation.z, THREE.MathUtils.clamp(-dx * 0.55 - aiPaddle.position.x * 0.25, -0.55, 0.55), aiTiltLerp);
+      aiPaddle.rotation.x = THREE.MathUtils.lerp(aiPaddle.rotation.x, THREE.MathUtils.clamp(0.18 + (aiPaddle.position.y - 0.26) * 0.35, -0.2, 0.45), aiTiltLerp);
+      aiPaddle.rotation.y = THREE.MathUtils.lerp(aiPaddle.rotation.y, THREE.MathUtils.clamp(aiPaddle.position.x * 0.25, -0.35, 0.35), aiTiltLerp);
+    }
+
+    function updatePhysics(dt) {
+      if (state.waitingServe) {
+        if (state.server === 'player') {
+          ball.pos.set(playerPaddle.position.x, Math.max(0.24, playerPaddle.position.y + 0.03), HALF_L - 0.08);
+        } else {
+          ball.pos.set(aiPaddle.position.x, 0.32, -HALF_L + 0.1);
+          state.aiServeTimer -= dt;
+          if (state.aiServeTimer <= 0) performAiServe();
+        }
+        return;
+      }
+
+      const prevZ = ball.pos.z;
+
+      ball.vel.y -= GRAVITY * dt;
+      ball.vel.x += ball.spinX * dt * 0.65;
+      ball.pos.addScaledVector(ball.vel, dt);
+
+      // 1. Deteksi Net
+      const crossedNet = (prevZ > 0 && ball.pos.z <= 0) || (prevZ < 0 && ball.pos.z >= 0);
+      if (crossedNet && Math.abs(ball.pos.x) <= HALF_W + 0.08 && ball.pos.y <= NET_HEIGHT + BALL_RADIUS * 0.65) {
+        sound.netHit();
+        ball.vel.z *= -0.25;
+        ball.vel.y = Math.max(0.4, ball.vel.y * 0.3);
+        ball.pos.z = prevZ > 0 ? 0.03 : -0.03;
+        awardPoint(state.lastHitter === 'player' ? 'ai' : 'player', 'Bola menyangkut di net');
+        return;
+      }
+
+      // 2. Pantulan Meja
+      if (Math.abs(ball.pos.x) <= HALF_W && Math.abs(ball.pos.z) <= HALF_L && ball.pos.y <= BALL_RADIUS && ball.vel.y < 0) {
+        ball.pos.y = BALL_RADIUS;
+        ball.vel.y = Math.abs(ball.vel.y) * 0.86;
+        ball.vel.z *= 0.96;
+        ball.vel.x *= 0.95;
+        sound.tableBounce(ball.vel.length());
+
+        if (ball.pos.z > 0) {
+          state.bouncesOnPlayerSide++;
+          if (state.bouncesOnPlayerSide >= 2) {
+            awardPoint('ai', 'Bola memantul 2x');
+            return;
+          }
+        } else {
+          state.bouncesOnAiSide++;
+          if (state.bouncesOnAiSide >= 2) {
+            awardPoint('player', 'Poin untuk Kamu!');
+            return;
+          }
+        }
+      }
+
+      // 3. Pukulan Raket Pemain (Swept Z-check agar tidak tembus di 30 FPS)
+      const pZ = playerPaddle.position.z;
+      const hitPlayerZ = (ball.vel.z > 0) && (
+        (prevZ <= pZ + 0.08 && ball.pos.z >= pZ - 0.16) ||
+        (ball.pos.z >= HALF_L - 0.16 && ball.pos.z <= HALF_L + 0.32)
+      );
+      if (hitPlayerZ) {
+        const dx = ball.pos.x - playerPaddle.position.x;
+        const dy = ball.pos.y - playerPaddle.position.y;
+        if (Math.hypot(dx, dy) <= PADDLE_RADIUS + BALL_RADIUS + 0.08) {
+          const fistBoost = (isCameraActiveMode() && handCtrl.isFist) ? 0.22 : 0;
+          const swingPower = THREE.MathUtils.clamp(Math.hypot(mouse.vx, mouse.vy) / 6.0 + fistBoost, 0, 1);
+          ball.vel.set(
+            THREE.MathUtils.clamp(dx * 3.8 + mouse.vx * 0.42, -3.4, 3.4),
+            THREE.MathUtils.clamp(1.65 + (1 - swingPower) * 0.45 + mouse.vy * 0.14, 1.1, 2.8),
+            -(4.1 + swingPower * 2.1)
+          );
+          ball.spinX = THREE.MathUtils.clamp(mouse.vx * (fistBoost > 0 ? 1.15 : 0.95), -3.6, 3.6);
+          ball.pos.z = HALF_L - 0.17;
+          state.lastHitter = 'player';
+          state.bouncesOnPlayerSide = 0;
+          state.bouncesOnAiSide = 0;
+          sound.paddleHit(swingPower);
+          if (swingPower > 0.62) spawnSmashParticles(ball.pos);
+        }
+      }
+
+      // 4. Pukulan Raket AI / P2 Kanan (Swept Z-check)
+      const aZ = aiPaddle.position.z;
+      const hitAiZ = (ball.vel.z < 0) && (
+        (prevZ >= aZ - 0.08 && ball.pos.z <= aZ + 0.16) ||
+        (ball.pos.z <= -HALF_L + 0.15 && ball.pos.z >= -HALF_L - 0.25)
+      );
+      if (hitAiZ) {
+        const dx = ball.pos.x - aiPaddle.position.x;
+        const dy = ball.pos.y - aiPaddle.position.y;
+        if (Math.hypot(dx, dy) <= PADDLE_RADIUS + BALL_RADIUS + 0.08) {
+          if (gfx.matchMode === '2p') {
+            const fistBoost2 = (isCameraActiveMode() && handCtrl.p2IsFist) ? 0.22 : 0;
+            const swingPower2 = THREE.MathUtils.clamp(Math.hypot(p2Input.vx, p2Input.vy) / 6.0 + fistBoost2, 0, 1);
+            ball.vel.set(
+              THREE.MathUtils.clamp(dx * 3.8 + p2Input.vx * 0.42, -3.4, 3.4),
+              THREE.MathUtils.clamp(1.65 + (1 - swingPower2) * 0.45 + p2Input.vy * 0.14, 1.1, 2.8),
+              4.1 + swingPower2 * 2.1
+            );
+            ball.spinX = THREE.MathUtils.clamp(p2Input.vx * (fistBoost2 > 0 ? 1.15 : 0.95), -3.6, 3.6);
+            sound.paddleHit(swingPower2);
+            if (swingPower2 > 0.62) spawnSmashParticles(ball.pos);
+          } else {
+            const cfg = getCurrentAiConfig();
+            const isSmash = Math.random() < cfg.smashChance;
+            const targetX = (Math.random() - 0.5) * (TABLE_WIDTH - 0.25);
+
+            ball.vel.set(
+              (targetX - ball.pos.x) * (isSmash ? 1.4 : 1.05),
+              isSmash ? 1.35 : 1.85,
+              isSmash ? 5.2 : 4.05
+            );
+            ball.spinX = (Math.random() - 0.5) * (isSmash ? 2.2 : 1.0);
+            sound.paddleHit(isSmash ? 0.85 : 0.4);
+            if (isSmash) spawnSmashParticles(ball.pos);
+          }
+          ball.pos.z = -HALF_L + 0.16;
+          state.lastHitter = 'ai';
+          state.bouncesOnPlayerSide = 0;
+          state.bouncesOnAiSide = 0;
+        }
+      }
+
+      // 5. Cek Bola Keluar / Jatuh
+      if (ball.pos.y < -0.75 || Math.abs(ball.pos.x) > HALF_W + 1.6 || ball.pos.z > HALF_L + 1.5 || ball.pos.z < -HALF_L - 1.5) {
+        if (state.lastHitter === 'player') {
+          awardPoint(state.bouncesOnAiSide >= 1 ? 'player' : 'ai', state.bouncesOnAiSide >= 1 ? 'Poin untuk Kamu!' : 'Bola keluar');
+        } else {
+          awardPoint(state.bouncesOnPlayerSide >= 1 ? 'ai' : 'player', state.bouncesOnPlayerSide >= 1 ? 'Poin untuk AI' : 'Bola AI keluar');
+        }
+      }
+    }
+
+    function updateVisuals(dt) {
+      ballMesh.position.copy(ball.pos);
+
+      // Bayangan Blob (aktif di mode 'blob' maupun 'realtime' untuk bantu prediksi)
+      const overTable = Math.abs(ball.pos.x) <= HALF_W + 0.15 && Math.abs(ball.pos.z) <= HALF_L + 0.15;
+      ballShadow.visible = gfx.shadow !== 'off' && overTable;
+      if (ballShadow.visible) {
+        const hRatio = THREE.MathUtils.clamp(ball.pos.y / 1.1, 0, 1);
+        ballShadow.position.x = ball.pos.x;
+        ballShadow.position.z = ball.pos.z;
+        const scale = 1 - hRatio * 0.45;
+        ballShadow.scale.set(scale, scale, 1);
+        ballShadow.material.opacity = 0.52 - hRatio * 0.32;
+      }
+
+      // Kamera dinamis: Tampak Belakang (1P) atau Split-Screen Belakang Keduanya (2P)
+      if (gfx.matchMode === '2p') {
+        // Kamera P1 (sisi +Z menghadap -Z)
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, ball.pos.x * 0.22, dt * 4.2);
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.06 + ball.pos.y * 0.08, dt * 3.5);
+        camera.position.z = THREE.MathUtils.lerp(camera.position.z, HALF_L + 1.48, dt * 4.2);
+        camera.lookAt(ball.pos.x * 0.14, 0.06, -0.35);
+
+        // Kamera P2 (sisi -Z menghadap +Z)
+        camera2.position.x = THREE.MathUtils.lerp(camera2.position.x, ball.pos.x * 0.22, dt * 4.2);
+        camera2.position.y = THREE.MathUtils.lerp(camera2.position.y, 1.06 + ball.pos.y * 0.08, dt * 3.5);
+        camera2.position.z = THREE.MathUtils.lerp(camera2.position.z, -HALF_L - 1.48, dt * 4.2);
+        camera2.lookAt(ball.pos.x * 0.14, 0.06, 0.35);
+      } else {
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, ball.pos.x * 0.22 + mouse.nx * 0.08, dt * 4.2);
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.06 + ball.pos.y * 0.08, dt * 3.5);
+        camera.position.z = THREE.MathUtils.lerp(camera.position.z, HALF_L + 1.48, dt * 4.2);
+        camera.lookAt(ball.pos.x * 0.14, 0.06, -0.35);
+      }
+
+      updateParticles(dt);
+      updateTrail(dt);
+    }
+
+    // Penghitung FPS & Pembatas Frame Rate
+    let lastFrameTime = 0;
+    let fpsFrames = 0;
+    let fpsAccumTime = 0;
+    let elapsedTotal = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      if (!lastFrameTime) lastFrameTime = now;
+      const rawMs = now - lastFrameTime;
+
+      // Pembatas FPS (30 / 60 / Tanpa Batas)
+      if (gfx.fpsLimit > 0) {
+        const minInterval = 1000 / gfx.fpsLimit;
+        if (rawMs < minInterval - 1) return;
+      }
+
+      lastFrameTime = now;
+      const rawDt = rawMs / 1000;
+      const dt = Math.min(rawDt, 0.05); // Batasi dt agar aman di FPS rendah
+      elapsedTotal += dt;
+
+      // Update Penghitung FPS setiap 0.45 detik
+      if (gfx.showFps) {
+        fpsFrames++;
+        fpsAccumTime += rawDt;
+        if (fpsAccumTime >= 0.45) {
+          const fps = Math.round(fpsFrames / fpsAccumTime);
+          fpsCounter.textContent = `${fps} FPS`;
+          if (fps >= 50) {
+            fpsCounter.className = 'pointer-events-none fixed bottom-3 left-3 z-20 ui-panel rounded-xl px-2.5 py-1 text-xs font-bold tracking-wide text-emerald-400';
+          } else if (fps >= 30) {
+            fpsCounter.className = 'pointer-events-none fixed bottom-3 left-3 z-20 ui-panel rounded-xl px-2.5 py-1 text-xs font-bold tracking-wide text-amber-400';
+          } else {
+            fpsCounter.className = 'pointer-events-none fixed bottom-3 left-3 z-20 ui-panel rounded-xl px-2.5 py-1 text-xs font-bold tracking-wide text-rose-400';
+          }
+          fpsFrames = 0;
+          fpsAccumTime = 0;
+        }
+      }
+
+      if (state.mode === 'playing') {
+        pumpHandDetection(now);
+        updatePlayerPaddle(dt);
+        updateAiPaddle(dt, elapsedTotal);
+        updatePhysics(dt);
+      } else if (state.mode === 'point_pause') {
+        pumpHandDetection(now);
+        updatePlayerPaddle(dt);
+        if (gfx.matchMode === '2p') updateAiPaddle(dt, elapsedTotal);
+        state.pauseTimer -= dt;
+        if (state.pauseTimer <= 0) {
+          state.mode = 'playing';
+          resetBallForServe();
+        }
+      } else if (state.mode === 'menu') {
+        aiPaddle.position.x = Math.sin(elapsedTotal * 1.1) * 0.45;
+        playerPaddle.position.x = Math.sin(elapsedTotal * 0.8 + 1) * 0.35;
+      }
+
+      updateVisuals(dt);
+
+      // Render tunggal (1P) atau Split-Screen (2P Kiri/Kanan keduanya tampak belakang)
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (gfx.matchMode === '2p') {
+        const halfW = Math.floor(w / 2);
+        if (Math.abs(camera.aspect - halfW / h) > 0.01) {
+          camera.aspect = halfW / h;
+          camera.updateProjectionMatrix();
+        }
+        if (Math.abs(camera2.aspect - (w - halfW) / h) > 0.01) {
+          camera2.aspect = (w - halfW) / h;
+          camera2.updateProjectionMatrix();
+        }
+        renderer.setScissorTest(true);
+
+        // Layar Kiri: P1
+        renderer.setViewport(0, 0, halfW, h);
+        renderer.setScissor(0, 0, halfW, h);
+        renderer.render(scene, camera);
+
+        // Layar Kanan: P2
+        renderer.setViewport(halfW, 0, w - halfW, h);
+        renderer.setScissor(halfW, 0, w - halfW, h);
+        renderer.render(scene, camera2);
+
+        renderer.setScissorTest(false);
+      } else {
+        if (Math.abs(camera.aspect - w / h) > 0.01) {
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+        }
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, w, h);
+        renderer.render(scene, camera);
+      }
+    }
+
+    window.onload = function () {
+      initThree();
+      applyLevelTheme(state.level);
+      syncLevelUI();
+      updateServeIndicators();
+      syncSettingsUI();
+      if (isCameraActiveMode()) {
+        startHandCamera();
+      }
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
