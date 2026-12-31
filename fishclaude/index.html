@@ -97,6 +97,7 @@
     <button id="mute" class="ctrl-btn" title="Suara (M)">🔊</button>
     <button id="blurBtn" class="ctrl-btn" title="Motion blur (B)">BLUR ON</button>
     <button id="gyroBtn" class="ctrl-btn" title="Kontrol Gyroscope HP">🧭 GYRO OFF</button>
+    <button id="invertBtn" class="ctrl-btn on" style="display:none" title="Invert sumbu atas-bawah Gyro">↕️ INVERT ON</button>
     <button id="calBtn" class="ctrl-btn" style="display:none" title="Setel ulang posisi tengah HP">🎯 KALIBRASI</button>
   </div>
 
@@ -283,11 +284,10 @@
   const sun = new THREE.DirectionalLight(0xfff6e8, 1.35);
   sun.position.set(-6, 25, 10);
   scene.add(sun);
-  const rim = new THREE.DirectionalLight(0x55c4ff, 0.8);   // cahaya tepi dari depan-atas
+  const rim = new THREE.DirectionalLight(0x55c4ff, 0.8);
   rim.position.set(10, 8, -20);
   scene.add(rim);
 
-  // environment map untuk pantulan pada kulit ikan dan koin
   const pmrem = new THREE.PMREMGenerator(renderer);
   function makeEnv(low, mid, high) {
     const s = new THREE.Scene();
@@ -302,7 +302,6 @@
   scene.environment = makeEnv(0x02070d, 0x0d3550, 0x9fd8f0);
   const goldEnv = makeEnv(0x5a2e05, 0xc98a2a, 0xfff4d0);
 
-  // target tema (berubah mengikuti kedalaman level)
   const theme = { fog: FOG_SHALLOW.clone(), hemi: 0.6, sun: 1.35, ray: 0.35, rim: 0.8, exposure: 1.1, caustic: 1, sand: 0.86 };
   function setTheme(t) {
     theme.fog.copy(FOG_SHALLOW).lerp(FOG_DEEP, t);
@@ -1120,13 +1119,13 @@
   let boostHeld = false, keyBoost = false, mouseBoost = false, touchBoost = false, btnBoost = false;
   let boostEnergy = 100, boostOverheated = false, isBoosting = false, boostTrailTimer = 0;
 
-  // State Gyroscope
-  let gyroEnabled = false, gyroBase = null, gyroHasData = false;
+  // State Gyroscope (atas-bawah invert aktif secara default)
+  let gyroEnabled = false, gyroBase = null, gyroHasData = false, gyroInvertY = true;
 
   const $ = id => document.getElementById(id);
   const scoreEl = $("score"), bestEl = $("best"), progEl = $("progress"), labelEl = $("levelLabel");
   const boostWrapEl = $("boostWrap"), boostBarEl = $("boostBar"), boostBtn = $("boostBtn");
-  const gyroBtn = $("gyroBtn"), calBtn = $("calBtn");
+  const gyroBtn = $("gyroBtn"), invertBtn = $("invertBtn"), calBtn = $("calBtn");
   const toastEl = $("toast"), overlayEl = $("overlay"), panelEl = $("panel"), muteBtn = $("mute");
 
   function setScore(v) {
@@ -1175,7 +1174,6 @@
         mouseBoost = true;
         syncBoostInput();
       } else if (e.pointerType === "touch" && gyroEnabled) {
-        // Saat mode Gyro aktif, sentuh layar di mana saja untuk Boost
         touchBoost = true;
         syncBoostInput();
       }
@@ -1230,10 +1228,10 @@
     const dx = tiltX - gyroBase.x;
     const dy = tiltY - gyroBase.y;
 
-    // Deadzone kecil 1.2 derajat agar ikan stabil saat HP diam
     const applyDeadzone = v => Math.abs(v) < 1.2 ? 0 : (v - Math.sign(v) * 1.2);
     const nx = clamp(applyDeadzone(dx) / CONFIG.gyroSensitivity, -1, 1);
-    const ny = clamp(applyDeadzone(dy) / CONFIG.gyroSensitivity, -1, 1);
+    const rawNy = clamp(applyDeadzone(dy) / CONFIG.gyroSensitivity, -1, 1);
+    const ny = gyroInvertY ? -rawNy : rawNy;
 
     pointer.x += (nx - pointer.x) * 0.35;
     pointer.y += (ny - pointer.y) * 0.35;
@@ -1248,6 +1246,9 @@
   function updateGyroUi() {
     gyroBtn.textContent = gyroEnabled ? "🧭 GYRO ON" : "🧭 GYRO OFF";
     gyroBtn.classList.toggle("on", gyroEnabled);
+    invertBtn.textContent = gyroInvertY ? "↕️ INVERT ON" : "↕️ INVERT OFF";
+    invertBtn.classList.toggle("on", gyroInvertY);
+    invertBtn.style.display = gyroEnabled ? "block" : "none";
     calBtn.style.display = gyroEnabled ? "block" : "none";
   }
 
@@ -1267,7 +1268,6 @@
       return;
     }
 
-    // Minta izin sensor pada iOS 13+
     if (typeof DeviceOrientationEvent.requestPermission === "function") {
       try {
         const res = await DeviceOrientationEvent.requestPermission();
@@ -1288,7 +1288,6 @@
     updateGyroUi();
     toast("GYRO AKTIF!\n<small>Miringkan HP untuk berenang</small>", 2200);
 
-    // Cek apakah sensor benar-benar mengirim data (misal jika dibuka di PC tanpa sensor)
     setTimeout(() => {
       if (gyroEnabled && !gyroHasData) {
         toast("Sensor Gyro tidak terdeteksi di perangkat ini\n<small>Gunakan mouse / sentuhan layar</small>", 2800);
@@ -1297,6 +1296,11 @@
   }
 
   gyroBtn.addEventListener("click", toggleGyro);
+  invertBtn.addEventListener("click", () => {
+    gyroInvertY = !gyroInvertY;
+    updateGyroUi();
+    toast(gyroInvertY ? "Gyro Atas-Bawah: INVERT" : "Gyro Atas-Bawah: NORMAL", 1300);
+  });
   calBtn.addEventListener("click", () => {
     calibrateGyro();
     toast("Posisi tengah Gyro dikalibrasi!", 1300);
@@ -1415,7 +1419,6 @@
   function updateGame(dt) {
     elapsed += dt;
 
-    // Update status Boost
     const wasBoosting = isBoosting;
     if (boostHeld && !boostOverheated && boostEnergy > 0) {
       isBoosting = true;
@@ -1455,7 +1458,6 @@
     if (spawnTimer >= interval) { spawnTimer = 0; spawnEnemy(); }
     if (coinTimer >= CONFIG.coinInterval) { coinTimer = 0; spawnCoinLine(); }
 
-    // tabrakan musuh
     for (const s of enemies) {
       const h = ENEMY[s.userData.type].hit;
       if (Math.abs(s.position.z - player.position.z) < h.l + CONFIG.playerHalfL &&
@@ -1466,7 +1468,6 @@
       }
     }
 
-    // koin
     for (const c of coins.slice()) {
       const dx = c.position.x - player.position.x;
       const dy = c.position.y - player.position.y;
@@ -1505,7 +1506,6 @@
   function updateWorld(dt) {
     time += dt;
 
-    // kecepatan dunia (bertambah saat boost aktif)
     let target = 8;
     if (state === "playing") {
       target = levelSpeed(level) + Math.min(15, elapsed * 0.3 + score * 0.15) + (isBoosting ? CONFIG.boostSpeedBonus : 0);
@@ -1513,7 +1513,6 @@
     if (state === "over") target = 0;
     worldSpeed += (target - worldSpeed) * Math.min(1, dt * (state === "over" ? 6 : 3.5));
 
-    // tema kedalaman
     const lt = Math.min(1, dt * 2);
     scene.fog.color.lerp(theme.fog, lt);
     scene.background.copy(scene.fog.color);
@@ -1551,7 +1550,6 @@
       }
     }
 
-    // musuh
     for (const s of enemies.slice()) {
       const u = s.userData;
       s.position.z += worldSpeed * u.mul * dt;
@@ -1600,7 +1598,6 @@
       }
     }
 
-    // ikan pemain
     if (state === "menu") {
       player.position.set(Math.sin(time) * 2.2, Math.sin(time * 1.7) * 1.1, 0);
       pVel.set(Math.cos(time) * 2.2, Math.cos(time * 1.7) * 1.8);
@@ -1614,7 +1611,6 @@
       swimTo(playerSwim, playerPhase);
     }
 
-    // kamera (tepat di tengah mengikuti ikan + efek roll halus + mundur saat boost)
     shake = Math.max(0, shake - dt * 2);
     const px = player.position.x, py = player.position.y;
     const kc = 1 - Math.pow(0.001, dt);
