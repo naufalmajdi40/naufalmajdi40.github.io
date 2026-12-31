@@ -36,6 +36,12 @@ const game = [
         link: "fish3dfront/index.html"
     },
     {
+        title: "Fish 3d v2",
+        desc: "simulasi menjadi ikan laut dalam",
+        icon: "assets/3dfish.png",
+        link: "fishclaude/index.html"
+    },
+    {
         title: "Flappy Bird 3d",
         desc: "thid person flappy bird",
         icon: "assets/3dflappy.png",

@@ -1,0 +1,4089 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shark RUST Typing 3D</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #021828;
+      font-family: 'Inter', sans-serif;
+      color: #ffffff;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    #fx-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 15;
+    }
+
+    /* Damage red vignette flash */
+    #damage-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 18;
+      background: radial-gradient(circle, rgba(220, 38, 38, 0) 45%, rgba(220, 38, 38, 0.72) 100%);
+      opacity: 0;
+      transition: opacity 0.12s ease-out;
+    }
+
+    #damage-vignette.active {
+      opacity: 1;
+    }
+
+    /* Glassmorphism panels (adapts automatically per quality preset) */
+    .glass-panel {
+      background: rgba(4, 26, 44, 0.64);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Disable heavy backdrop blur on Low preset for integrated GPUs */
+    body.quality-low .glass-panel {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: rgba(4, 26, 44, 0.9);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    body.quality-medium .glass-panel {
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    /* Segmented Quality Selector Buttons */
+    .quality-btn {
+      transition: all 0.16s ease;
+      border: 1px solid transparent;
+      color: rgba(203, 213, 225, 0.8);
+    }
+
+    .quality-btn:hover {
+      color: #ffffff;
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .quality-btn.active-low {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.65);
+      color: #fde68a;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.25);
+    }
+
+    .quality-btn.active-medium {
+      background: rgba(14, 165, 233, 0.24);
+      border-color: rgba(56, 189, 248, 0.7);
+      color: #bae6fd;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.28);
+    }
+
+    .quality-btn.active-ultra {
+      background: rgba(16, 185, 129, 0.24);
+      border-color: rgba(52, 211, 153, 0.75);
+      color: #a7f3d0;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.32);
+    }
+
+    /* Shark Floating Typing Badges */
+    .shark-label {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -100%);
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: rgba(2, 22, 38, 0.82);
+      border: 1.5px solid rgba(56, 189, 248, 0.48);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48);
+      white-space: nowrap;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      will-change: transform, opacity;
+      transition: border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+    }
+
+    .shark-label.danger {
+      border-color: rgba(248, 113, 113, 0.92);
+      background: rgba(69, 10, 10, 0.88);
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.58);
+      animation: pulse-danger 0.55s infinite alternate;
+    }
+
+    .shark-label.matched {
+      border-color: #22d3ee;
+      background: rgba(6, 46, 70, 0.94);
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.68);
+    }
+
+    .shark-label.locked {
+      border-color: #34d399;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35), 0 0 28px rgba(16, 185, 129, 0.85);
+    }
+
+    .shark-label.locked::before {
+      content: '';
+      position: absolute;
+      inset: -7px;
+      border-radius: 14px;
+      border: 2px dashed rgba(52, 211, 153, 0.82);
+      animation: spin-reticle 4s linear infinite;
+      pointer-events: none;
+    }
+
+    @keyframes pulse-danger {
+      from { box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
+      to { box-shadow: 0 0 26px rgba(239, 68, 68, 0.95); }
+    }
+
+    @keyframes spin-reticle {
+      0% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.7; }
+    }
+
+    .prefix-match {
+      color: #34d399;
+      text-shadow: 0 0 10px rgba(52, 211, 153, 0.8);
+    }
+
+    .prefix-rest {
+      color: #f8fafc;
+    }
+
+    /* Floating score popup (+10) */
+    .score-popup {
+      position: absolute;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      font-size: 22px;
+      color: #34d399;
+      text-shadow: 0 0 14px rgba(52, 211, 153, 0.95), 0 2px 6px rgba(0, 0, 0, 0.8);
+      transform: translate(-50%, -50%);
+      animation: float-up 0.9s ease-out forwards;
+      will-change: transform, opacity;
+    }
+
+    @keyframes float-up {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
+      25% { opacity: 1; transform: translate(-50%, -95%) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -180%) scale(1); }
+    }
+
+    /* Input flash states */
+    #inputBox {
+      transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    #inputBox.flash-success {
+      background-color: rgba(16, 185, 129, 0.28) !important;
+      border-color: #34d399 !important;
+      box-shadow: 0 0 24px rgba(52, 211, 153, 0.65) !important;
+    }
+
+    #inputBox.flash-error {
+      background-color: rgba(239, 68, 68, 0.28) !important;
+      border-color: #f87171 !important;
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.65) !important;
+      animation: shake-x 0.25s ease;
+    }
+
+    @keyframes shake-x {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .heart-alive {
+      color: #fb7185;
+      filter: drop-shadow(0 0 8px rgba(244, 63, 94, 0.75));
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .heart-lost {
+      color: rgba(148, 163, 184, 0.25);
+      transform: scale(0.8);
+    }
+
+    /* ===== Boss Level ===== */
+    #boss-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 8.75rem;
+      transform: translateX(-50%);
+      width: min(94vw, 32rem);
+      z-index: 19;
+      pointer-events: none;
+    }
+
+    #boss-hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #dc2626, #fb923c);
+      transition: width 0.25s ease;
+    }
+
+    #boss-banner {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 56%;
+      z-index: 19;
+      pointer-events: none;
+      text-align: center;
+      font-weight: 900;
+      font-size: clamp(22px, 5vw, 44px);
+      letter-spacing: 0.08em;
+      color: #fecaca;
+      text-shadow: 0 0 24px rgba(239, 68, 68, 0.95), 0 3px 10px rgba(0, 0, 0, 0.85);
+    }
+
+    .shark-label.boss {
+      width: max-content;
+      max-width: min(92vw, 600px);
+      white-space: pre-wrap;
+      text-align: center;
+      font-size: 17px;
+      padding: 9px 16px;
+      border-width: 2px;
+      border-color: #fb923c;
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.3);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Three.js WebGL Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Projected 2D Typing Labels -->
+  <div id="labels-layer"></div>
+
+  <!-- Floating FX Popups (+10) -->
+  <div id="fx-layer"></div>
+
+  <!-- Red Vignette Damage Flash -->
+  <div id="damage-vignette"></div>
+
+  <!-- Top HUD -->
+  <div class="fixed top-0 left-0 right-0 z-20 flex items-start justify-between p-4 sm:p-5 pointer-events-none">
+    <!-- Top-Left: Score, High Score, Lives -->
+    <div class="glass-panel rounded-2xl px-4 py-3 flex flex-col gap-2 pointer-events-auto min-w-[180px]">
+      <div class="flex items-baseline justify-between gap-4">
+        <div>
+          <div class="text-[10px] uppercase tracking-widest text-cyan-300/80 font-semibold">Score</div>
+          <div id="hud-score" class="text-2xl font-black font-mono-code text-white leading-none">0</div>
+        </div>
+        <div class="text-right">
+          <div class="text-[10px] uppercase tracking-widest text-amber-300/80 font-semibold">Best</div>
+          <div id="hud-highscore" class="text-lg font-bold font-mono-code text-amber-300 leading-none">0</div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between pt-1 border-t border-cyan-400/20">
+        <span class="text-[11px] uppercase tracking-wider text-slate-300 font-semibold">Nyawa</span>
+        <div id="hud-hearts" class="flex items-center gap-1" aria-label="Nyawa"></div>
+      </div>
+    </div>
+
+    <!-- Top-Right: Level, Combo, FPS, Quality Toggle, Mute, Pause -->
+    <div class="flex flex-wrap items-center justify-end gap-2 pointer-events-auto">
+      <div id="hud-level-pill" class="glass-panel rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-cyan-200 hidden">
+        Junior
+      </div>
+      <div id="hud-combo-pill" class="glass-panel rounded-full px-3.5 py-1.5 text-xs font-bold font-mono-code text-emerald-300 hidden">
+        0x Combo
+      </div>
+      <div id="hud-fps-pill" class="glass-panel rounded-full px-3 py-1.5 text-[11px] font-bold font-mono-code text-emerald-300 tracking-wide" title="Frame per detik saat ini">
+        -- FPS
+      </div>
+      <button
+        id="btn-quality"
+        type="button"
+        title="Ganti Preset Kualitas Grafis (Low / Medium / Ultra)"
+        class="glass-panel rounded-full px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan-200 hover:bg-cyan-500/20 active:scale-95 transition"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 3.9 4.3.6-3.1 3 .7 4.3L12 12.8 8.2 14.8l.7-4.3-3.1-3 4.3-.6L12 3z"></path>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 19h14"></path>
+        </svg>
+        <span id="hud-quality-label">MED</span>
+      </button>
+      <button id="btn-bgm" type="button" title="Musik latar (BGM)" class="glass-panel rounded-full px-3 py-2.5 text-xs font-bold text-cyan-100 hover:bg-cyan-500/20 active:scale-95 transition">&#9835; BGM</button>
+      <button id="btn-mute" type="button" title="Toggle Audio" class="glass-panel rounded-full p-2.5 text-cyan-100 hover:bg-cyan-500/20 active:scale-95 transition">
+        <svg id="icon-audio-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"></path>
+        </svg>
+        <svg id="icon-audio-off" class="w-5 h-5 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <line x1="23" y1="9" x2="17" y2="15" stroke-linecap="round"></line>
+          <line x1="17" y1="9" x2="23" y2="15" stroke-linecap="round"></line>
+        </svg>
+      </button>
+      <button id="btn-pause" type="button" title="Pause (Esc)" class="glass-panel rounded-full p-2.5 text-cyan-100 hover:bg-cyan-500/20 active:scale-95 transition hidden">
+        <svg id="icon-pause" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+          <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+        </svg>
+        <svg id="icon-play" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <polygon points="6,4 20,12 6,20" stroke-linejoin="round"></polygon>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Boss HP Bar & Banner -->
+  <div id="boss-bar" class="hidden glass-panel rounded-2xl px-4 py-2">
+    <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider mb-1">
+      <span id="boss-name" class="text-rose-300">Megalodon</span>
+      <span id="boss-hp-text" class="font-mono-code text-slate-200"></span>
+    </div>
+    <div class="h-2.5 rounded-full bg-slate-950/70 overflow-hidden">
+      <div id="boss-hp-fill"></div>
+    </div>
+  </div>
+  <div id="boss-banner" class="hidden"></div>
+
+  <!-- Active Gameplay Bottom Typing Dock -->
+  <div id="typing-dock" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-2xl hidden">
+    <div class="flex items-center justify-between px-2 mb-1.5 text-xs">
+      <div class="glass-panel rounded-full px-3 py-1 flex items-center gap-2">
+        <span class="text-cyan-300/80 font-semibold">Target Terdekat:</span>
+        <span id="typeData" class="font-mono-code font-bold text-white">...</span>
+      </div>
+      <label class="glass-panel rounded-full px-3 py-1 flex items-center gap-2 cursor-pointer text-slate-200 hover:text-white transition">
+        <input type="checkbox" id="toggle-autoshoot" class="accent-emerald-400 w-3.5 h-3.5 rounded cursor-pointer" />
+        <span class="font-medium select-none">Auto-Shoot (Tanpa Enter)</span>
+      </label>
+    </div>
+
+    <div class="glass-panel rounded-2xl p-2.5 flex items-center gap-2.5">
+      <div class="pl-2 text-cyan-400 font-mono-code font-bold text-lg select-none">&gt;_</div>
+      <input
+        type="text"
+        id="inputBox"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+        placeholder="Ketik sintaks di atas hiu lalu tekan Enter..."
+        class="w-full bg-slate-950/60 border border-cyan-400/35 rounded-xl px-4 py-3 text-base sm:text-lg font-mono-code font-bold text-white placeholder:text-slate-400/70 focus:outline-none focus:border-cyan-300"
+      />
+      <button
+        id="btn-fire-mobile"
+        type="button"
+        class="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 font-bold text-sm text-slate-950 shadow-lg hover:brightness-110 active:scale-95 transition whitespace-nowrap"
+      >
+        FIRE
+      </button>
+    </div>
+  </div>
+
+  <!-- Start Screen Overlay -->
+  <div id="start-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/30">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 w-full max-w-md text-center border border-cyan-300/35 max-h-[92vh] overflow-y-auto">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/35 text-cyan-200 text-xs font-bold uppercase tracking-widest mb-4">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        PBR • POM • Triplanar • Boids
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-cyan-200 via-white to-emerald-300 bg-clip-text text-transparent">
+        SHARK RUST<br />TYPING 3D
+      </h1>
+      <p class="mt-3 text-sm text-cyan-100/85 leading-relaxed">
+        Ketik sintaks RUST di atas hiu, lalu tekan <kbd class="px-1.5 py-0.5 rounded bg-slate-900/80 border border-cyan-400/40 font-mono-code text-xs text-cyan-200">Enter</kbd> untuk menembakkan laser plasma!
+      </p>
+
+      <div class="mt-5 text-left">
+        <label for="level" class="block text-xs uppercase tracking-wider text-cyan-300 font-bold mb-2">
+          Pilih Level Kesulitan
+        </label>
+        <select
+          id="level"
+          name="level"
+          class="w-full rounded-xl bg-slate-900/85 border border-cyan-400/40 px-4 py-3 text-white font-semibold focus:outline-none focus:border-cyan-300 cursor-pointer"
+        >
+          <option value="2">Junior (Santai)</option>
+          <option value="4">Middle (Menengah)</option>
+          <option value="6">Senior (Cepat)</option>
+          <option value="8">Expert (Ekstrem)</option>
+          <option value="10">God (Sangat Cepat)</option>
+        </select>
+      </div>
+
+      <!-- Preset Kualitas Grafis (Start Screen) -->
+      <div class="mt-4 text-left">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs uppercase tracking-wider text-cyan-300 font-bold">Kualitas Grafis</span>
+          <span id="start-quality-badge" class="text-[11px] font-mono-code font-bold text-cyan-200">Medium</span>
+        </div>
+        <div id="start-quality-group" class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950/65 border border-cyan-400/25">
+          <button type="button" data-quality="low" class="quality-btn rounded-lg py-2 text-xs font-bold uppercase tracking-wider">Low</button>
+          <button type="button" data-quality="medium" class="quality-btn rounded-lg py-2 text-xs font-bold uppercase tracking-wider">Medium</button>
+          <button type="button" data-quality="ultra" class="quality-btn rounded-lg py-2 text-xs font-bold uppercase tracking-wider">Ultra</button>
+        </div>
+        <p id="start-quality-desc" class="mt-1.5 text-[11px] font-mono-code text-slate-300/85 text-center"></p>
+      </div>
+
+      <button
+        id="start"
+        type="button"
+        class="mt-6 w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-400 to-emerald-400 text-slate-950 font-black text-lg tracking-wide shadow-[0_0_25px_rgba(34,211,238,0.45)] hover:brightness-110 active:scale-[0.98] transition"
+      >
+        START
+      </button>
+
+      <div class="mt-4 text-[11px] text-slate-300/75 flex items-center justify-center gap-3">
+        <span>Esc: Pause</span>
+        <span>•</span>
+        <span>High Score: <strong id="start-highscore" class="text-amber-300 font-mono-code">0</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/55 hidden">
+    <div class="glass-panel rounded-3xl p-7 w-full max-w-sm text-center">
+      <h2 class="text-2xl font-black tracking-wide text-cyan-200">PAUSED</h2>
+      <p class="mt-2 text-sm text-slate-300">Tekan Escape atau klik tombol di bawah untuk melanjutkan.</p>
+
+      <!-- Preset Kualitas Grafis (Pause Menu) -->
+      <div class="mt-5 text-left">
+        <div class="text-[11px] uppercase tracking-wider text-cyan-300 font-bold mb-1.5">Kualitas Grafis</div>
+        <div id="pause-quality-group" class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950/65 border border-cyan-400/25">
+          <button type="button" data-quality="low" class="quality-btn rounded-lg py-1.5 text-xs font-bold uppercase tracking-wider">Low</button>
+          <button type="button" data-quality="medium" class="quality-btn rounded-lg py-1.5 text-xs font-bold uppercase tracking-wider">Medium</button>
+          <button type="button" data-quality="ultra" class="quality-btn rounded-lg py-1.5 text-xs font-bold uppercase tracking-wider">Ultra</button>
+        </div>
+        <p id="pause-quality-desc" class="mt-1.5 text-[10px] font-mono-code text-slate-300/80 text-center"></p>
+      </div>
+
+      <div class="mt-5 flex flex-col gap-3">
+        <button id="btn-resume" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-extrabold hover:brightness-110 active:scale-95 transition">
+          LANJUTKAN
+        </button>
+        <button id="btn-pause-restart" type="button" class="w-full py-3 rounded-xl bg-slate-800/80 border border-cyan-400/30 text-white font-bold hover:bg-slate-700/80 active:scale-95 transition">
+          ULANGI GAME
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="gameover-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 hidden">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 w-full max-w-md max-h-[92vh] overflow-y-auto text-center border border-rose-400/40">
+      <div class="inline-flex items-center px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 text-xs font-bold uppercase tracking-widest mb-3">
+        Game Over
+      </div>
+      <h2 class="text-2xl sm:text-3xl font-black text-white leading-tight">
+        Rank Kamu:
+      </h2>
+      <div id="go-rank" class="mt-1 text-xl sm:text-2xl font-black bg-gradient-to-r from-cyan-300 to-emerald-300 bg-clip-text text-transparent">
+        Junior Software Engineer
+      </div>
+
+      <div id="go-new-record" class="mt-2 inline-block px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-300 text-xs font-bold hidden">
+        REKOR BARU!
+      </div>
+
+      <div class="mt-5 grid grid-cols-2 gap-3 text-left">
+        <div class="bg-slate-950/55 border border-cyan-400/20 rounded-2xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Final Score</div>
+          <div id="go-score" class="text-2xl font-black font-mono-code text-white">0</div>
+        </div>
+        <div class="bg-slate-950/55 border border-amber-400/20 rounded-2xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">High Score</div>
+          <div id="go-highscore" class="text-2xl font-black font-mono-code text-amber-300">0</div>
+        </div>
+        <div class="bg-slate-950/55 border border-cyan-400/20 rounded-2xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Hiu Ditembak</div>
+          <div id="go-destroyed" class="text-xl font-bold font-mono-code text-cyan-300">0</div>
+        </div>
+        <div class="bg-slate-950/55 border border-cyan-400/20 rounded-2xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Max Combo</div>
+          <div id="go-combo" class="text-xl font-bold font-mono-code text-emerald-300">0x</div>
+        </div>
+        <div class="bg-slate-950/55 border border-cyan-400/20 rounded-2xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Akurasi</div>
+          <div id="go-accuracy" class="text-xl font-bold font-mono-code text-sky-300">100%</div>
+        </div>
+        <div class="bg-slate-950/55 border border-cyan-400/20 rounded-2xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">WPM (Est.)</div>
+          <div id="go-wpm" class="text-xl font-bold font-mono-code text-purple-300">0</div>
+        </div>
+      </div>
+
+      <!-- Daftar sintaks yang berhasil diketik -->
+      <div class="mt-5 text-left">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-2">Sintaks Berhasil Diketik</div>
+        <div id="go-syntax-list" class="max-h-56 overflow-y-auto space-y-2 pr-1"></div>
+      </div>
+
+      <button
+        id="restart"
+        type="button"
+        class="mt-6 w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-400 to-emerald-400 text-slate-950 font-black text-lg tracking-wide shadow-[0_0_25px_rgba(34,211,238,0.4)] hover:brightness-110 active:scale-[0.98] transition"
+      >
+        RESTART
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+     * 1. CORE SYNTAX POOL, LEVEL CONFIG & GRAPHICS QUALITY PRESETS
+     * ===================================================================== */
+    const SYNTACS = [
+      'let x = 5;', 'let mut y = 0;', 'const MAX: u32 = 10;', 'fn main() {}',
+      'fn add(a: i32) {}', 'struct Point {}', 'enum Color {}', 'impl Point {}',
+      'use std::io;', 'mod utils {}', 'pub fn new() {}', 'return x;',
+      'if x > 0 {}', 'else {}', 'match x {}', 'loop {}', 'while x < 5 {}',
+      'for i in 0..5 {}', 'break;', 'continue;', 'let v = vec![];', 'v.push(1);',
+      'v.len()', 'v.pop()', 'String::new()', 's.len()', 's.trim()',
+      'println!("hi");', 'Some(x)', 'None', 'Ok(())', 'Err(e)', 'x.unwrap()',
+      'let s: &str = "a";', 'Box::new(5)', 'x.clone()', 'x as f64', 'true', 'false'
+    ];
+
+    /* Penjelasan untuk setiap sintaks, ditampilkan di layar game over */
+    const SYNTAX_EXPLAIN = {
+      'let x = 5;': 'Membuat variabel x yang bernilai 5. Di Rust, variabel tidak bisa diubah secara default.',
+      'let mut y = 0;': 'Membuat variabel y yang bisa diubah (mut) dan bernilai awal 0.',
+      'const MAX: u32 = 10;': 'Konstanta MAX bertipe u32 dengan nilai 10. Nilainya tetap dan wajib ditulis tipenya.',
+      'fn main() {}': 'Fungsi utama, titik awal eksekusi program.',
+      'fn add(a: i32) {}': 'Mendefinisikan fungsi add yang menerima parameter a bertipe i32.',
+      'struct Point {}': 'Mendefinisikan struct Point, tipe data untuk mengelompokkan beberapa field.',
+      'enum Color {}': 'Mendefinisikan enum Color, tipe yang bisa berupa salah satu dari beberapa varian.',
+      'impl Point {}': 'Blok implementasi untuk menambahkan method ke struct Point.',
+      'use std::io;': 'Mengimpor modul io dari standard library agar bisa dipakai.',
+      'mod utils {}': 'Membuat modul utils untuk mengelompokkan kode.',
+      'pub fn new() {}': 'Fungsi publik yang bisa diakses dari luar modul, sering dipakai sebagai konstruktor.',
+      'return x;': 'Mengembalikan nilai x dari fungsi dan menghentikan fungsi tersebut.',
+      'if x > 0 {}': 'Percabangan: blok dijalankan jika x lebih besar dari 0.',
+      'else {}': 'Blok alternatif yang dijalankan jika kondisi if tidak terpenuhi.',
+      'match x {}': 'Pencocokan pola, mirip switch tetapi wajib menangani semua kemungkinan.',
+      'loop {}': 'Perulangan tanpa henti yang dihentikan dengan break.',
+      'while x < 5 {}': 'Perulangan selama kondisi x < 5 bernilai benar.',
+      'for i in 0..5 {}': 'Perulangan i dari 0 sampai 4. Rentang 0..5 tidak termasuk 5.',
+      'break;': 'Menghentikan loop saat ini secara langsung.',
+      'continue;': 'Melewati sisa iterasi loop dan lanjut ke iterasi berikutnya.',
+      'let v = vec![];': 'Membuat vektor (array dinamis) kosong.',
+      'v.push(1);': 'Menambahkan elemen 1 ke akhir vektor v.',
+      'v.len()': 'Mengembalikan jumlah elemen dalam vektor.',
+      'v.pop()': 'Menghapus dan mengembalikan elemen terakhir sebagai Option.',
+      'String::new()': 'Membuat String kosong yang bisa diubah dan membesar di heap.',
+      's.len()': 'Mengembalikan panjang string dalam byte.',
+      's.trim()': 'Menghapus spasi di awal dan akhir string.',
+      'println!("hi");': 'Macro untuk mencetak teks ke layar dengan baris baru.',
+      'Some(x)': 'Membungkus nilai x dalam Option, menandakan bahwa nilai ada.',
+      'None': 'Varian Option yang menandakan tidak ada nilai.',
+      'Ok(())': 'Varian Result yang menandakan sukses tanpa nilai kembalian.',
+      'Err(e)': 'Varian Result yang menandakan terjadi error dengan detail e.',
+      'x.unwrap()': 'Mengambil nilai dari Option atau Result. Panik jika isinya None atau Err.',
+      'let s: &str = "a";': 'Membuat referensi ke string literal bertipe &str.',
+      'Box::new(5)': 'Menyimpan nilai 5 di heap melalui pointer Box.',
+      'x.clone()': 'Membuat salinan independen dari nilai x.',
+      'x as f64': 'Mengonversi x menjadi f64 (angka desimal 64-bit).',
+      'true': 'Nilai boolean benar.',
+      'false': 'Nilai boolean salah.'
+    };
+
+    const LEVEL_CONFIG = {
+      2:  { name: 'Junior', speed: 7.2,  spawnInterval: 4.3, maxSharks: 5 },
+      4:  { name: 'Middle', speed: 10.5, spawnInterval: 3.3, maxSharks: 6 },
+      6:  { name: 'Senior', speed: 13.8, spawnInterval: 2.5, maxSharks: 7 },
+      8:  { name: 'Expert', speed: 17.5, spawnInterval: 1.9, maxSharks: 8 },
+      10: { name: 'God',    speed: 22.0, spawnInterval: 1.4, maxSharks: 10 }
+    };
+
+    /* Boss Level: muncul setiap BOSS_EVERY hiu biasa ditembak */
+    const BOSS_EVERY = 15;
+    const BOSS_START_Z = -70;
+    const BOSS_KNOCKBACK = 16;
+    const BOSS_DAMAGE = 2;
+    const BOSS_BONUS = 100;
+    // Kecepatan ketik (karakter per detik) yang dituntut bos di tiap level
+    const BOSS_CPS = { 2: 2.0, 4: 2.6, 6: 3.3, 8: 4.2, 10: 5.2 };
+    const BOSS_SYNTAX = [
+      "const sum = (a, b) => a + b;",
+      "const total = items.reduce((acc, item) => acc + item.price, 0);",
+      "const names = users.filter(u => u.active).map(u => u.name);",
+      "for (let i = 0; i < array.length; i++) { total += array[i]; }",
+      "const res = await fetch(url); const data = await res.json();",
+      "try { JSON.parse(text); } catch (err) { console.error(err); }",
+      "button.addEventListener('click', () => counter++);",
+      "const unique = [...new Set(array)].sort((a, b) => a - b);",
+      "function debounce(fn, ms) { let t; clearTimeout(t); }",
+      "setTimeout(() => console.log('selesai'), 1000);",
+      "const { id, name, ...rest } = await getUser(userId);",
+      "if (!Array.isArray(data)) throw new TypeError('bukan array');",
+      "class Shark extends Fish { swim() { return this.speed; } }",
+      "const copy = JSON.parse(JSON.stringify(original));",
+      "Object.entries(obj).forEach(([key, val]) => print(key, val));",
+      "const sleep = ms => new Promise(r => setTimeout(r, ms));",
+      "export default function App() { return null; }",
+      "const max = Math.max(...scores.map(s => s.value));",
+      "while (queue.length > 0) { process(queue.shift()); }",
+      "const query = new URLSearchParams(window.location.search);",
+      "localStorage.setItem('user', JSON.stringify(profile));",
+      "const results = await Promise.all(urls.map(u => fetch(u)));",
+      "switch (action.type) { case 'add': return state + 1; }",
+      "const isEven = n => Number.isInteger(n) && n % 2 === 0;"
+    ];
+
+    const QUALITY_ORDER = ['low', 'medium', 'ultra'];
+    const QUALITY_KEY = 'sharkTypingQuality';
+
+    const QUALITY_PRESETS = {
+      low: {
+        id: 'low',
+        label: 'Low',
+        shortLabel: 'LOW',
+        hudTextClass: 'text-amber-300',
+        pixelRatio: () => 1.0,
+        pomEnabled: 0.0,
+        pomLayersMin: 0.0,
+        pomLayersMax: 0.0,
+        pomSelfShadow: 0.0,
+        pomDepthScale: 0.0,
+        causticsMode: 0.0,
+        triplanarNormal: 0.0,
+        fusilierCount: 10,
+        anthiasCount: 6,
+        mantaCount: 1,
+        godRaysCount: 0,
+        bubblesCount: 90,
+        sharkShadowMax: 0,
+        burstCount: 12,
+        clearcoat: 0.0,
+        clearcoatRoughness: 0.5,
+        useEnvMap: false,
+        envMapIntensity: 0.0,
+        hemiIntensity: 1.55,
+        sunIntensity: 1.95,
+        normalScale: 0.55,
+        anisotropy: 1,
+        turretMetalness: 0.35,
+        turretRoughness: 0.45,
+        desc: '1.0x • POM Off • 16 Boids • 90 Gelembung • No Blur'
+      },
+      medium: {
+        id: 'medium',
+        label: 'Medium',
+        shortLabel: 'MED',
+        hudTextClass: 'text-cyan-300',
+        pixelRatio: () => Math.min(window.devicePixelRatio || 1, 1.5),
+        pomEnabled: 1.0,
+        pomLayersMin: 5.0,
+        pomLayersMax: 10.0,
+        pomSelfShadow: 0.0,
+        pomDepthScale: 0.065,
+        causticsMode: 1.0,
+        triplanarNormal: 1.0,
+        fusilierCount: 24,
+        anthiasCount: 16,
+        mantaCount: 2,
+        godRaysCount: 6,
+        bubblesCount: 220,
+        sharkShadowMax: 5,
+        burstCount: 22,
+        clearcoat: 0.0,
+        clearcoatRoughness: 0.5,
+        useEnvMap: true,
+        envMapIntensity: 0.55,
+        hemiIntensity: 1.15,
+        sunIntensity: 1.75,
+        normalScale: 0.95,
+        anisotropy: 2,
+        turretMetalness: 0.85,
+        turretRoughness: 0.28,
+        desc: '≤1.5x • POM 5-10 Layer • 40 Boids • 6 God Rays'
+      },
+      ultra: {
+        id: 'ultra',
+        label: 'Ultra',
+        shortLabel: 'ULTRA',
+        hudTextClass: 'text-emerald-300',
+        pixelRatio: () => Math.min(window.devicePixelRatio || 1, 2.0),
+        pomEnabled: 1.0,
+        pomLayersMin: 10.0,
+        pomLayersMax: 24.0,
+        pomSelfShadow: 1.0,
+        pomDepthScale: 0.095,
+        causticsMode: 2.0,
+        triplanarNormal: 1.0,
+        fusilierCount: 42,
+        anthiasCount: 32,
+        mantaCount: 3,
+        godRaysCount: 10,
+        bubblesCount: 360,
+        sharkShadowMax: 10,
+        burstCount: 34,
+        clearcoat: 0.0,
+        clearcoatRoughness: 0.5,
+        useEnvMap: true,
+        envMapIntensity: 0.65,
+        hemiIntensity: 1.15,
+        sunIntensity: 1.9,
+        normalScale: 1.25,
+        anisotropy: 8,
+        turretMetalness: 0.92,
+        turretRoughness: 0.2,
+        desc: '≤2.0x • POM 10-24 Layer + Shadow • 74 Boids • 10 God Rays'
+      }
+    };
+
+    const HIGHSCORE_KEY = 'highScoreTyping';
+    const SPAWN_Z = -115;
+    const BARRIER_Z = 4.5;
+    const DANGER_Z = -26;
+    const LANE_X = [-14, -7.5, -1.5, 4.5, 10.5, 16];
+    const LANE_Y = [-3.0, 0.2, 3.6, 6.8];
+    const FOG_COLOR_HEX = '#021a2d';
+    const FOG_DENSITY = 0.0128;
+    const SUN_DIR = new THREE.Vector3(0.32, 0.88, -0.35).normalize();
+
+    /* =====================================================================
+     * 2. WEB AUDIO API SYNTHESIZER
+     * ===================================================================== */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.droneGain = null;
+        this.droneOsc1 = null;
+        this.droneOsc2 = null;
+        this.droneRunning = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      setMuted(m) {
+        this.muted = m;
+        if (this.droneGain && this.ctx) {
+          this.droneGain.gain.setTargetAtTime(m ? 0 : 0.035, this.ctx.currentTime, 0.15);
+        }
+      }
+
+      startDrone() {
+        if (!this.ctx || this.droneRunning) return;
+        try {
+          this.droneGain = this.ctx.createGain();
+          this.droneGain.gain.value = this.muted ? 0 : 0.035;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 180;
+
+          this.droneOsc1 = this.ctx.createOscillator();
+          this.droneOsc1.type = 'sine';
+          this.droneOsc1.frequency.value = 55;
+
+          this.droneOsc2 = this.ctx.createOscillator();
+          this.droneOsc2.type = 'triangle';
+          this.droneOsc2.frequency.value = 82.41;
+
+          this.droneOsc1.connect(filter);
+          this.droneOsc2.connect(filter);
+          filter.connect(this.droneGain);
+          this.droneGain.connect(this.ctx.destination);
+
+          this.droneOsc1.start();
+          this.droneOsc2.start();
+          this.droneRunning = true;
+        } catch (e) {}
+      }
+
+      stopDrone() {
+        if (!this.droneRunning) return;
+        try {
+          if (this.droneOsc1) this.droneOsc1.stop();
+          if (this.droneOsc2) this.droneOsc2.stop();
+          if (this.droneGain) this.droneGain.disconnect();
+        } catch (e) {}
+        this.droneOsc1 = null;
+        this.droneOsc2 = null;
+        this.droneGain = null;
+        this.droneRunning = false;
+      }
+
+      playSonarPing() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1040, now);
+        osc.frequency.exponentialRampToValueAtTime(980, now + 0.35);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.035, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.42);
+      }
+
+      playLaserHit() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(920, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.16);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 2600;
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+
+        const chime = this.ctx.createOscillator();
+        const cGain = this.ctx.createGain();
+        chime.type = 'sine';
+        chime.frequency.setValueAtTime(520, now + 0.03);
+        chime.frequency.exponentialRampToValueAtTime(1180, now + 0.19);
+        cGain.gain.setValueAtTime(0.08, now + 0.03);
+        cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        chime.connect(cGain);
+        cGain.connect(this.ctx.destination);
+        chime.start(now + 0.03);
+        chime.stop(now + 0.26);
+      }
+
+      playTypo() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(155, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.14);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      }
+
+      playBossRoar() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 420;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.2, now + 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        [58, 61.5].forEach((f) => {
+          const osc = this.ctx.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f * 1.8, now);
+          osc.frequency.exponentialRampToValueAtTime(f * 0.7, now + 1.2);
+          osc.connect(filter);
+          osc.start(now);
+          osc.stop(now + 1.35);
+        });
+      }
+
+      playDamage() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(120, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.45);
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 320;
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /* =====================================================================
+     * 3. PROCEDURAL PBR TEXTURES & HEIGHT/NORMAL UTILITIES
+     * ===================================================================== */
+    function hash2D(x, y, seed = 0) {
+      let n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
+      return n - Math.floor(n);
+    }
+
+    function periodicNoise(x, y, period, seed) {
+      const xi = Math.floor(x);
+      const yi = Math.floor(y);
+      const xf = x - xi;
+      const yf = y - yi;
+      const u = xf * xf * (3 - 2 * xf);
+      const v = yf * yf * (3 - 2 * yf);
+      const x0 = ((xi % period) + period) % period;
+      const x1 = (x0 + 1) % period;
+      const y0 = ((yi % period) + period) % period;
+      const y1 = (y0 + 1) % period;
+      const a = hash2D(x0, y0, seed);
+      const b = hash2D(x1, y0, seed);
+      const c = hash2D(x0, y1, seed);
+      const d = hash2D(x1, y1, seed);
+      return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+    }
+
+    function fbmPeriodic(u, v, basePeriod, octaves, seed) {
+      let sum = 0;
+      let amp = 0.5;
+      let norm = 0;
+      let p = basePeriod;
+      for (let i = 0; i < octaves; i++) {
+        sum += amp * periodicNoise(u * p, v * p, p, seed + i * 19.3);
+        norm += amp;
+        amp *= 0.5;
+        p *= 2;
+      }
+      return sum / norm;
+    }
+
+    function heightFieldToNormalCanvas(heightData, size, strength) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      const out = img.data;
+
+      const sample = (x, y) => {
+        const sx = ((x % size) + size) % size;
+        const sy = ((y % size) + size) % size;
+        return heightData[sy * size + sx];
+      };
+
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const tl = sample(x - 1, y - 1);
+          const t  = sample(x,     y - 1);
+          const tr = sample(x + 1, y - 1);
+          const l  = sample(x - 1, y);
+          const r  = sample(x + 1, y);
+          const bl = sample(x - 1, y + 1);
+          const b  = sample(x,     y + 1);
+          const br = sample(x + 1, y + 1);
+
+          const dx = ((tr + 2 * r + br) - (tl + 2 * l + bl)) * strength;
+          const dy = ((bl + 2 * b + br) - (tl + 2 * t + tr)) * strength;
+          const dz = 1.0;
+          const invLen = 1.0 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+          const idx = (y * size + x) * 4;
+          out[idx]     = Math.round((-dx * invLen * 0.5 + 0.5) * 255);
+          out[idx + 1] = Math.round((dy * invLen * 0.5 + 0.5) * 255);
+          out[idx + 2] = Math.round((dz * invLen * 0.5 + 0.5) * 255);
+          out[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return canvas;
+    }
+
+    function createSandPOMTextures() {
+      const size = 512;
+      const albedoC = document.createElement('canvas');
+      albedoC.width = size;
+      albedoC.height = size;
+      const aCtx = albedoC.getContext('2d');
+      const aImg = aCtx.createImageData(size, size);
+
+      const heightC = document.createElement('canvas');
+      heightC.width = size;
+      heightC.height = size;
+      const hCtx = heightC.getContext('2d');
+      const hImg = hCtx.createImageData(size, size);
+
+      const heightData = new Float32Array(size * size);
+
+      const pebbles = [];
+      for (let i = 0; i < 65; i++) {
+        pebbles.push({
+          x: hash2D(i, 1, 77),
+          y: hash2D(i, 2, 77),
+          r: 0.012 + hash2D(i, 3, 77) * 0.026,
+          h: 0.16 + hash2D(i, 4, 77) * 0.22
+        });
+      }
+
+      for (let y = 0; y < size; y++) {
+        const v = y / size;
+        for (let x = 0; x < size; x++) {
+          const u = x / size;
+          const warp = fbmPeriodic(u, v, 4, 3, 5) * 0.65;
+          const ripplePhase = (u * 5.0 + v * 2.0 + warp) * Math.PI * 2;
+          const ripple = Math.pow(0.5 + 0.5 * Math.sin(ripplePhase + 0.35 * Math.sin(ripplePhase)), 1.35);
+          const fine = fbmPeriodic(u, v, 16, 3, 91);
+          const grain = (hash2D(x, y, 13) - 0.5) * 0.07;
+
+          let pebbleH = 0;
+          let pebbleTint = 0;
+          for (let i = 0; i < pebbles.length; i++) {
+            const p = pebbles[i];
+            let dx = u - p.x;
+            let dy = v - p.y;
+            if (dx > 0.5) dx -= 1;
+            if (dx < -0.5) dx += 1;
+            if (dy > 0.5) dy -= 1;
+            if (dy < -0.5) dy += 1;
+            const d = Math.sqrt(dx * dx + dy * dy) / p.r;
+            if (d < 1.0) {
+              const bump = Math.sqrt(1.0 - d * d) * p.h;
+              if (bump > pebbleH) {
+                pebbleH = bump;
+                pebbleTint = (i % 3 === 0) ? 0.22 : -0.18;
+              }
+            }
+          }
+
+          const h = Math.min(1, Math.max(0, ripple * 0.62 + fine * 0.22 + pebbleH + grain));
+          heightData[y * size + x] = h;
+
+          const r = (24 + h * 46 + pebbleTint * 35 + fine * 14);
+          const g = (64 + h * 78 + pebbleTint * 28 + fine * 16);
+          const b = (78 + h * 72 + pebbleTint * 18 + fine * 10);
+
+          const idx = (y * size + x) * 4;
+          aImg.data[idx]     = Math.max(0, Math.min(255, r));
+          aImg.data[idx + 1] = Math.max(0, Math.min(255, g));
+          aImg.data[idx + 2] = Math.max(0, Math.min(255, b));
+          aImg.data[idx + 3] = 255;
+
+          const hv = Math.round(h * 255);
+          hImg.data[idx]     = hv;
+          hImg.data[idx + 1] = hv;
+          hImg.data[idx + 2] = hv;
+          hImg.data[idx + 3] = 255;
+        }
+      }
+
+      aCtx.putImageData(aImg, 0, 0);
+      hCtx.putImageData(hImg, 0, 0);
+      const normalC = heightFieldToNormalCanvas(heightData, size, 3.6);
+
+      const albedoTex = new THREE.CanvasTexture(albedoC);
+      albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping;
+      albedoTex.anisotropy = 2;
+      const heightTex = new THREE.CanvasTexture(heightC);
+      heightTex.wrapS = heightTex.wrapT = THREE.RepeatWrapping;
+      const normalTex = new THREE.CanvasTexture(normalC);
+      normalTex.wrapS = normalTex.wrapT = THREE.RepeatWrapping;
+
+      return { albedoTex, heightTex, normalTex };
+    }
+
+    function createRockTriplanarTextures() {
+      const size = 256;
+      const albedoC = document.createElement('canvas');
+      albedoC.width = size;
+      albedoC.height = size;
+      const aCtx = albedoC.getContext('2d');
+      const aImg = aCtx.createImageData(size, size);
+      const heightData = new Float32Array(size * size);
+
+      for (let y = 0; y < size; y++) {
+        const v = y / size;
+        for (let x = 0; x < size; x++) {
+          const u = x / size;
+          const n1 = fbmPeriodic(u, v, 5, 4, 33);
+          const n2 = fbmPeriodic(u, v, 10, 3, 61);
+          const strata = 0.5 + 0.5 * Math.sin((v * 7.0 + n1 * 1.4) * Math.PI * 2);
+          const cracks = Math.pow(1 - Math.abs(n2 * 2 - 1), 6);
+          const h = Math.min(1, Math.max(0, n1 * 0.58 + strata * 0.25 - cracks * 0.35 + 0.15));
+          heightData[y * size + x] = h;
+
+          const moss = Math.max(0, n2 - 0.58) * 1.8;
+          const r = 18 + h * 42 + moss * 6;
+          const g = 34 + h * 54 + moss * 44;
+          const b = 48 + h * 60 + moss * 26;
+
+          const idx = (y * size + x) * 4;
+          aImg.data[idx]     = Math.max(0, Math.min(255, r));
+          aImg.data[idx + 1] = Math.max(0, Math.min(255, g));
+          aImg.data[idx + 2] = Math.max(0, Math.min(255, b));
+          aImg.data[idx + 3] = 255;
+        }
+      }
+      aCtx.putImageData(aImg, 0, 0);
+      const normalC = heightFieldToNormalCanvas(heightData, size, 4.2);
+
+      const albedoTex = new THREE.CanvasTexture(albedoC);
+      albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping;
+      albedoTex.anisotropy = 2;
+      const normalTex = new THREE.CanvasTexture(normalC);
+      normalTex.wrapS = normalTex.wrapT = THREE.RepeatWrapping;
+      return { albedoTex, normalTex };
+    }
+
+    /* =====================================================================
+     * 4. THREE.JS SCENE, RENDERER & CINEMATIC LIGHTING + PMREM ENV MAP
+     * ===================================================================== */
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+    const fxLayer = document.getElementById('fx-layer');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(FOG_COLOR_HEX);
+    scene.fog = new THREE.FogExp2(FOG_COLOR_HEX, FOG_DENSITY);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 240);
+    camera.position.set(0, 2.2, 13.5);
+    camera.lookAt(0, 1.4, -40);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const maxDeviceAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+
+    function buildUnderwaterEnvironment() {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+
+      const envSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(40, 24, 16),
+        new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          vertexShader: `
+            varying vec3 vDir;
+            void main() {
+              vDir = normalize(position);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vDir;
+            void main() {
+              float y = vDir.y;
+              vec3 zenith = vec3(0.55, 0.96, 1.05);
+              vec3 mid = vec3(0.03, 0.25, 0.38);
+              vec3 abyss = vec3(0.02, 0.08, 0.12);
+              vec3 col = y > 0.0
+                ? mix(mid, zenith, pow(y, 1.6))
+                : mix(mid, abyss, pow(-y, 0.8));
+              float sunSpot = pow(max(dot(vDir, normalize(vec3(0.32, 0.88, -0.35))), 0.0), 18.0);
+              col += vec3(0.9, 1.2, 1.25) * sunSpot * 1.4;
+              float bounce = pow(max(-y, 0.0), 2.5) * 0.16;
+              col += vec3(0.08, 0.26, 0.24) * bounce;
+              gl_FragColor = vec4(col, 1.0);
+              #include <encodings_fragment>
+            }
+          `
+        })
+      );
+      envScene.add(envSphere);
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      pmrem.dispose();
+      envSphere.geometry.dispose();
+      envSphere.material.dispose();
+      return rt.texture;
+    }
+
+    const underwaterEnvTex = buildUnderwaterEnvironment();
+    scene.environment = underwaterEnvTex;
+
+    const hemiLight = new THREE.HemisphereLight(0x88f2ff, 0x0e383c, 1.15);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xcffafe, 1.85);
+    sunLight.position.copy(SUN_DIR).multiplyScalar(60);
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.15);
+    rimLight.position.set(-22, 10, -58);
+    scene.add(rimLight);
+
+    const bounceLight = new THREE.DirectionalLight(0x2dd4bf, 0.42);
+    bounceLight.position.set(4, -20, 6);
+    scene.add(bounceLight);
+
+    const frontFill = new THREE.PointLight(0x38bdf8, 0.9, 34);
+    frontFill.position.set(0, 3.8, 14);
+    scene.add(frontFill);
+
+    const flashLight = new THREE.PointLight(0x34d399, 0, 48, 1.5);
+    flashLight.position.set(0, 2, 6);
+    scene.add(flashLight);
+    let flashLightIntensity = 0;
+
+    // Ocean gradient sky dome backdrop
+    const backdropGeo = new THREE.SphereGeometry(185, 28, 24);
+    const backdropMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        topColor: { value: new THREE.Color('#0e6b8a') },
+        midColor: { value: new THREE.Color('#03243b') },
+        bottomColor: { value: new THREE.Color('#010d17') },
+        uSunDir: { value: SUN_DIR }
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 midColor;
+        uniform vec3 bottomColor;
+        uniform vec3 uSunDir;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 dir = normalize(vWorldPos);
+          float h = dir.y;
+          vec3 col = h > 0.0
+            ? mix(midColor, topColor, pow(h, 0.65))
+            : mix(midColor, bottomColor, pow(-h, 0.75));
+          float sunGlow = pow(max(dot(dir, uSunDir), 0.0), 7.0);
+          col += vec3(0.18, 0.62, 0.78) * sunGlow * 0.65;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    scene.add(new THREE.Mesh(backdropGeo, backdropMat));
+
+    /* =====================================================================
+     * 5. PARALLAX OCCLUSION MAPPED (POM) SEAFLOOR + CAUSTICS & SHADOWS
+     * ===================================================================== */
+    const sandTex = createSandPOMTextures();
+    const rockTex = createRockTriplanarTextures();
+
+    const floorGeo = new THREE.PlaneGeometry(190, 230, 64, 64);
+    floorGeo.rotateX(-Math.PI / 2);
+    const floorPos = floorGeo.attributes.position;
+    for (let i = 0; i < floorPos.count; i++) {
+      const x = floorPos.getX(i);
+      const z = floorPos.getZ(i);
+      const valley = Math.min(3.5, (x * x) * 0.0028);
+      const dune =
+        Math.sin(x * 0.11) * 0.72 +
+        Math.cos(z * 0.085) * 0.85 +
+        Math.sin((x + z) * 0.045) * 0.48;
+      floorPos.setY(i, dune + valley * 0.35);
+    }
+    floorGeo.computeVertexNormals();
+
+    const MAX_SHARK_SHADOWS = 10;
+    const sharkShadowUniforms = [];
+    for (let i = 0; i < MAX_SHARK_SHADOWS; i++) {
+      sharkShadowUniforms.push(new THREE.Vector3(0, 9999, 0));
+    }
+
+    const CAUSTIC_GLSL = `
+      float causticPattern(vec2 p, float t) {
+        vec2 i = p;
+        float c = 0.0;
+        float inten = 0.055;
+        for (int n = 0; n < 3; n++) {
+          float phase = t * (0.65 - float(n) * 0.14);
+          i = p + vec2(
+            cos(phase - i.x) + sin(phase + i.y),
+            sin(phase - i.y) + cos(phase + i.x)
+          );
+          vec2 d = vec2(p.x / (sin(i.x + phase) / inten), p.y / (cos(i.y + phase) / inten));
+          c += 1.0 / max(length(d), 0.15);
+        }
+        c /= 3.0;
+        c = 1.15 - pow(c, 1.35);
+        return clamp(pow(abs(c), 6.0), 0.0, 1.0);
+      }
+    `;
+
+    const pomFloorMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uAlbedoMap: { value: sandTex.albedoTex },
+        uHeightMap: { value: sandTex.heightTex },
+        uNormalMap: { value: sandTex.normalTex },
+        uTime: { value: 0 },
+        uSunDir: { value: SUN_DIR },
+        uFogColor: { value: new THREE.Color(FOG_COLOR_HEX) },
+        uFogDensity: { value: FOG_DENSITY },
+        uDepthScale: { value: 0.065 },
+        uPomEnabled: { value: 1.0 },
+        uPomLayersMin: { value: 5.0 },
+        uPomLayersMax: { value: 10.0 },
+        uPomSelfShadow: { value: 0.0 },
+        uCausticsMode: { value: 1.0 },
+        uTiling: { value: 18.0 },
+        uSharkPos: { value: sharkShadowUniforms },
+        uSharkCount: { value: 0 },
+        uFlashPos: { value: new THREE.Vector3(0, 0, 0) },
+        uFlashIntensity: { value: 0 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        varying vec3 vViewDirTS;
+        varying vec3 vSunDirTS;
+        uniform vec3 uSunDir;
+
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+
+          vec3 N = normalize(mat3(modelMatrix) * normal);
+          vec3 T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x);
+          vec3 B = normalize(cross(N, T));
+          vWorldNormal = N;
+
+          vec3 viewDirW = normalize(cameraPosition - wp.xyz);
+          vViewDirTS = vec3(dot(viewDirW, T), dot(viewDirW, B), dot(viewDirW, N));
+          vSunDirTS  = vec3(dot(uSunDir, T),  dot(uSunDir, B),  dot(uSunDir, N));
+
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uAlbedoMap;
+        uniform sampler2D uHeightMap;
+        uniform sampler2D uNormalMap;
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        uniform float uDepthScale;
+        uniform float uPomEnabled;
+        uniform float uPomLayersMin;
+        uniform float uPomLayersMax;
+        uniform float uPomSelfShadow;
+        uniform float uCausticsMode;
+        uniform float uTiling;
+        uniform vec3 uSharkPos[10];
+        uniform int uSharkCount;
+        uniform vec3 uFlashPos;
+        uniform float uFlashIntensity;
+
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        varying vec3 vViewDirTS;
+        varying vec3 vSunDirTS;
+
+        ${CAUSTIC_GLSL}
+
+        vec2 parallaxOcclusion(vec2 uv, vec3 viewDirTS, float scale, float minLayers, float maxLayers) {
+          float layers = mix(maxLayers, minLayers, clamp(abs(viewDirTS.z), 0.0, 1.0));
+          float layerDepth = 1.0 / max(layers, 1.0);
+          float currentLayerDepth = 0.0;
+          vec2 p = viewDirTS.xy / max(viewDirTS.z, 0.28) * scale;
+          vec2 deltaUV = p / max(layers, 1.0);
+
+          vec2 currUV = uv;
+          float currMapDepth = 1.0 - texture2D(uHeightMap, currUV).r;
+
+          for (int i = 0; i < 24; i++) {
+            if (float(i) >= layers || currentLayerDepth >= currMapDepth) break;
+            currUV -= deltaUV;
+            currMapDepth = 1.0 - texture2D(uHeightMap, currUV).r;
+            currentLayerDepth += layerDepth;
+          }
+
+          vec2 prevUV = currUV + deltaUV;
+          float afterDepth  = currMapDepth - currentLayerDepth;
+          float beforeDepth = (1.0 - texture2D(uHeightMap, prevUV).r) - currentLayerDepth + layerDepth;
+          float denom = afterDepth - beforeDepth;
+          float weight = abs(denom) > 0.0001 ? clamp(afterDepth / denom, 0.0, 1.0) : 0.0;
+          return mix(currUV, prevUV, weight);
+        }
+
+        float pomSelfShadow(vec2 uv, vec3 lightDirTS, float scale) {
+          float initialDepth = 1.0 - texture2D(uHeightMap, uv).r;
+          float stepCount = 5.0;
+          float layerStep = initialDepth / stepCount;
+          vec2 deltaUV = (lightDirTS.xy / max(lightDirTS.z, 0.35)) * scale / stepCount;
+          float shadow = 0.0;
+          float curDepth = initialDepth;
+          vec2 curUV = uv;
+          for (int i = 1; i <= 5; i++) {
+            curUV += deltaUV;
+            curDepth -= layerStep;
+            float sampleDepth = 1.0 - texture2D(uHeightMap, curUV).r;
+            if (sampleDepth < curDepth) {
+              shadow = max(shadow, (curDepth - sampleDepth) * (1.0 - float(i) / 6.0));
+            }
+          }
+          return clamp(1.0 - shadow * 2.2, 0.38, 1.0);
+        }
+
+        void main() {
+          float dist = length(cameraPosition - vWorldPos);
+          float distFade = (1.0 - smoothstep(18.0, 125.0, dist));
+          float effScale = uDepthScale * distFade;
+
+          vec3 viewDirTS = normalize(vViewDirTS);
+          vec2 tiledUV = vUv * uTiling;
+          vec2 pomUV = (uPomEnabled > 0.5 && effScale > 0.002)
+            ? parallaxOcclusion(tiledUV, viewDirTS, effScale, uPomLayersMin, uPomLayersMax)
+            : tiledUV;
+
+          vec3 albedo = texture2D(uAlbedoMap, pomUV).rgb;
+          vec3 tsNormal = normalize(texture2D(uNormalMap, pomUV).xyz * 2.0 - 1.0);
+
+          float selfShadow = (uPomSelfShadow > 0.5 && uPomEnabled > 0.5 && effScale > 0.004)
+            ? pomSelfShadow(pomUV, normalize(vSunDirTS), effScale)
+            : 1.0;
+
+          float sharkShadow = 1.0;
+          for (int i = 0; i < 10; i++) {
+            if (i >= uSharkCount) break;
+            vec3 sp = uSharkPos[i];
+            float hAbove = max(0.0, sp.y - vWorldPos.y);
+            float spread = 2.6 + hAbove * 0.25;
+            vec2 d = (vWorldPos.xz - sp.xz) / vec2(spread * 0.55, spread * 1.45);
+            float ell = exp(-dot(d, d) * 1.4);
+            float hFade = clamp(1.0 - hAbove / 28.0, 0.0, 1.0);
+            sharkShadow *= (1.0 - ell * 0.42 * hFade);
+          }
+
+          vec3 L = normalize(vSunDirTS);
+          vec3 H = normalize(L + viewDirTS);
+          float diff = max(dot(tsNormal, L), 0.0);
+          float spec = pow(max(dot(tsNormal, H), 0.0), 42.0) * 0.28;
+
+          float caust = 0.0;
+          if (uCausticsMode > 0.5) {
+            float cFade = (1.0 - smoothstep(15.0, 115.0, dist));
+            float c1 = causticPattern(vWorldPos.xz * 0.14 + tsNormal.xy * 0.35, uTime * 0.8);
+            if (uCausticsMode > 1.5) {
+              float c2 = causticPattern(vWorldPos.xz * 0.22 - vec2(uTime * 0.05, 0.0), uTime * 1.05 + 2.1);
+              caust = (c1 * 0.65 + c2 * 0.35) * cFade;
+            } else {
+              caust = c1 * 0.85 * cFade;
+            }
+          }
+
+          vec3 col = albedo * (vec3(0.18, 0.34, 0.42) + vec3(0.62, 0.92, 0.98) * diff * selfShadow * 1.05);
+          col += vec3(0.45, 0.95, 1.0) * caust * (0.45 + 0.55 * diff) * 0.52 * sharkShadow;
+          col += vec3(0.55, 0.94, 1.0) * spec * selfShadow;
+
+          float laneGrid = 0.0;
+          for (int k = -2; k <= 2; k++) {
+            float lx = float(k) * 6.5;
+            laneGrid += exp(-pow((vWorldPos.x - lx) / 0.14, 2.0));
+          }
+          float laneRange = (1.0 - smoothstep(-4.0, 5.0, vWorldPos.z)) * smoothstep(-120.0, -85.0, vWorldPos.z);
+          col += vec3(0.08, 0.72, 0.96) * clamp(laneGrid, 0.0, 1.0) * laneRange * 0.22;
+
+          if (uFlashIntensity > 0.01) {
+            float fDist = length(vWorldPos - uFlashPos);
+            float fAtten = uFlashIntensity / (1.0 + fDist * fDist * 0.025);
+            col += vec3(0.18, 0.95, 0.85) * fAtten * 0.55;
+          }
+
+          col *= sharkShadow;
+
+          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+
+    const seafloor = new THREE.Mesh(floorGeo, pomFloorMat);
+    seafloor.position.set(0, -10.5, -55);
+    scene.add(seafloor);
+
+    /* =====================================================================
+     * 6. TRIPLANAR MAPPED ROCKY TRENCH WALLS, BOULDERS & CORAL ARCHES
+     * ===================================================================== */
+    const triplanarRockMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uRockAlbedo: { value: rockTex.albedoTex },
+        uRockNormal: { value: rockTex.normalTex },
+        uSandAlbedo: { value: sandTex.albedoTex },
+        uTime: { value: 0 },
+        uSunDir: { value: SUN_DIR },
+        uFogColor: { value: new THREE.Color(FOG_COLOR_HEX) },
+        uFogDensity: { value: FOG_DENSITY },
+        uScale: { value: 0.22 },
+        uTriplanarNormal: { value: 1.0 },
+        uCausticsMode: { value: 1.0 },
+        uFlashPos: { value: new THREE.Vector3(0, 0, 0) },
+        uFlashIntensity: { value: 0 }
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uRockAlbedo;
+        uniform sampler2D uRockNormal;
+        uniform sampler2D uSandAlbedo;
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        uniform float uScale;
+        uniform float uTriplanarNormal;
+        uniform float uCausticsMode;
+        uniform vec3 uFlashPos;
+        uniform float uFlashIntensity;
+
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+
+        ${CAUSTIC_GLSL}
+
+        void main() {
+          vec3 N = normalize(vWorldNormal);
+          vec3 blend = pow(abs(N), vec3(4.5));
+          blend /= (blend.x + blend.y + blend.z + 0.0001);
+
+          vec2 uvX = vWorldPos.zy * uScale;
+          vec2 uvY = vWorldPos.xz * uScale;
+          vec2 uvZ = vWorldPos.xy * uScale;
+
+          vec3 colX = texture2D(uRockAlbedo, uvX).rgb;
+          vec3 colY = texture2D(uRockAlbedo, uvY).rgb;
+          vec3 colZ = texture2D(uRockAlbedo, uvZ).rgb;
+
+          float sandMask = smoothstep(0.45, 0.85, N.y);
+          vec3 sandY = texture2D(uSandAlbedo, uvY * 1.15).rgb;
+          colY = mix(colY, sandY, sandMask * 0.72);
+
+          vec3 albedo = colX * blend.x + colY * blend.y + colZ * blend.z;
+
+          vec3 worldN = N;
+          if (uTriplanarNormal > 0.5) {
+            vec3 tX = texture2D(uRockNormal, uvX).xyz * 2.0 - 1.0;
+            vec3 tY = texture2D(uRockNormal, uvY).xyz * 2.0 - 1.0;
+            vec3 tZ = texture2D(uRockNormal, uvZ).xyz * 2.0 - 1.0;
+
+            vec3 nX = vec3(N.x, tX.y + N.y, tX.x + N.z);
+            vec3 nY = vec3(tY.x + N.x, N.y, tY.y + N.z);
+            vec3 nZ = vec3(tZ.x + N.x, tZ.y + N.y, N.z);
+            worldN = normalize(nX * blend.x + nY * blend.y + nZ * blend.z);
+          }
+
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float diff = max(dot(worldN, uSunDir), 0.0);
+          float rim = pow(1.0 - max(dot(worldN, V), 0.0), 3.0);
+
+          float caust = 0.0;
+          if (uCausticsMode > 1.5) {
+            caust = causticPattern(vWorldPos.xz * 0.16, uTime * 0.85) * max(worldN.y, 0.0);
+          } else if (uCausticsMode > 0.5) {
+            caust = causticPattern(vWorldPos.xz * 0.16, uTime * 0.75) * max(worldN.y, 0.0) * 0.65;
+          }
+
+          vec3 col = albedo * (vec3(0.16, 0.30, 0.40) + vec3(0.68, 0.94, 1.0) * diff * 1.1);
+          col += vec3(0.32, 0.88, 1.0) * caust * 0.45;
+          col += vec3(0.16, 0.62, 0.88) * rim * 0.25;
+
+          if (uFlashIntensity > 0.01) {
+            float fDist = length(vWorldPos - uFlashPos);
+            col += vec3(0.18, 0.95, 0.85) * (uFlashIntensity / (1.0 + fDist * fDist * 0.03)) * 0.45;
+          }
+
+          float dist = length(cameraPosition - vWorldPos);
+          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+
+    function makeDisplacedRockGeo(radius, detail, seed) {
+      const g = new THREE.IcosahedronGeometry(radius, detail);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const len = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1;
+        const n = 0.78 + 0.36 * (
+          Math.sin(vx * 0.65 + seed) * Math.cos(vy * 0.75 + seed * 1.3) +
+          0.5 * Math.sin(vz * 0.9 + seed * 2.1)
+        ) * 0.5 + 0.14;
+        pos.setXYZ(i, (vx / len) * radius * n, (vy / len) * radius * n, (vz / len) * radius * n);
+      }
+      g.computeVertexNormals();
+      return g;
+    }
+
+    for (let i = 0; i < 28; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const rad = 2.6 + Math.random() * 5.2;
+      const rGeo = makeDisplacedRockGeo(rad, 2, i * 3.7);
+      const rock = new THREE.Mesh(rGeo, triplanarRockMat);
+      rock.position.set(
+        side * (19.5 + Math.random() * 24),
+        -9.8 + Math.random() * 3.5,
+        -8 - Math.random() * 125
+      );
+      rock.scale.set(1 + Math.random() * 0.9, 1.1 + Math.random() * 2.1, 1 + Math.random() * 1.0);
+      rock.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * 0.6);
+      scene.add(rock);
+    }
+
+    const archGeo = new THREE.TorusGeometry(28, 4.2, 16, 48, Math.PI * 1.08);
+    const archPos = archGeo.attributes.position;
+    for (let i = 0; i < archPos.count; i++) {
+      const ax = archPos.getX(i);
+      const ay = archPos.getY(i);
+      const az = archPos.getZ(i);
+      const rough = 1 + 0.18 * Math.sin(ax * 0.28 + ay * 0.22) * Math.cos(az * 0.5);
+      archPos.setXYZ(i, ax * rough, ay * rough, az * rough);
+    }
+    archGeo.computeVertexNormals();
+    const archMesh = new THREE.Mesh(archGeo, triplanarRockMat);
+    archMesh.position.set(0, -11.5, -72);
+    archMesh.rotation.z = -0.06;
+    scene.add(archMesh);
+
+    /* =====================================================================
+     * 7. ANIMATED SNELL'S WINDOW SURFACE, SOFT VOLUMETRIC GOD RAYS & BUBBLES
+     * ===================================================================== */
+    const surfaceMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: { value: 0 },
+        uSunDir: { value: SUN_DIR },
+        uCausticsMode: { value: 1.0 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        uniform float uTime;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          p.z += sin(p.x * 0.18 + uTime * 1.1) * 0.45 + cos(p.y * 0.14 + uTime * 0.9) * 0.45;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform float uCausticsMode;
+        ${CAUSTIC_GLSL}
+        void main() {
+          vec3 dir = normalize(vWorldPos - cameraPosition);
+          float snell = smoothstep(0.18, 0.72, dir.y);
+          float c = uCausticsMode > 0.5 ? causticPattern(vWorldPos.xz * 0.08, uTime * 0.65) : 0.0;
+          float sunHalo = pow(max(dot(dir, uSunDir), 0.0), 5.0);
+          vec3 col = mix(vec3(0.08, 0.42, 0.62), vec3(0.62, 0.96, 1.0), snell);
+          col += vec3(0.75, 0.98, 1.0) * (c * 0.45 + sunHalo * 0.7);
+          float edgeFade = (1.0 - smoothstep(25.0, 110.0, length(vWorldPos.xz)));
+          gl_FragColor = vec4(col, (0.14 + snell * 0.34 + c * 0.18) * edgeFade);
+        }
+      `
+    });
+    const surfaceGeo = new THREE.PlaneGeometry(210, 220, 40, 40);
+    surfaceGeo.rotateX(Math.PI / 2);
+    const oceanSurface = new THREE.Mesh(surfaceGeo, surfaceMat);
+    oceanSurface.position.set(0, 29, -55);
+    scene.add(oceanSurface);
+
+    // Volumetric soft-edge animated god rays (max 10, toggled dynamically by preset)
+    const godRays = [];
+    for (let i = 0; i < 10; i++) {
+      const rayGeo = new THREE.CylinderGeometry(1.6, 8.2, 54, 16, 1, true);
+      const rayMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: { value: 0 },
+          uPhase: { value: Math.random() * Math.PI * 2 },
+          uIntensity: { value: 0.065 + Math.random() * 0.055 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalV;
+          varying vec3 vViewDir;
+          void main() {
+            vUv = uv;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vNormalV = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mv.xyz);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalV;
+          varying vec3 vViewDir;
+          uniform float uTime;
+          uniform float uPhase;
+          uniform float uIntensity;
+          void main() {
+            float fresnel = pow(abs(dot(vNormalV, vViewDir)), 1.75);
+            float vFade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.65, 1.0, vUv.y));
+            float streak = 0.68 + 0.32 * sin(vUv.x * 18.0 + uTime * 0.55 + uPhase);
+            float pulse = 0.8 + 0.2 * sin(uTime * 0.7 + uPhase * 2.0);
+            float alpha = fresnel * vFade * streak * pulse * uIntensity;
+            gl_FragColor = vec4(0.42, 0.90, 1.0, alpha);
+          }
+        `
+      });
+      const ray = new THREE.Mesh(rayGeo, rayMat);
+      ray.position.set((Math.random() - 0.5) * 46, 11.5, -18 - Math.random() * 92);
+      ray.rotation.z = -0.26 + (Math.random() - 0.5) * 0.08;
+      ray.rotation.x = 0.14;
+      scene.add(ray);
+      godRays.push(ray);
+    }
+
+    // Floating bubble/plankton particles (max 360, controlled via setDrawRange)
+    const MAX_BUBBLES = 360;
+    let activeBubbleCount = 220;
+    const bubbleGeo = new THREE.BufferGeometry();
+    const bubblePositions = new Float32Array(MAX_BUBBLES * 3);
+    const bubbleSpeeds = new Float32Array(MAX_BUBBLES);
+    for (let i = 0; i < MAX_BUBBLES; i++) {
+      bubblePositions[i * 3]     = (Math.random() - 0.5) * 62;
+      bubblePositions[i * 3 + 1] = -10 + Math.random() * 38;
+      bubblePositions[i * 3 + 2] = 10 - Math.random() * 130;
+      bubbleSpeeds[i] = 1.0 + Math.random() * 2.6;
+    }
+    bubbleGeo.setAttribute('position', new THREE.BufferAttribute(bubblePositions, 3));
+    bubbleGeo.setDrawRange(0, activeBubbleCount);
+    const bubbleMat = new THREE.PointsMaterial({
+      color: 0xbff6ff,
+      size: 0.34,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const bubbles = new THREE.Points(bubbleGeo, bubbleMat);
+    scene.add(bubbles);
+
+    // Danger zone sonar barrier line & ring
+    const barrierGroup = new THREE.Group();
+    const barrierGeo = new THREE.PlaneGeometry(54, 0.28);
+    const barrierMat = new THREE.MeshBasicMaterial({
+      color: 0x22d3ee,
+      transparent: true,
+      opacity: 0.52,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+    const barrierLine = new THREE.Mesh(barrierGeo, barrierMat);
+    barrierLine.position.set(0, -3.5, BARRIER_Z);
+    barrierGroup.add(barrierLine);
+
+    const ringGeo = new THREE.RingGeometry(7.2, 7.55, 64);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.2,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+    const sonarRing = new THREE.Mesh(ringGeo, ringMat);
+    sonarRing.position.set(0, 1.4, BARRIER_Z);
+    barrierGroup.add(sonarRing);
+    scene.add(barrierGroup);
+
+    // Cockpit Plasma Turret
+    const turretGroup = new THREE.Group();
+    turretGroup.position.set(0, -1.65, 9.2);
+
+    const turretBaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.28 });
+    const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 0.45, 20), turretBaseMat);
+    turretGroup.add(turretBase);
+
+    const turretBarrelGroup = new THREE.Group();
+    turretBarrelGroup.position.set(0, 0.22, 0);
+    const barrelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.9, roughness: 0.22 });
+    const barrelMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 2.2, 16), barrelMat);
+    barrelMesh.rotation.x = Math.PI / 2;
+    barrelMesh.position.set(0, 0, -0.95);
+    turretBarrelGroup.add(barrelMesh);
+
+    const barrelTip = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.15, 0.15, 0.22, 16),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+    );
+    barrelTip.rotation.x = Math.PI / 2;
+    barrelTip.position.set(0, 0, -2.02);
+    turretBarrelGroup.add(barrelTip);
+
+    turretGroup.add(turretBarrelGroup);
+    scene.add(turretGroup);
+
+    /* =====================================================================
+     * 8. PROCEDURAL CREATURE BUILDER (Hiu, Orca, Paus, Leviathan, Kraken)
+     * ===================================================================== */
+    function makeSkinTexture(paint) {
+      const w = 256, h = 512;
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        const v = y / h;
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          // u: 0 = punggung, 0.5 = perut. v: 0 = moncong, 1 = ekor
+          const side = 1 - Math.abs(u * 2 - 1);
+          const n = fbmPeriodic(u, v, 8, 4, 11) - 0.5;
+          const rgb = paint(u, v, side, n);
+          const i = (y * w + x) * 4;
+          img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2];
+          img.data[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.flipY = false;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.anisotropy = 2;
+      return tex;
+    }
+
+    const clamp01 = (t) => Math.max(0, Math.min(1, t));
+    const mixRGB = (a, b, t) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * clamp01(t));
+    const spot = (u, v, cu, cv, ru, rv) =>
+      clamp01((1.25 - Math.hypot(Math.min(Math.abs(u - cu), Math.abs(u - (1 - cu))) / ru, (v - cv) / rv)) * 4);
+
+    const SKINS = {
+      shark: makeSkinTexture((u, v, side, n) => {
+        let c = mixRGB([72, 92, 108], [222, 228, 230], (side - 0.53 + n * 0.12) * 9);
+        c = c.map((x) => x + n * 22);
+        // lima celah insang
+        for (let k = 0; k < 5; k++) {
+          const d = v - (0.25 + k * 0.022 + (side - 0.55) * 0.03);
+          if (side > 0.42 && side < 0.72 && Math.abs(d) < 0.0035) c = c.map((x) => x * 0.45);
+        }
+        return c;
+      }),
+      orca: makeSkinTexture((u, v, side, n) => {
+        let c = [24, 30, 40].map((x) => x + n * 10);
+        const belly = v < 0.55 ? (side - 0.68) * 14 : (side - 0.68 + (v - 0.55) * 0.5) * 14;
+        c = mixRGB(c, [232, 236, 238], v < 0.76 ? belly : 0);
+        c = mixRGB(c, [232, 236, 238], spot(u, v, 0.19, 0.17, 0.055, 0.04)); // bercak mata
+        return mixRGB(c, [118, 128, 142], spot(u, v, 0.08, 0.56, 0.1, 0.05)); // pelana
+      }),
+      whale: makeSkinTexture((u, v, side, n) => {
+        let c = [62, 92, 122].map((x) => x + n * 55);
+        const throat = clamp01((side - 0.62) * 8) * clamp01((0.55 - v) * 8);
+        const groove = Math.sin(u * Math.PI * 76) > 0.55 ? 0.72 : 1;
+        return mixRGB(c, [176 * groove, 190 * groove, 200 * groove], throat);
+      }),
+      leviathan: makeSkinTexture((u, v, side, n) => {
+        const row = Math.floor(v * 90);
+        const su = (u * 34 + (row % 2) * 0.5) % 1;
+        const scale = Math.hypot(su - 0.5, (v * 90 % 1) - 0.3);
+        let c = mixRGB([26, 74, 70], [168, 150, 96], (side - 0.7 + n * 0.2) * 7);
+        c = c.map((x) => x * (scale > 0.48 ? 0.55 : 1) + n * 30);
+        return mixRGB(c, [20, 34, 52], (Math.sin(v * 55 + n * 4) - 0.5) * (1 - side));
+      }),
+      kraken: makeSkinTexture((u, v, side, n) => {
+        const speck = fbmPeriodic(u, v, 32, 2, 57) > 0.62 ? 0.7 : 1;
+        return [142 + n * 80, 52 + n * 40, 62 + n * 40].map((x) => x * speck);
+      })
+    };
+
+    // Kulit basah tapi doff: tanpa metalness dan tanpa clearcoat
+    const baseSharkPBRMat = new THREE.MeshPhysicalMaterial({
+      map: SKINS.shark,
+      roughness: 0.82,
+      metalness: 0.0,
+      reflectivity: 0.2,
+      clearcoat: 0.0,
+      envMapIntensity: 0.55,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
+      skinning: true
+    });
+
+    // Profil: [z, setengah lebar, tinggi atas, tinggi bawah, offset y]
+    // Sirip: [akar depan, akar belakang, ujung, tipe]; titik = [x, y, z]
+    function tailVertical(z, h, len) {
+      return [
+        [[0, 0.1, z + 0.5], [0, -0.05, z], [0, h, z - len], 'tail'],
+        [[0, -0.1, z + 0.5], [0, 0.05, z], [0, -h * 0.62, z - len * 0.75], 'tail']
+      ];
+    }
+    function tailFluke(z, w, len) {
+      return [1, -1].map((s) => [[0, 0, z + 0.6], [0, 0, z - 0.15], [s * w, 0, z - len], 'tail']);
+    }
+    function pair(front, back, tip, type) {
+      return [1, -1].map((s) => [front, back, tip].map((p) => [p[0] * s, p[1], p[2]]).concat(type));
+    }
+
+    const SPECIES = {
+      shark: {
+        profile: [
+          [3.6, 0.04, 0.03, 0.03, -0.06], [3.3, 0.34, 0.22, 0.17, -0.04], [2.7, 0.64, 0.48, 0.36, 0],
+          [1.8, 0.82, 0.74, 0.58, 0.02], [0.7, 0.86, 0.86, 0.66, 0.03], [-0.5, 0.68, 0.70, 0.52, 0.01],
+          [-1.7, 0.40, 0.42, 0.32, 0], [-2.7, 0.18, 0.20, 0.17, 0.02], [-3.3, 0.09, 0.13, 0.12, 0.03]
+        ],
+        fins: [
+          [[0, 0.72, 0.9], [0, 0.66, -0.35], [0, 2.05, -0.75], 'dorsal'],
+          [[0, 0.3, -1.8], [0, 0.22, -2.3], [0, 0.66, -2.35], 'dorsal'],
+          [[0, -0.22, -1.85], [0, -0.18, -2.3], [0, -0.55, -2.4], 'belly'],
+          ...pair([0.66, -0.34, 1.35], [0.6, -0.38, 0.35], [2.45, -0.95, -0.25], 'pec'),
+          ...tailVertical(-3.15, 1.85, 1.5)
+        ],
+        swim: 'side', eye: [2.55, 74], mouth: [2.25, 118], teeth: 9, eyeColor: 0x05070a
+      },
+      orca: {
+        profile: [
+          [3.3, 0.08, 0.08, 0.07, -0.08], [3.05, 0.46, 0.42, 0.28, -0.04], [2.5, 0.76, 0.72, 0.50, 0],
+          [1.5, 0.97, 0.94, 0.78, 0], [0.3, 0.96, 0.96, 0.80, 0], [-0.9, 0.70, 0.72, 0.60, 0],
+          [-2.0, 0.34, 0.40, 0.34, 0.02], [-2.9, 0.14, 0.19, 0.17, 0.05], [-3.4, 0.08, 0.09, 0.09, 0.06]
+        ],
+        fins: [
+          [[0, 0.85, 0.75], [0, 0.8, -0.55], [0, 2.65, -0.6], 'dorsal'],
+          ...pair([0.72, -0.46, 1.55], [0.66, -0.52, 0.55], [1.85, -1.15, 0.35], 'pec'),
+          ...tailFluke(-3.25, 1.6, 1.0)
+        ],
+        swim: 'up', eye: [2.4, 98], mouth: [2.15, 112], teeth: 8, eyeColor: 0x05070a
+      },
+      whale: {
+        profile: [
+          [3.7, 0.12, 0.06, 0.12, -0.1], [3.4, 0.68, 0.24, 0.52, -0.08], [2.6, 1.03, 0.46, 0.98, 0],
+          [1.3, 1.14, 0.80, 1.06, 0], [0, 1.02, 0.90, 0.90, 0.02], [-1.3, 0.72, 0.70, 0.58, 0.04],
+          [-2.5, 0.34, 0.38, 0.30, 0.06], [-3.4, 0.14, 0.17, 0.14, 0.08], [-3.8, 0.09, 0.09, 0.08, 0.08]
+        ],
+        fins: [
+          [[0, 0.68, -1.3], [0, 0.55, -1.95], [0, 0.98, -2.05], 'dorsal'],
+          ...pair([0.95, -0.6, 1.3], [0.88, -0.66, 0.55], [3.2, -1.2, -0.7], 'pec'),
+          ...tailFluke(-3.65, 2.1, 1.05)
+        ],
+        swim: 'up', eye: [1.9, 108], mouth: [1.7, 92], teeth: 0, eyeColor: 0x05070a
+      },
+      leviathan: {
+        profile: [
+          [4.6, 0.12, 0.10, 0.10, -0.05], [4.2, 0.48, 0.34, 0.30, 0], [3.3, 0.82, 0.70, 0.52, 0.04],
+          [2.4, 0.56, 0.54, 0.46, 0], [1.0, 0.66, 0.68, 0.56, 0], [-1.0, 0.60, 0.62, 0.50, 0],
+          [-3.0, 0.45, 0.48, 0.38, 0], [-5.0, 0.28, 0.32, 0.24, 0], [-7.0, 0.07, 0.09, 0.08, 0]
+        ],
+        boneZ: [3.0, 1.0, -1.0, -2.8, -4.6, -6.2],
+        fins: [
+          ...[2.3, 1.3, 0.3, -0.7, -1.7, -2.7, -3.7, -4.7].map((z, i) =>
+            [[0, 0.5 - i * 0.04, z + 0.45], [0, 0.45 - i * 0.04, z - 0.4], [0, 1.85 - i * 0.13, z - 0.75], 'dorsal']),
+          ...pair([0.6, 0.1, 2.5], [0.55, -0.2, 1.4], [2.7, 0.55, 0.3], 'pec'),
+          ...pair([0.55, 0.45, 3.0], [0.5, 0.25, 2.75], [1.15, 1.45, 1.7], 'head'),
+          ...tailVertical(-6.8, 1.3, 1.5)
+        ],
+        swim: 'side', amp: 2.0, eye: [3.6, 66], mouth: [3.0, 112], teeth: 12, eyeColor: 0xffc21a
+      }
+    };
+
+    const getBoneZ = (spec) => spec.boneZ || BONE_Z;
+    const BONE_Z = [2.2, 0.8, -0.6, -1.8, -2.8, -3.7];
+
+    function catmull(a, b, c, d, t) {
+      return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+    }
+
+    // Interpolasi profil pada z tertentu (menurun dari moncong ke ekor)
+    function sampleProfile(profile, z) {
+      let i = 0;
+      while (i < profile.length - 2 && z < profile[i + 1][0]) i++;
+      const p1 = profile[i], p2 = profile[i + 1];
+      const p0 = profile[Math.max(0, i - 1)], p3 = profile[Math.min(profile.length - 1, i + 2)];
+      const t = clamp01((p1[0] - z) / (p1[0] - p2[0]));
+      return [1, 2, 3, 4].map((k) => (k < 4 ? Math.max(0.01, catmull(p0[k], p1[k], p2[k], p3[k], t)) : catmull(p0[k], p1[k], p2[k], p3[k], t)));
+    }
+
+    function surfacePoint(spec, z, deg, lift = 1) {
+      const [rx, top, bot, yOff] = sampleProfile(spec.profile, z);
+      const th = deg * Math.PI / 180;
+      const c = Math.cos(th);
+      return new THREE.Vector3(Math.sin(th) * rx * lift, yOff + c * (c >= 0 ? top : bot) * lift, z);
+    }
+
+    function spineSkin(boneZ, z) {
+      const last = boneZ.length - 1;
+      if (z >= boneZ[0]) return [0, 0, 1, 0];
+      for (let i = 0; i < last; i++) {
+        if (z >= boneZ[i + 1]) {
+          const t = (boneZ[i] - z) / (boneZ[i] - boneZ[i + 1]);
+          return [i, i + 1, 1 - t, t];
+        }
+      }
+      return [last, last, 1, 0];
+    }
+
+    function createCreatureGeometry(spec) {
+      const boneZ = getBoneZ(spec);
+      const nose = spec.profile[0][0];
+      const end = spec.profile[spec.profile.length - 1][0];
+      const pos = [], uv = [], skinI = [], skinW = [], index = [];
+
+      const push = (p, u, v, sk) => {
+        pos.push(p.x, p.y, p.z);
+        uv.push(u, v);
+        skinI.push(sk[0], sk[1], 0, 0);
+        skinW.push(sk[2], sk[3], 0, 0);
+        return pos.length / 3 - 1;
+      };
+      const grid = (cols, rows, fn, flip) => {
+        const base = pos.length / 3;
+        for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) fn(i / cols, j / rows);
+        for (let j = 0; j < rows; j++) {
+          for (let i = 0; i < cols; i++) {
+            const a = base + j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1;
+            if (flip) index.push(a, b, c, b, d, c);
+            else index.push(a, c, b, b, c, d);
+          }
+        }
+      };
+
+      // Badan mulus
+      const RADIAL = 36, RINGS = 56;
+      grid(RADIAL, RINGS, (s, t) => {
+        const z = nose + (end - nose) * t;
+        push(surfacePoint(spec, z, s * 360), s, t, spineSkin(boneZ, z));
+      }, false);
+
+      // Sirip melengkung dengan penampang airfoil
+      let pecCount = 0;
+      for (const [front, back, tip, type] of spec.fins) {
+        const F = new THREE.Vector3(...front), B = new THREE.Vector3(...back), T = new THREE.Vector3(...tip);
+        const chord = B.clone().sub(F);
+        const normal = new THREE.Vector3().crossVectors(chord, T.clone().sub(F)).normalize();
+        const lead = F.clone().lerp(T, 0.55).addScaledVector(chord, -0.22);
+        const trail = B.clone().lerp(T, 0.5).addScaledVector(chord, -0.2);
+        const bez = (a, m, b, t) => a.clone().multiplyScalar((1 - t) * (1 - t))
+          .addScaledVector(m, 2 * t * (1 - t)).addScaledVector(b, t * t);
+        const bone = type === 'pec' ? 6 + (front[0] > 0 ? 0 : 1) : -1;
+        const color = type === 'belly' || (type === 'pec' && spec === SPECIES.whale) ? 0.3 : 0.04;
+        const thick = Math.min(0.13, chord.length() * 0.1);
+        if (bone >= 0) pecCount++;
+
+        for (const sign of [1, -1]) {
+          grid(10, 8, (s, t) => {
+            const a = bez(F, lead, T, t), b = bez(B, trail, T, t);
+            const p = a.lerp(b, s);
+            p.addScaledVector(normal, sign * thick * Math.sin(Math.PI * Math.pow(s, 0.7)) * (1 - t * 0.85));
+            const w = Math.min(1, t * 1.6);
+            const sk = bone >= 0 ? [1, bone, 1 - w, w] : spineSkin(boneZ, p.z);
+            push(p, color + s * 0.02, clamp01((nose - p.z) / (nose - end)), sk);
+          }, sign < 0);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinI, 4));
+      geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinW, 4));
+      geo.setIndex(index);
+      geo.computeVertexNormals();
+
+      // Samakan normal di garis sambungan punggung agar tidak ada jahitan
+      const n = geo.attributes.normal;
+      for (let j = 0; j <= RINGS; j++) {
+        const a = j * (RADIAL + 1), b = a + RADIAL;
+        const v = new THREE.Vector3(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize();
+        n.setXYZ(a, v.x, v.y, v.z);
+        n.setXYZ(b, v.x, v.y, v.z);
+      }
+      return geo;
+    }
+
+    const sharedEyeGeo = new THREE.SphereGeometry(0.1, 12, 10);
+    const sharedPupilGeo = new THREE.SphereGeometry(0.05, 8, 8);
+    const sharedToothGeo = new THREE.ConeGeometry(0.04, 0.14, 5);
+    const sharedEyeMat = new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.3, metalness: 0 });
+    const goldEyeMat = new THREE.MeshBasicMaterial({ color: 0xffc21a });
+    const sharedMouthMat = new THREE.MeshStandardMaterial({ color: 0x3a1018, roughness: 0.95 });
+    const sharedToothMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.7 });
+
+    const creatureCache = {};
+    function getCreatureAssets(kind) {
+      if (!creatureCache[kind]) {
+        const spec = SPECIES[kind];
+        const [noseZ, deg] = [spec.profile[0][0] - 0.25, spec.mouth[1]];
+        const mouths = [1, -1].map((side) => {
+          const pts = [];
+          for (let i = 0; i <= 12; i++) {
+            const z = spec.mouth[0] + (noseZ - spec.mouth[0]) * (i / 12);
+            pts.push(surfacePoint(spec, z, side * deg, 1.01));
+          }
+          return { pts, geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.035, 6) };
+        });
+        creatureCache[kind] = { geo: createCreatureGeometry(spec), mouths };
+      }
+      return creatureCache[kind];
+    }
+
+    function createSharkMesh(kind = 'shark') {
+      if (kind === 'kraken') return createKraken();
+      const spec = SPECIES[kind];
+      const boneZ = getBoneZ(spec);
+      const assets = getCreatureAssets(kind);
+      const root = new THREE.Group();
+      const skinMat = baseSharkPBRMat.clone();
+      skinMat.map = SKINS[kind];
+
+      const bones = [new THREE.Bone()];
+      bones[0].position.set(0, 0, boneZ[0]);
+      for (let i = 1; i < boneZ.length; i++) {
+        const b = new THREE.Bone();
+        b.position.set(0, 0, boneZ[i] - boneZ[i - 1]);
+        bones[i - 1].add(b);
+        bones.push(b);
+      }
+      const pecs = spec.fins.filter((f) => f[3] === 'pec');
+      for (const side of [1, -1]) {
+        const root0 = pecs.find((f) => Math.sign(f[0][0]) === side)[0];
+        const b = new THREE.Bone();
+        b.position.set(root0[0], root0[1], root0[2] - boneZ[1]);
+        bones[1].add(b);
+        bones.push(b);
+      }
+
+      const mesh = new THREE.SkinnedMesh(assets.geo, skinMat);
+      mesh.frustumCulled = false;
+      mesh.add(bones[0]);
+      const skeleton = new THREE.Skeleton(bones);
+      mesh.updateMatrixWorld(true);
+      mesh.bind(skeleton);
+      root.add(mesh);
+
+      // Detail kepala menempel pada tulang pertama
+      const onHead = (obj, p) => {
+        obj.position.set(p.x, p.y, p.z - boneZ[0]);
+        bones[0].add(obj);
+      };
+      for (const side of [1, -1]) {
+        const eye = new THREE.Mesh(sharedEyeGeo, spec.eyeColor === 0xffc21a ? goldEyeMat : sharedEyeMat);
+        onHead(eye, surfacePoint(spec, spec.eye[0], side * spec.eye[1], 0.99));
+        if (spec.eyeColor === 0xffc21a) {
+          onHead(new THREE.Mesh(sharedPupilGeo, sharedEyeMat), surfacePoint(spec, spec.eye[0], side * spec.eye[1], 1.12));
+        }
+      }
+      for (const m of assets.mouths) {
+        onHead(new THREE.Mesh(m.geo, sharedMouthMat), new THREE.Vector3());
+        for (let i = 1; i <= spec.teeth; i++) {
+          const p = m.pts[Math.round((i / spec.teeth) * 11)].clone();
+          p.y -= 0.05;
+          const tooth = new THREE.Mesh(sharedToothGeo, sharedToothMat);
+          tooth.rotation.x = Math.PI;
+          onHead(tooth, p);
+        }
+      }
+
+      return { root, bones, skinMat, skeleton, kind };
+    }
+
+    /* ---------- Kraken: monster laut bertentakel ---------- */
+    const TENT_SEG = 22, TENT_SIDES = 8;
+
+    function createKraken() {
+      const root = new THREE.Group();
+      const skinMat = baseSharkPBRMat.clone();
+      skinMat.map = SKINS.kraken;
+      skinMat.skinning = false;
+
+      const head = new THREE.SphereGeometry(1, 36, 28);
+      const hp = head.attributes.position;
+      for (let i = 0; i < hp.count; i++) {
+        const y = hp.getY(i);
+        const taper = y > 0 ? 1 - 0.3 * y * y : 1;
+        hp.setXYZ(i, hp.getX(i) * 1.45 * taper, y * (y > 0 ? 2.3 : 1.0), hp.getZ(i) * 1.25 * taper - Math.max(0, y) * 1.1);
+      }
+      head.computeVertexNormals();
+      root.add(new THREE.Mesh(head, skinMat));
+
+      for (const side of [1, -1]) {
+        const eye = new THREE.Mesh(sharedEyeGeo, goldEyeMat);
+        eye.scale.setScalar(2.8);
+        eye.position.set(side * 0.72, 0.05, 1.02);
+        const pupil = new THREE.Mesh(sharedPupilGeo, sharedEyeMat);
+        pupil.scale.set(1.2, 3.6, 1.2);
+        pupil.position.set(side * 0.75, 0.05, 1.3);
+        root.add(eye, pupil);
+      }
+
+      const tentacles = [];
+      for (let k = 0; k < 8; k++) {
+        const geo = new THREE.BufferGeometry();
+        const count = (TENT_SEG + 1) * (TENT_SIDES + 1);
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+        const uv = [], index = [];
+        for (let i = 0; i <= TENT_SEG; i++) {
+          for (let j = 0; j <= TENT_SIDES; j++) uv.push(j / TENT_SIDES, i / TENT_SEG);
+        }
+        for (let i = 0; i < TENT_SEG; i++) {
+          for (let j = 0; j < TENT_SIDES; j++) {
+            const a = i * (TENT_SIDES + 1) + j, b = a + TENT_SIDES + 1;
+            index.push(a, a + 1, b, a + 1, b + 1, b);
+          }
+        }
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(index);
+        const mesh = new THREE.Mesh(geo, skinMat);
+        mesh.frustumCulled = false;
+        root.add(mesh);
+        tentacles.push({ geo, angle: (k + 0.5) / 8 * Math.PI * 2, len: k % 4 === 1 ? 6.2 : 4.6 });
+      }
+
+      const creature = {
+        root, bones: [], skinMat, kind: 'kraken', tentacles,
+        dispose: () => { head.dispose(); tentacles.forEach((t) => t.geo.dispose()); }
+      };
+      updateKraken(creature, 0);
+      return creature;
+    }
+
+    const _tc = new THREE.Vector3(), _tn = new THREE.Vector3(), _tb = new THREE.Vector3(), _td = new THREE.Vector3();
+
+    function updateKraken(k, t) {
+      for (const [n, ten] of k.tentacles.entries()) {
+        const cx = Math.cos(ten.angle), cy = Math.sin(ten.angle);
+        const at = (s, out) => {
+          const wave = Math.sin(t * 2.4 - s * 5 + n * 1.7) * s;
+          const reach = 0.7 + ten.len * 0.55 * Math.sin(s * 2.1) + wave * 0.45;
+          return out.set(
+            cx * reach - cy * wave * 0.7,
+            cy * reach * 0.75 - 0.5 - s * s * 1.2 + cx * wave * 0.7,
+            0.3 + ten.len * 0.5 * s - Math.sin(s * Math.PI) * 0.4
+          );
+        };
+        const arr = ten.geo.attributes.position.array;
+        let o = 0;
+        for (let i = 0; i <= TENT_SEG; i++) {
+          const s = i / TENT_SEG;
+          at(s, _tc);
+          at(s + 0.02, _td).sub(_tc).normalize();
+          _tn.set(-cy, cx, 0).addScaledVector(_td, -_td.dot(_tn)).normalize();
+          _tb.crossVectors(_td, _tn);
+          const r = 0.36 * (1 - s) + 0.03;
+          for (let j = 0; j <= TENT_SIDES; j++) {
+            const a = j / TENT_SIDES * Math.PI * 2;
+            const ca = Math.cos(a) * r, sa = Math.sin(a) * r;
+            arr[o++] = _tc.x + _tn.x * ca + _tb.x * sa;
+            arr[o++] = _tc.y + _tn.y * ca + _tb.y * sa;
+            arr[o++] = _tc.z + _tn.z * ca + _tb.z * sa;
+          }
+        }
+        ten.geo.attributes.position.needsUpdate = true;
+        ten.geo.computeVertexNormals();
+      }
+    }
+
+    const SPINE_AMP = [0.02, 0.05, 0.09, 0.15, 0.22, 0.28];
+    function updateSharkSkeleton(shark, t, speedFactor = 1.0) {
+      if (shark.kind === 'kraken') {
+        updateKraken(shark, t + shark.phase);
+        return;
+      }
+      const spec = SPECIES[shark.kind];
+      const slow = shark.kind === 'whale' ? 0.3 : 1;
+      const phase = t * (5.2 + speedFactor * 1.4) * slow + shark.phase;
+      const axis = spec.swim === 'up' ? 'x' : 'y';
+      const amp = (spec.amp || 1) * (spec.swim === 'up' ? 0.6 : 1);
+      for (let i = 0; i < 6; i++) {
+        shark.bones[i].rotation[axis] = Math.sin(phase - i * 0.62) * SPINE_AMP[i] * amp;
+      }
+      const pecFlap = Math.sin(t * 2.5 * slow + shark.phase) * 0.12;
+      shark.bones[6].rotation.z = pecFlap;
+      shark.bones[7].rotation.z = -pecFlap;
+    }
+
+    /* Jenis bos bergantian */
+    const BOSS_TYPES = [
+      { kind: 'shark', name: 'Megalodon', scale: 2.6, nose: 3.6, top: 2.3 },
+      { kind: 'leviathan', name: 'Leviathan', scale: 2.0, nose: 4.6, top: 2.0 },
+      { kind: 'kraken', name: 'Kraken', scale: 1.7, nose: 3.4, top: 3.0 }
+    ];
+
+    /* =====================================================================
+     * 9. MULTI-SPECIES FISH SCHOOLS (CRAIG REYNOLDS BOIDS) + MANTA RAYS
+     * ===================================================================== */
+    function createFishGeometry(bodyLen = 1.05, bodyH = 0.28, bodyW = 0.15, tailSpan = 0.34) {
+      const pos = [];
+      const uvs = [];
+      const pushTri = (a, b, c) => {
+        pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+        uvs.push(a[3], a[4], b[3], b[4], c[3], c[4]);
+      };
+
+      const nose  = [0, 0,  bodyLen * 0.52, 0.5, 0.0];
+      const tailJ = [0, 0, -bodyLen * 0.36, 0.5, 0.72];
+      const top   = [0,  bodyH, bodyLen * 0.08, 0.0, 0.38];
+      const bot   = [0, -bodyH * 0.85, bodyLen * 0.08, 1.0, 0.38];
+      const left  = [ bodyW, 0, bodyLen * 0.08, 0.25, 0.38];
+      const right = [-bodyW, 0, bodyLen * 0.08, 0.75, 0.38];
+
+      pushTri(nose, left, top);
+      pushTri(nose, bot, left);
+      pushTri(nose, top, right);
+      pushTri(nose, right, bot);
+
+      pushTri(top, left, tailJ);
+      pushTri(left, bot, tailJ);
+      pushTri(right, top, tailJ);
+      pushTri(bot, right, tailJ);
+
+      const dFront = [0, bodyH * 0.92, bodyLen * 0.12, 0.05, 0.35];
+      const dTip   = [0, bodyH * 1.65, -bodyLen * 0.16, 0.02, 0.55];
+      const dBack  = [0, bodyH * 0.22, -bodyLen * 0.28, 0.05, 0.65];
+      pushTri(dFront, dTip, dBack);
+      pushTri(dFront, dBack, dTip);
+
+      const tTop = [0,  tailSpan, -bodyLen * 0.72, 0.5, 1.0];
+      const tMid = [0,  0,        -bodyLen * 0.52, 0.5, 0.88];
+      const tBot = [0, -tailSpan, -bodyLen * 0.72, 0.5, 1.0];
+      pushTri(tailJ, tTop, tMid);
+      pushTri(tailJ, tMid, tTop);
+      pushTri(tailJ, tMid, tBot);
+      pushTri(tailJ, tBot, tMid);
+
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.computeVertexNormals();
+      return g;
+    }
+
+    function createInstancedFishMaterial(dorsalColor, bellyColor, accentColor) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uSunDir: { value: SUN_DIR },
+          uFogColor: { value: new THREE.Color(FOG_COLOR_HEX) },
+          uFogDensity: { value: FOG_DENSITY },
+          uDorsal: { value: new THREE.Color(dorsalColor) },
+          uBelly: { value: new THREE.Color(bellyColor) },
+          uAccent: { value: new THREE.Color(accentColor) }
+        },
+        vertexShader: `
+          attribute float aPhase;
+          uniform float uTime;
+          varying vec2 vUv;
+          varying vec3 vWorldNormal;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec3 p = position;
+            float tailFlex = clamp((0.25 - p.z) * 1.15, 0.0, 1.2);
+            p.x += sin(uTime * 11.5 + aPhase - p.z * 5.2) * 0.14 * tailFlex * tailFlex;
+
+            vec4 instPos = instanceMatrix * vec4(p, 1.0);
+            vec4 wp = modelMatrix * instPos;
+            vWorldPos = wp.xyz;
+            vWorldNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uSunDir;
+          uniform vec3 uFogColor;
+          uniform float uFogDensity;
+          uniform vec3 uDorsal;
+          uniform vec3 uBelly;
+          uniform vec3 uAccent;
+          varying vec2 vUv;
+          varying vec3 vWorldNormal;
+          varying vec3 vWorldPos;
+          void main() {
+            vec3 N = normalize(vWorldNormal);
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            float counter = smoothstep(0.0, 1.0, abs(vUv.x - 0.5) * 2.0);
+            vec3 base = mix(uDorsal, uBelly, counter);
+            float tailGlow = smoothstep(0.62, 0.95, vUv.y);
+            base = mix(base, uAccent, tailGlow * 0.85);
+
+            float diff = max(dot(N, uSunDir), 0.0);
+            float fres = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+            vec3 col = base * (0.42 + 0.88 * diff) + uAccent * fres * 0.45;
+
+            float dist = length(cameraPosition - vWorldPos);
+            float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+            col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+    }
+
+    class BoidSchool {
+      constructor({ maxCount, initialCount, geo, mat, maxSpeed, minSpeed, neighborDist, sepDist, homeCenter }) {
+        this.maxCount = maxCount;
+        this.activeCount = Math.min(maxCount, initialCount);
+        this.maxSpeed = maxSpeed;
+        this.minSpeed = minSpeed;
+        this.neighborDist = neighborDist;
+        this.sepDist = sepDist;
+        this.homeCenter = homeCenter.clone();
+
+        this.mesh = new THREE.InstancedMesh(geo, mat, maxCount);
+        this.mesh.count = this.activeCount;
+        this.mesh.frustumCulled = false;
+
+        const phases = new Float32Array(maxCount);
+        this.boids = [];
+        for (let i = 0; i < maxCount; i++) {
+          const pos = new THREE.Vector3(
+            homeCenter.x + (Math.random() - 0.5) * 14,
+            homeCenter.y + (Math.random() - 0.5) * 7,
+            homeCenter.z + (Math.random() - 0.5) * 20
+          );
+          const vel = new THREE.Vector3(
+            (Math.random() - 0.5) * maxSpeed,
+            (Math.random() - 0.5) * maxSpeed * 0.3,
+            (Math.random() - 0.5) * maxSpeed
+          );
+          if (vel.lengthSq() < 0.01) vel.set(1, 0, 0);
+          vel.setLength((minSpeed + maxSpeed) * 0.5);
+          phases[i] = Math.random() * Math.PI * 2;
+          this.boids.push({
+            pos,
+            vel,
+            acc: new THREE.Vector3(),
+            scale: 0.78 + Math.random() * 0.42
+          });
+        }
+        geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+        scene.add(this.mesh);
+
+        this._dummy = new THREE.Object3D();
+        this._tmp = new THREE.Vector3();
+        this._sep = new THREE.Vector3();
+        this._ali = new THREE.Vector3();
+        this._coh = new THREE.Vector3();
+        this._lookTarget = new THREE.Vector3();
+        this.syncMatrices();
+      }
+
+      setActiveCount(n) {
+        this.activeCount = Math.max(0, Math.min(this.maxCount, n));
+        this.mesh.count = this.activeCount;
+        this.syncMatrices();
+      }
+
+      syncMatrices() {
+        for (let i = 0; i < this.activeCount; i++) {
+          const b = this.boids[i];
+          this._dummy.position.copy(b.pos);
+          this._lookTarget.copy(b.pos).add(b.vel);
+          this._dummy.lookAt(this._lookTarget);
+          this._dummy.scale.setScalar(b.scale);
+          this._dummy.updateMatrix();
+          this.mesh.setMatrixAt(i, this._dummy.matrix);
+        }
+        this.mesh.instanceMatrix.needsUpdate = true;
+      }
+
+      update(dt, predators) {
+        const ndSq = this.neighborDist * this.neighborDist;
+        const sdSq = this.sepDist * this.sepDist;
+        const count = this.activeCount;
+
+        for (let i = 0; i < count; i++) {
+          const b = this.boids[i];
+          b.acc.set(0, 0, 0);
+
+          this._sep.set(0, 0, 0);
+          this._ali.set(0, 0, 0);
+          this._coh.set(0, 0, 0);
+          let sepCount = 0;
+          let neighCount = 0;
+
+          for (let j = 0; j < count; j++) {
+            if (i === j) continue;
+            const o = this.boids[j];
+            const dSq = b.pos.distanceToSquared(o.pos);
+            if (dSq < ndSq) {
+              this._ali.add(o.vel);
+              this._coh.add(o.pos);
+              neighCount++;
+              if (dSq < sdSq && dSq > 0.0001) {
+                this._tmp.subVectors(b.pos, o.pos).divideScalar(Math.sqrt(dSq));
+                this._sep.add(this._tmp);
+                sepCount++;
+              }
+            }
+          }
+
+          if (sepCount > 0) {
+            this._sep.divideScalar(sepCount).setLength(this.maxSpeed).sub(b.vel);
+            b.acc.addScaledVector(this._sep, 2.35);
+          }
+          if (neighCount > 0) {
+            this._ali.divideScalar(neighCount).setLength(this.maxSpeed).sub(b.vel);
+            b.acc.addScaledVector(this._ali, 1.35);
+            this._coh.divideScalar(neighCount).sub(b.pos).setLength(this.maxSpeed).sub(b.vel);
+            b.acc.addScaledVector(this._coh, 0.95);
+          }
+
+          for (let p = 0; p < predators.length; p++) {
+            const pPos = predators[p].root.position;
+            const d = b.pos.distanceTo(pPos);
+            if (d < 13.5 && d > 0.05) {
+              this._tmp.subVectors(b.pos, pPos).normalize();
+              const flee = (13.5 - d) / 13.5;
+              b.acc.addScaledVector(this._tmp, flee * 28.0);
+            }
+          }
+
+          if (b.pos.x < -24) b.acc.x += (-24 - b.pos.x) * 2.2;
+          if (b.pos.x >  24) b.acc.x -= (b.pos.x - 24) * 2.2;
+          if (b.pos.y < -6.5) b.acc.y += (-6.5 - b.pos.y) * 2.8;
+          if (b.pos.y >  14.5) b.acc.y -= (b.pos.y - 14.5) * 2.5;
+          if (b.pos.z < -78) b.acc.z += (-78 - b.pos.z) * 1.8;
+          if (b.pos.z >  -6) b.acc.z -= (b.pos.z + 6) * 2.2;
+
+          if (b.pos.z > -18 && Math.abs(b.pos.x) < 4.5 && Math.abs(b.pos.y - 1.5) < 4.0) {
+            b.acc.x += (b.pos.x >= 0 ? 1 : -1) * 6.5;
+          }
+
+          this._tmp.subVectors(this.homeCenter, b.pos);
+          if (this._tmp.length() > 26) {
+            b.acc.addScaledVector(this._tmp.normalize(), 1.6);
+          }
+
+          b.vel.addScaledVector(b.acc, dt);
+          const spd = b.vel.length();
+          if (spd > this.maxSpeed) b.vel.setLength(this.maxSpeed);
+          else if (spd < this.minSpeed) b.vel.setLength(this.minSpeed);
+          b.pos.addScaledVector(b.vel, dt);
+
+          this._dummy.position.copy(b.pos);
+          this._lookTarget.copy(b.pos).add(b.vel);
+          this._dummy.lookAt(this._lookTarget);
+          this._dummy.scale.setScalar(b.scale);
+          this._dummy.updateMatrix();
+          this.mesh.setMatrixAt(i, this._dummy.matrix);
+        }
+        this.mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+
+    const fusilierMat = createInstancedFishMaterial('#0284c7', '#e0f2fe', '#facc15');
+    const anthiasMat  = createInstancedFishMaterial('#ea580c', '#fef3c7', '#fb7185');
+
+    const fusilierSchool = new BoidSchool({
+      maxCount: 42,
+      initialCount: 24,
+      geo: createFishGeometry(1.15, 0.28, 0.16, 0.34),
+      mat: fusilierMat,
+      maxSpeed: 8.4,
+      minSpeed: 4.2,
+      neighborDist: 7.5,
+      sepDist: 2.3,
+      homeCenter: new THREE.Vector3(-9, 3.5, -36)
+    });
+
+    const anthiasSchool = new BoidSchool({
+      maxCount: 32,
+      initialCount: 16,
+      geo: createFishGeometry(0.88, 0.24, 0.14, 0.28),
+      mat: anthiasMat,
+      maxSpeed: 7.2,
+      minSpeed: 3.4,
+      neighborDist: 6.2,
+      sepDist: 1.9,
+      homeCenter: new THREE.Vector3(11, 2.0, -28)
+    });
+
+    const boidSchools = [fusilierSchool, anthiasSchool];
+
+    function createMantaRay() {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: 0x1b4461,
+        roughness: 0.85,
+        metalness: 0.0,
+        reflectivity: 0.2,
+        envMapIntensity: 0.55,
+        side: THREE.DoubleSide
+      });
+
+      const bodyGeo = new THREE.ConeGeometry(1.15, 2.6, 4);
+      bodyGeo.rotateX(Math.PI / 2);
+      bodyGeo.scale(1.0, 0.16, 1.0);
+      group.add(new THREE.Mesh(bodyGeo, mat));
+
+      const wingGeo = new THREE.BufferGeometry();
+      wingGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+        0, 0, 1.05,   3.4, 0, -0.25,  0, 0, -1.05
+      ], 3));
+      wingGeo.computeVertexNormals();
+
+      const leftWing = new THREE.Group();
+      leftWing.add(new THREE.Mesh(wingGeo, mat));
+      group.add(leftWing);
+
+      const rightWing = new THREE.Group();
+      const rMesh = new THREE.Mesh(wingGeo, mat);
+      rMesh.scale.x = -1;
+      rightWing.add(rMesh);
+      group.add(rightWing);
+
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.06, 3.6, 6), mat);
+      tail.rotation.x = Math.PI / 2;
+      tail.position.set(0, -0.02, -2.55);
+      group.add(tail);
+
+      return {
+        group,
+        mat,
+        leftWing,
+        rightWing,
+        phase: Math.random() * Math.PI * 2,
+        radiusX: 16 + Math.random() * 14,
+        baseZ: -38 - Math.random() * 34,
+        baseY: 11.5 + Math.random() * 5.5,
+        speed: 0.16 + Math.random() * 0.12
+      };
+    }
+
+    const mantaRays = [createMantaRay(), createMantaRay(), createMantaRay()];
+    mantaRays.forEach((m) => scene.add(m.group));
+
+    // Paus: raksasa damai yang melintas di latar belakang
+    const whales = [0, 1].map((i) => {
+      const w = createSharkMesh('whale');
+      w.phase = i * 3.3;
+      w.dir = i === 0 ? 1 : -1;
+      w.root.scale.setScalar(2.3 - i * 0.4);
+      w.root.position.set(i === 0 ? -20 : 34, 9 + i * 5, -52 - i * 26);
+      w.root.rotation.y = w.dir * Math.PI / 2;
+      scene.add(w.root);
+      return w;
+    });
+
+    /* =====================================================================
+     * 10. EFFECTS: LASERS, SHOCKWAVES, BUBBLE BURSTS & POPUPS
+     * ===================================================================== */
+    const lasers = [];
+    const shockwaves = [];
+    const bursts = [];
+
+    function spawnLaserBeam(targetPos) {
+      const startPos = new THREE.Vector3();
+      barrelTip.getWorldPosition(startPos);
+
+      const dir = new THREE.Vector3().subVectors(targetPos, startPos);
+      const dist = dir.length();
+      const geo = new THREE.CylinderGeometry(0.11, 0.15, dist, 8);
+      geo.rotateX(Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        transparent: true,
+        opacity: 0.96,
+        blending: THREE.AdditiveBlending
+      });
+      const beam = new THREE.Mesh(geo, mat);
+      beam.position.copy(startPos).addScaledVector(dir, 0.5);
+      beam.lookAt(targetPos);
+      scene.add(beam);
+
+      lasers.push({ mesh: beam, life: 0.22, maxLife: 0.22 });
+
+      flashLight.position.copy(targetPos);
+      flashLightIntensity = 9.0;
+      pomFloorMat.uniforms.uFlashPos.value.copy(targetPos);
+      triplanarRockMat.uniforms.uFlashPos.value.copy(targetPos);
+    }
+
+    function spawnShockwave(pos) {
+      const geo = new THREE.RingGeometry(0.35, 0.72, 24);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x34d399,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending
+      });
+      const ring = new THREE.Mesh(geo, mat);
+      ring.position.copy(pos);
+      ring.lookAt(camera.position);
+      scene.add(ring);
+      shockwaves.push({ mesh: ring, life: 0.45, maxLife: 0.45 });
+    }
+
+    function spawnBurstParticles(pos) {
+      const count = QUALITY_PRESETS[currentQuality].burstCount;
+      const geo = new THREE.BufferGeometry();
+      const positions = new Float32Array(count * 3);
+      const velocities = [];
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = pos.x;
+        positions[i * 3 + 1] = pos.y;
+        positions[i * 3 + 2] = pos.z;
+        velocities.push(
+          new THREE.Vector3(
+            (Math.random() - 0.5) * 18,
+            (Math.random() - 0.5) * 18,
+            (Math.random() - 0.5) * 14
+          )
+        );
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const mat = new THREE.PointsMaterial({
+        color: 0x67e8f9,
+        size: 0.65,
+        transparent: true,
+        opacity: 1,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const points = new THREE.Points(geo, mat);
+      scene.add(points);
+      bursts.push({ points, velocities, life: 0.65, maxLife: 0.65 });
+    }
+
+    function spawnScorePopup(worldPos, text = '+10') {
+      const v = worldPos.clone().project(camera);
+      if (v.z > 1) return;
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      const el = document.createElement('div');
+      el.className = 'score-popup';
+      el.textContent = text;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      fxLayer.appendChild(el);
+      setTimeout(() => el.remove(), 920);
+    }
+
+    /* =====================================================================
+     * 11. GAME STATE, QUALITY PRESET ENGINE & EVENT HANDLERS
+     * ===================================================================== */
+    const hudScore = document.getElementById('hud-score');
+    const hudHighScore = document.getElementById('hud-highscore');
+    const hudHearts = document.getElementById('hud-hearts');
+    const hudLevelPill = document.getElementById('hud-level-pill');
+    const hudComboPill = document.getElementById('hud-combo-pill');
+    const hudFpsPill = document.getElementById('hud-fps-pill');
+    const hudQualityLabel = document.getElementById('hud-quality-label');
+    const btnQuality = document.getElementById('btn-quality');
+    const startQualityBadge = document.getElementById('start-quality-badge');
+    const startQualityDesc = document.getElementById('start-quality-desc');
+    const pauseQualityDesc = document.getElementById('pause-quality-desc');
+    const qualityButtons = document.querySelectorAll('.quality-btn[data-quality]');
+    const startHighScore = document.getElementById('start-highscore');
+    const typeDataEl = document.getElementById('typeData');
+    const inputBox = document.getElementById('inputBox');
+    const toggleAutoShoot = document.getElementById('toggle-autoshoot');
+    const typingDock = document.getElementById('typing-dock');
+    const startOverlay = document.getElementById('start-overlay');
+    const pauseOverlay = document.getElementById('pause-overlay');
+    const gameOverOverlay = document.getElementById('gameover-overlay');
+    const damageVignette = document.getElementById('damage-vignette');
+    const btnPause = document.getElementById('btn-pause');
+
+    const savedQuality = localStorage.getItem(QUALITY_KEY);
+    let currentQuality = QUALITY_PRESETS[savedQuality] ? savedQuality : 'medium';
+
+    let state = 'menu';
+    let sharks = [];
+    let bgSharks = [];
+    let score = 0;
+    let highScore = parseInt(localStorage.getItem(HIGHSCORE_KEY), 10) || 0;
+    let nyawa = 5;
+    let combo = 0;
+    let maxCombo = 0;
+    let destroyed = 0;
+    let attempts = 0;
+    let hits = 0;
+    let playTimeSec = 0;
+    let currentLevelVal = 2;
+    let spawnTimer = 0;
+    let shakeIntensity = 0;
+    let flashTimeoutId = null;
+    let recordAtStart = 0;
+    let typedChars = 0;
+    let elapsedTotal = 0;
+    let lastTime = performance.now();
+    let syntaxHits = {};
+
+    let fpsFrames = 0;
+    let fpsAccum = 0;
+
+    hudHighScore.textContent = highScore;
+    startHighScore.textContent = highScore;
+
+    function applyQualityPreset(presetId, force = false) {
+      const p = QUALITY_PRESETS[presetId] || QUALITY_PRESETS.medium;
+      const prevEnvEnabled = Boolean(scene.environment);
+      const prevClearcoatEnabled = baseSharkPBRMat.clearcoat > 0;
+      const nextEnvEnabled = p.useEnvMap;
+      const nextClearcoatEnabled = p.clearcoat > 0;
+      const recompilePBR = force || (prevEnvEnabled !== nextEnvEnabled) || (prevClearcoatEnabled !== nextClearcoatEnabled);
+
+      currentQuality = p.id;
+      localStorage.setItem(QUALITY_KEY, p.id);
+
+      // 1. Body class controls CSS glassmorphism blur
+      document.body.classList.remove('quality-low', 'quality-medium', 'quality-ultra');
+      document.body.classList.add(`quality-${p.id}`);
+
+      // 2. Renderer pixel ratio & canvas resize
+      renderer.setPixelRatio(p.pixelRatio());
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      // 3. Texture anisotropy
+      const effAniso = Math.min(p.anisotropy, maxDeviceAniso);
+      [...Object.values(SKINS), sandTex.albedoTex, rockTex.albedoTex].forEach((tex) => {
+        if (tex.anisotropy !== effAniso) {
+          tex.anisotropy = effAniso;
+          tex.needsUpdate = true;
+        }
+      });
+
+      // 4. Environment map & light balancing
+      scene.environment = p.useEnvMap ? underwaterEnvTex : null;
+      hemiLight.intensity = p.hemiIntensity;
+      sunLight.intensity = p.sunIntensity;
+
+      // 5. POM seafloor & caustics uniforms
+      pomFloorMat.uniforms.uPomEnabled.value = p.pomEnabled;
+      pomFloorMat.uniforms.uPomLayersMin.value = p.pomLayersMin;
+      pomFloorMat.uniforms.uPomLayersMax.value = p.pomLayersMax;
+      pomFloorMat.uniforms.uPomSelfShadow.value = p.pomSelfShadow;
+      pomFloorMat.uniforms.uDepthScale.value = p.pomDepthScale;
+      pomFloorMat.uniforms.uCausticsMode.value = p.causticsMode;
+
+      // 6. Triplanar rocks & ocean surface uniforms
+      triplanarRockMat.uniforms.uTriplanarNormal.value = p.triplanarNormal;
+      triplanarRockMat.uniforms.uCausticsMode.value = p.causticsMode;
+      surfaceMat.uniforms.uCausticsMode.value = p.causticsMode;
+
+      // 7. Volumetric god rays & bubble draw range
+      for (let i = 0; i < godRays.length; i++) {
+        godRays[i].visible = i < p.godRaysCount;
+      }
+      activeBubbleCount = p.bubblesCount;
+      bubbleGeo.setDrawRange(0, activeBubbleCount);
+
+      // 8. Boids active instance count & manta rays visibility
+      fusilierSchool.setActiveCount(p.fusilierCount);
+      anthiasSchool.setActiveCount(p.anthiasCount);
+      for (let i = 0; i < mantaRays.length; i++) {
+        const m = mantaRays[i];
+        m.group.visible = i < p.mantaCount;
+        m.mat.clearcoat = p.clearcoat;
+        m.mat.envMapIntensity = p.envMapIntensity;
+        if (recompilePBR) m.mat.needsUpdate = true;
+      }
+
+      // 9. Shark PBR base + active shark materials
+      baseSharkPBRMat.clearcoat = p.clearcoat;
+      baseSharkPBRMat.clearcoatRoughness = p.clearcoatRoughness;
+      baseSharkPBRMat.envMapIntensity = p.envMapIntensity;
+      baseSharkPBRMat.normalScale.set(p.normalScale, p.normalScale);
+      if (recompilePBR) baseSharkPBRMat.needsUpdate = true;
+
+      const allSharks = bgSharks.concat(sharks, whales);
+      for (const s of allSharks) {
+        s.skinMat.clearcoat = p.clearcoat;
+        s.skinMat.clearcoatRoughness = p.clearcoatRoughness;
+        s.skinMat.envMapIntensity = p.envMapIntensity;
+        s.skinMat.normalScale.set(p.normalScale, p.normalScale);
+        if (recompilePBR) s.skinMat.needsUpdate = true;
+      }
+
+      // 10. Cockpit turret metallic tuning (prevents dark metal when envMap is off on Low)
+      turretBaseMat.metalness = p.turretMetalness;
+      turretBaseMat.roughness = p.turretRoughness;
+      barrelMat.metalness = p.turretMetalness;
+      barrelMat.roughness = p.turretRoughness;
+      if (recompilePBR) {
+        turretBaseMat.needsUpdate = true;
+        barrelMat.needsUpdate = true;
+        sharedEyeMat.needsUpdate = true;
+        goldEyeMat.needsUpdate = true;
+        sharedMouthMat.needsUpdate = true;
+        sharedToothMat.needsUpdate = true;
+      }
+
+      // 11. Sync HUD, Start & Pause UI controls
+      hudQualityLabel.textContent = p.shortLabel;
+      btnQuality.classList.remove('text-amber-300', 'text-cyan-300', 'text-emerald-300');
+      btnQuality.classList.add(p.hudTextClass);
+
+      startQualityBadge.textContent = p.label;
+      startQualityBadge.classList.remove('text-amber-300', 'text-cyan-200', 'text-emerald-300');
+      startQualityBadge.classList.add(p.id === 'low' ? 'text-amber-300' : p.id === 'ultra' ? 'text-emerald-300' : 'text-cyan-200');
+      startQualityDesc.textContent = p.desc;
+      pauseQualityDesc.textContent = p.desc;
+
+      qualityButtons.forEach((btn) => {
+        btn.classList.remove('active-low', 'active-medium', 'active-ultra');
+        if (btn.dataset.quality === p.id) {
+          btn.classList.add(`active-${p.id}`);
+        }
+      });
+    }
+
+    function renderHearts() {
+      hudHearts.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const span = document.createElement('span');
+        span.className = i < nyawa ? 'heart-alive text-base' : 'heart-lost text-base';
+        span.innerHTML = '&#10084;';
+        hudHearts.appendChild(span);
+      }
+    }
+    renderHearts();
+
+    function flashInput(type) {
+      if (flashTimeoutId) {
+        clearTimeout(flashTimeoutId);
+        flashTimeoutId = null;
+      }
+      inputBox.classList.remove('flash-success', 'flash-error');
+      void inputBox.offsetWidth;
+      inputBox.classList.add(type === 'success' ? 'flash-success' : 'flash-error');
+      flashTimeoutId = setTimeout(() => {
+        inputBox.classList.remove('flash-success', 'flash-error');
+        flashTimeoutId = null;
+      }, 420);
+    }
+
+    function triggerDamageEffect() {
+      shakeIntensity = Math.max(shakeIntensity, 0.55);
+      damageVignette.classList.add('active');
+      setTimeout(() => damageVignette.classList.remove('active'), 260);
+    }
+
+    function disposeSharkInstance(s) {
+      scene.remove(s.root);
+      if (s.skinMat) s.skinMat.dispose();
+      if (s.skeleton) s.skeleton.dispose();
+      if (s.dispose) s.dispose();
+      if (s.labelEl && s.labelEl.parentNode) s.labelEl.remove();
+    }
+
+    function initBgSharks() {
+      clearBgSharks();
+      for (let i = 0; i < 4; i++) {
+        const s = createSharkMesh();
+        s.root.position.set(
+          (i % 2 === 0 ? -1 : 1) * (9 + Math.random() * 12),
+          -1.5 + Math.random() * 7.5,
+          -22 - i * 19
+        );
+        s.root.scale.setScalar(0.95 + Math.random() * 0.28);
+        scene.add(s.root);
+        bgSharks.push({
+          ...s,
+          speed: 4.5 + Math.random() * 2.8,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function clearBgSharks() {
+      for (const s of bgSharks) disposeSharkInstance(s);
+      bgSharks = [];
+    }
+
+    function clearGameplaySharks() {
+      for (const s of sharks) disposeSharkInstance(s);
+      sharks = [];
+    }
+
+    function pickSyntax() {
+      const activeTexts = new Set(sharks.map((s) => s.text));
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const candidate = SYNTACS[Math.floor(Math.random() * SYNTACS.length)];
+        if (!activeTexts.has(candidate)) return candidate;
+      }
+      return SYNTACS[Math.floor(Math.random() * SYNTACS.length)];
+    }
+
+    function spawnShark() {
+      const cfg = LEVEL_CONFIG[currentLevelVal] || LEVEL_CONFIG[2];
+      if (sharks.length >= cfg.maxSharks) return;
+
+      const kind = Math.random() < 0.3 ? 'orca' : 'shark';
+      const meshParts = createSharkMesh(kind);
+      let x = LANE_X[Math.floor(Math.random() * LANE_X.length)];
+      let y = LANE_Y[Math.floor(Math.random() * LANE_Y.length)];
+      const farSharks = sharks.filter((s) => s.root.position.z < SPAWN_Z + 28);
+      for (let t = 0; t < 8; t++) {
+        const tx = LANE_X[Math.floor(Math.random() * LANE_X.length)];
+        const ty = LANE_Y[Math.floor(Math.random() * LANE_Y.length)];
+        const tooClose = farSharks.some((s) => Math.hypot(s.baseX - tx, s.baseY - ty) < 5.2);
+        if (!tooClose) {
+          x = tx;
+          y = ty;
+          break;
+        }
+      }
+
+      meshParts.root.position.set(x, y, SPAWN_Z);
+      scene.add(meshParts.root);
+
+      const text = pickSyntax();
+      const labelEl = document.createElement('div');
+      labelEl.className = 'shark-label';
+      labelEl.textContent = text;
+      labelsLayer.appendChild(labelEl);
+
+      sharks.push({
+        ...meshParts,
+        text,
+        labelEl,
+        baseX: x,
+        baseY: y,
+        phase: Math.random() * Math.PI * 2,
+        speed: cfg.speed * (0.92 + Math.random() * 0.16) * (kind === 'orca' ? 1.08 : 1)
+      });
+
+      sound.playSonarPing();
+    }
+
+    /* =====================================================================
+     * BOSS LEVEL
+     * ===================================================================== */
+    const bossBar = document.getElementById('boss-bar');
+    const bossBanner = document.getElementById('boss-banner');
+    let boss = null;
+    let bossPending = false;
+    let bossCount = 0;
+    let killsSinceBoss = 0;
+    let bannerTimer = 0;
+
+    function showBanner(text, seconds = 2.2) {
+      bossBanner.textContent = text;
+      bossBanner.classList.remove('hidden');
+      bannerTimer = seconds;
+    }
+
+    function resetBossState() {
+      boss = null;
+      bossPending = false;
+      bossCount = 0;
+      killsSinceBoss = 0;
+      bannerTimer = 0;
+      bossBar.classList.add('hidden');
+      bossBanner.classList.add('hidden');
+    }
+
+    function pickBossSyntax(previous) {
+      const options = BOSS_SYNTAX.filter((t) => t !== previous);
+      return options[Math.floor(Math.random() * options.length)];
+    }
+
+    // Waktu sampai bos menggigit = 4 detik + panjang sintaks / kecepatan ketik
+    function setBossSpeed() {
+      const cps = (BOSS_CPS[currentLevelVal] || BOSS_CPS[2]) * Math.pow(1.08, bossCount - 1) * (boss.enraged ? 1.2 : 1);
+      const seconds = 4 + boss.text.length / cps;
+      boss.speed = (boss.reachZ - boss.root.position.z) / seconds;
+    }
+
+    function updateBossBar() {
+      if (!boss) return;
+      document.getElementById('boss-name').textContent = `${boss.name} Mk.${bossCount}${boss.enraged ? ' • MENGAMUK' : ''}`;
+      document.getElementById('boss-hp-text').textContent = `HP ${boss.hp}/${boss.maxHp}`;
+      document.getElementById('boss-hp-fill').style.width = `${(boss.hp / boss.maxHp) * 100}%`;
+    }
+
+    function spawnBoss() {
+      bossPending = false;
+      bossCount += 1;
+
+      const type = BOSS_TYPES[(bossCount - 1) % BOSS_TYPES.length];
+      const meshParts = createSharkMesh(type.kind);
+      meshParts.root.position.set(0, 1.5, BOSS_START_Z);
+      meshParts.root.scale.setScalar(type.scale);
+      if (type.kind === 'shark') meshParts.skinMat.color.setHex(0xb8a6c9);
+      scene.add(meshParts.root);
+
+      const text = pickBossSyntax();
+      const labelEl = document.createElement('div');
+      labelEl.className = 'shark-label boss';
+      labelEl.textContent = text;
+      labelsLayer.appendChild(labelEl);
+
+      const maxHp = Math.min(8, 4 + bossCount);
+      boss = {
+        ...meshParts,
+        isBoss: true,
+        name: type.name,
+        labelOffset: type.top * type.scale,
+        reachZ: 1.4 - type.nose * type.scale,
+        text,
+        labelEl,
+        hp: maxHp,
+        maxHp,
+        enraged: false,
+        hitFlash: 0,
+        baseX: 0,
+        baseY: 1.5,
+        phase: 0,
+        speed: 0
+      };
+      setBossSpeed();
+      sharks.push(boss);
+      spawnTimer = 3;
+
+      bossBar.classList.remove('hidden');
+      updateBossBar();
+      showBanner(`⚠ ${type.name.toUpperCase()} DATANG ⚠`);
+      sound.playBossRoar();
+    }
+
+    function hitBoss() {
+      const hitPos = boss.root.position.clone();
+      hits += 1;
+      attempts += 1;
+      combo += 1;
+      if (combo > maxCombo) maxCombo = combo;
+      score += 10;
+      boss.hp -= 1;
+
+      spawnLaserBeam(hitPos);
+      spawnShockwave(hitPos);
+      spawnBurstParticles(hitPos);
+      sound.playLaserHit();
+      inputBox.value = '';
+      flashInput('success');
+
+      if (boss.hp <= 0) {
+        defeatBoss(hitPos);
+      } else {
+        spawnScorePopup(hitPos, '+10');
+        shakeIntensity = Math.max(shakeIntensity, 0.3);
+        boss.hitFlash = 0.18;
+        boss.root.position.z = Math.max(BOSS_START_Z, boss.root.position.z - BOSS_KNOCKBACK);
+        boss.text = pickBossSyntax(boss.text);
+        if (!boss.enraged && boss.hp <= Math.ceil(boss.maxHp / 3)) {
+          boss.enraged = true;
+          showBanner(`${boss.name.toUpperCase()} MENGAMUK!`);
+          sound.playBossRoar();
+        }
+        setBossSpeed();
+        updateBossBar();
+      }
+      updateHUD();
+    }
+
+    function defeatBoss(pos) {
+      score += BOSS_BONUS;
+      destroyed += 1;
+      nyawa = Math.min(5, nyawa + 1);
+
+      for (let i = 0; i < 5; i++) {
+        const p = pos.clone();
+        p.x += (Math.random() - 0.5) * 8;
+        p.y += (Math.random() - 0.5) * 4;
+        p.z += (Math.random() - 0.5) * 8;
+        spawnBurstParticles(p);
+        spawnShockwave(p);
+      }
+      spawnScorePopup(pos, `+${10 + BOSS_BONUS}`);
+      shakeIntensity = Math.max(shakeIntensity, 0.9);
+
+      disposeSharkInstance(boss);
+      sharks.splice(sharks.indexOf(boss), 1);
+      boss = null;
+      killsSinceBoss = 0;
+      spawnTimer = 2.5;
+      bossBar.classList.add('hidden');
+      showBanner('BOS KALAH! +1 NYAWA');
+    }
+
+    function updateHUD() {
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem(HIGHSCORE_KEY, String(highScore));
+      }
+      hudScore.textContent = score;
+      hudHighScore.textContent = highScore;
+      startHighScore.textContent = highScore;
+      if (combo >= 2) {
+        hudComboPill.textContent = `${combo}x Combo`;
+        hudComboPill.classList.remove('hidden');
+      } else {
+        hudComboPill.classList.add('hidden');
+      }
+      renderHearts();
+    }
+
+    function startGame() {
+      sound.init();
+      sound.startDrone();
+
+      currentLevelVal = parseInt(document.getElementById('level').value, 10) || 2;
+      const cfg = LEVEL_CONFIG[currentLevelVal] || LEVEL_CONFIG[2];
+
+      clearBgSharks();
+      clearGameplaySharks();
+      resetBossState();
+
+      score = 0;
+      recordAtStart = highScore;
+      typedChars = 0;
+      nyawa = 5;
+      combo = 0;
+      syntaxHits = {};
+      maxCombo = 0;
+      destroyed = 0;
+      attempts = 0;
+      hits = 0;
+      playTimeSec = 0;
+      spawnTimer = 0.6;
+      shakeIntensity = 0;
+      state = 'playing';
+      document.getElementById('icon-pause').classList.remove('hidden');
+      document.getElementById('icon-play').classList.add('hidden');
+
+      hudLevelPill.textContent = cfg.name;
+      hudLevelPill.classList.remove('hidden');
+      btnPause.classList.remove('hidden');
+      typingDock.classList.remove('hidden');
+      startOverlay.classList.add('hidden');
+      pauseOverlay.classList.add('hidden');
+      gameOverOverlay.classList.add('hidden');
+
+      inputBox.value = '';
+      inputBox.focus();
+      updateHUD();
+      spawnShark();
+    }
+
+    function togglePause() {
+      if (state === 'playing') {
+        state = 'paused';
+        pauseOverlay.classList.remove('hidden');
+        document.getElementById('icon-pause').classList.add('hidden');
+        document.getElementById('icon-play').classList.remove('hidden');
+      } else if (state === 'paused') {
+        state = 'playing';
+        pauseOverlay.classList.add('hidden');
+        document.getElementById('icon-pause').classList.remove('hidden');
+        document.getElementById('icon-play').classList.add('hidden');
+        inputBox.focus();
+      }
+    }
+
+    function getRank(s) {
+      if (s < 100) return 'Junior Software Engineer';
+      if (s < 500) return 'Middle Software Engineer';
+      if (s < 1000) return 'Senior Software Engineer';
+      return 'Master of Software Engineer';
+    }
+
+    function renderSyntaxSummary() {
+      const list = document.getElementById('go-syntax-list');
+      list.innerHTML = '';
+      const entries = Object.entries(syntaxHits);
+
+      if (entries.length === 0) {
+        const p = document.createElement('p');
+        p.className = 'text-sm text-slate-400';
+        p.textContent = 'Belum ada sintaks yang berhasil diketik.';
+        list.appendChild(p);
+        return;
+      }
+
+      for (const [code, count] of entries) {
+        const row = document.createElement('div');
+        row.className = 'bg-slate-950/55 border border-cyan-400/20 rounded-xl p-3';
+
+        const head = document.createElement('div');
+        head.className = 'flex items-center justify-between gap-2';
+
+        const codeEl = document.createElement('code');
+        codeEl.className = 'font-mono-code font-bold text-cyan-200 text-sm';
+        codeEl.textContent = code;
+
+        const badge = document.createElement('span');
+        badge.className = 'font-mono-code text-xs font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/40 rounded-full px-2 py-0.5 whitespace-nowrap';
+        badge.textContent = `×${count}`;
+
+        head.append(codeEl, badge);
+
+        const desc = document.createElement('p');
+        desc.className = 'mt-1 text-xs text-slate-300 leading-relaxed';
+        desc.textContent = SYNTAX_EXPLAIN[code] || 'Sintaks Rust.';
+
+        row.append(head, desc);
+        list.appendChild(row);
+      }
+    }
+
+    function triggerGameOver() {
+      state = 'gameover';
+      sound.stopDrone();
+      bossBar.classList.add('hidden');
+      bossBanner.classList.add('hidden');
+
+      updateHUD();
+      const isNewRecord = score > recordAtStart;
+
+      const acc = attempts > 0 ? Math.round((hits / attempts) * 100) : 100;
+      const mins = Math.max(playTimeSec / 60, 0.1);
+      const wpm = Math.round((typedChars / 5) / mins);
+
+      document.getElementById('go-rank').textContent = getRank(score);
+      document.getElementById('go-score').textContent = score;
+      document.getElementById('go-highscore').textContent = highScore;
+      document.getElementById('go-destroyed').textContent = destroyed;
+      document.getElementById('go-combo').textContent = `${maxCombo}x`;
+      document.getElementById('go-accuracy').textContent = `${acc}%`;
+      document.getElementById('go-wpm').textContent = wpm;
+      document.getElementById('go-new-record').classList.toggle('hidden', !isNewRecord);
+
+      typingDock.classList.add('hidden');
+      btnPause.classList.add('hidden');
+      renderSyntaxSummary();
+      gameOverOverlay.classList.remove('hidden');
+      updateHUD();
+    }
+
+    // Hilangkan spasi dan ubah ke huruf kecil untuk perbandingan
+    function normalizeTyping(str) {
+      return str.replace(/\s+/g, '').toLowerCase();
+    }
+
+    // Mengembalikan panjang bagian label yang cocok dengan ketikan (abaikan spasi),
+    // atau -1 jika tidak cocok
+    function prefixMatchLen(text, typed) {
+      const t = typed.toLowerCase();
+      const s = text.toLowerCase();
+      let i = 0;
+      let j = 0;
+      while (j < t.length) {
+        if (/\s/.test(t[j])) { j++; continue; }
+        while (i < s.length && /\s/.test(s[i])) i++;
+        if (i >= s.length || s[i] !== t[j]) return -1;
+        i++;
+        j++;
+      }
+      return i;
+    }
+
+    function submitTyping(fromAutoShoot = false) {
+      if (state !== 'playing') return;
+      const typed = inputBox.value;
+      if (!typed) return;
+
+      const sortedIndices = sharks
+        .map((_, idx) => idx)
+        .sort((a, b) => sharks[b].root.position.z - sharks[a].root.position.z);
+
+      let matchedIndex = -1;
+      for (const idx of sortedIndices) {
+        if (normalizeTyping(sharks[idx].text) === normalizeTyping(typed)) {
+          matchedIndex = idx;
+          break;
+        }
+      }
+
+      if (matchedIndex !== -1) typedChars += typed.length;
+
+      if (matchedIndex !== -1 && sharks[matchedIndex].isBoss) {
+        hitBoss();
+      } else if (matchedIndex !== -1) {
+        if (!boss && !bossPending) {
+          killsSinceBoss += 1;
+          if (killsSinceBoss >= BOSS_EVERY) {
+            bossPending = true;
+            showBanner('Bersihkan sisa hiu...');
+          }
+        }
+        attempts += 1;
+        hits += 1;
+        destroyed += 1;
+        combo += 1;
+        if (combo > maxCombo) maxCombo = combo;
+        score += 10;
+
+        const target = sharks[matchedIndex];
+        syntaxHits[target.text] = (syntaxHits[target.text] || 0) + 1;
+        const hitPos = target.root.position.clone();
+
+        spawnLaserBeam(hitPos);
+        spawnShockwave(hitPos);
+        spawnBurstParticles(hitPos);
+        spawnScorePopup(hitPos, '+10');
+        sound.playLaserHit();
+        shakeIntensity = Math.max(shakeIntensity, 0.22);
+
+        disposeSharkInstance(target);
+        sharks.splice(matchedIndex, 1);
+
+        inputBox.value = '';
+        flashInput('success');
+        updateHUD();
+      } else if (!fromAutoShoot) {
+        attempts += 1;
+        combo = 0;
+        sound.playTypo();
+        flashInput('error');
+        updateHUD();
+      }
+    }
+
+    /* =====================================================================
+     * BGM PROSEDURAL (komposisi asli, disintesis dengan Web Audio)
+     * ===================================================================== */
+    const BGM_KEY = 'sharkTypingBgm';
+    const midiToHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+    const BGM_TRACKS = {
+      // 16 ketukan 1/8 per bar; chords = nada MIDI
+      calm: { bpm: 76, chords: [[50, 57, 65, 69], [46, 53, 62, 69], [53, 60, 65, 69], [48, 55, 64, 67]] },
+      boss: { bpm: 138, chords: [[38, 50, 53, 57], [38, 50, 53, 58], [36, 48, 52, 55], [37, 49, 52, 57]] }
+    };
+
+    class Music {
+      constructor() {
+        this.enabled = localStorage.getItem(BGM_KEY) !== 'off';
+        this.bus = null;
+        this.noise = null;
+        this.step = 0;
+        this.nextTime = 0;
+        this.track = 'calm';
+      }
+
+      start() {
+        sound.init();
+        const ctx = sound.ctx;
+        if (!ctx || this.bus) return;
+        this.bus = ctx.createGain();
+        this.bus.gain.value = 0;
+        this.bus.connect(ctx.destination);
+        const len = Math.floor(ctx.sampleRate * 0.2);
+        this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = this.noise.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        this.nextTime = ctx.currentTime + 0.1;
+        setInterval(() => this.tick(), 60);
+      }
+
+      setEnabled(on) {
+        this.enabled = on;
+        localStorage.setItem(BGM_KEY, on ? 'on' : 'off');
+      }
+
+      note(midi, time, dur, type, vol, cutoff, attack = 0.02) {
+        const ctx = sound.ctx;
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = midiToHz(midi);
+        filter.type = 'lowpass';
+        filter.frequency.value = cutoff;
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + attack);
+        gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.bus);
+        osc.start(time);
+        osc.stop(time + dur + 0.05);
+      }
+
+      hat(time, vol) {
+        const ctx = sound.ctx;
+        const src = ctx.createBufferSource();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        src.buffer = this.noise;
+        filter.type = 'highpass';
+        filter.frequency.value = 6500;
+        gain.gain.setValueAtTime(vol, time);
+        gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.bus);
+        src.start(time);
+        src.stop(time + 0.08);
+      }
+
+      kick(time) {
+        const ctx = sound.ctx;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.setValueAtTime(130, time);
+        osc.frequency.exponentialRampToValueAtTime(42, time + 0.14);
+        gain.gain.setValueAtTime(0.16, time);
+        gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.18);
+        osc.connect(gain);
+        gain.connect(this.bus);
+        osc.start(time);
+        osc.stop(time + 0.2);
+      }
+
+      schedule(time, eighth) {
+        const t = BGM_TRACKS[this.track];
+        const bar = Math.floor(this.step / 16) % t.chords.length;
+        const chord = t.chords[bar];
+        const i = this.step % 16;
+
+        if (this.track === 'calm') {
+          if (i === 0) {
+            chord.forEach((n) => this.note(n, time, eighth * 17, 'triangle', 0.022, 900, 0.9));
+            this.note(chord[0] - 12, time, eighth * 15, 'sine', 0.06, 400, 0.4);
+          }
+          const arp = [0, null, 2, null, 3, null, 1, null, 2, null, 3, null, 2, 1, null, null][i];
+          if (arp !== null) this.note(chord[arp] + 12, time, eighth * 3, 'sine', 0.028, 3000);
+        } else {
+          this.note(chord[0] - (i % 4 === 3 ? 0 : 12), time, eighth * 0.9, 'sawtooth', 0.085, 600);
+          if (i % 4 === 0) this.kick(time);
+          if (i % 2 === 1) this.hat(time, 0.03);
+          if (i === 0) chord.slice(1).forEach((n) => this.note(n, time, eighth * 15, 'sawtooth', 0.012, 1100, 0.3));
+          if (i % 8 >= 5) this.note(chord[(i % 3) + 1] + 12, time, eighth, 'square', 0.026, 2200);
+        }
+      }
+
+      tick() {
+        const ctx = sound.ctx;
+        const audible = this.enabled && !sound.muted && !document.hidden;
+        const level = !audible ? 0 : state === 'paused' ? 0.25 : 1;
+        this.bus.gain.setTargetAtTime(level, ctx.currentTime, 0.08);
+        if (!audible || ctx.state !== 'running') return;
+
+        const wanted = boss && state !== 'gameover' ? 'boss' : 'calm';
+        if (wanted !== this.track) {
+          this.track = wanted;
+          this.step = 0;
+        }
+        if (this.nextTime < ctx.currentTime) this.nextTime = ctx.currentTime + 0.05;
+        const eighth = 30 / BGM_TRACKS[this.track].bpm;
+        while (this.nextTime < ctx.currentTime + 0.25) {
+          this.schedule(this.nextTime, eighth);
+          this.nextTime += eighth;
+          this.step += 1;
+        }
+      }
+    }
+
+    const music = new Music();
+    const btnBgm = document.getElementById('btn-bgm');
+
+    function syncBgmButton() {
+      btnBgm.style.opacity = music.enabled ? '1' : '0.45';
+      btnBgm.style.textDecoration = music.enabled ? 'none' : 'line-through';
+      btnBgm.setAttribute('aria-pressed', String(music.enabled));
+    }
+    syncBgmButton();
+    btnBgm.addEventListener('click', () => {
+      music.start();
+      music.setEnabled(!music.enabled);
+      syncBgmButton();
+      btnBgm.blur();
+      if (state === 'playing') inputBox.focus();
+    });
+
+    // Browser baru mengizinkan audio setelah ada interaksi pengguna
+    ['pointerdown', 'keydown'].forEach((type) => document.addEventListener(type, () => music.start()));
+
+    // Quality toggle event listeners
+    btnQuality.addEventListener('click', () => {
+      const idx = QUALITY_ORDER.indexOf(currentQuality);
+      const next = QUALITY_ORDER[(idx + 1) % QUALITY_ORDER.length];
+      applyQualityPreset(next);
+      btnQuality.blur();
+      if (state === 'playing') inputBox.focus();
+    });
+
+    qualityButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyQualityPreset(btn.dataset.quality);
+        btn.blur();
+        if (state === 'playing') inputBox.focus();
+      });
+    });
+
+    document.getElementById('start').addEventListener('click', startGame);
+    document.getElementById('restart').addEventListener('click', startGame);
+    document.getElementById('btn-pause-restart').addEventListener('click', startGame);
+    document.getElementById('btn-resume').addEventListener('click', togglePause);
+    btnPause.addEventListener('click', togglePause);
+    document.getElementById('btn-fire-mobile').addEventListener('click', () => {
+      submitTyping(false);
+      inputBox.focus();
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      sound.init();
+      sound.setMuted(!sound.muted);
+      document.getElementById('icon-audio-on').classList.toggle('hidden', sound.muted);
+      document.getElementById('icon-audio-off').classList.toggle('hidden', !sound.muted);
+      if (state === 'playing') inputBox.focus();
+    });
+
+    inputBox.addEventListener('input', () => {
+      if (toggleAutoShoot.checked && state === 'playing') {
+        submitTyping(true);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && (state === 'playing' || state === 'paused')) {
+        e.preventDefault();
+        togglePause();
+        return;
+      }
+      if (e.key === 'Enter' && state === 'playing') {
+        e.preventDefault();
+        submitTyping(false);
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(QUALITY_PRESETS[currentQuality].pixelRatio());
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    /* =====================================================================
+     * 12. MAIN ANIMATION LOOP
+     * ===================================================================== */
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const rawDt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      // Live FPS counter updated every 0.5s
+      if (rawDt > 0 && rawDt < 0.5) {
+        fpsFrames++;
+        fpsAccum += rawDt;
+        if (fpsAccum >= 0.5) {
+          const fps = Math.round(fpsFrames / fpsAccum);
+          hudFpsPill.textContent = `${fps} FPS`;
+          hudFpsPill.classList.remove('text-emerald-300', 'text-amber-300', 'text-rose-300');
+          if (fps >= 50) hudFpsPill.classList.add('text-emerald-300');
+          else if (fps >= 30) hudFpsPill.classList.add('text-amber-300');
+          else hudFpsPill.classList.add('text-rose-300');
+          fpsFrames = 0;
+          fpsAccum = 0;
+        }
+      }
+
+      const dt = Math.min(Math.max(rawDt, 0), 0.05);
+      elapsedTotal += dt;
+      const preset = QUALITY_PRESETS[currentQuality];
+
+      // Update animated shader uniforms
+      pomFloorMat.uniforms.uTime.value = elapsedTotal;
+      triplanarRockMat.uniforms.uTime.value = elapsedTotal;
+      surfaceMat.uniforms.uTime.value = elapsedTotal;
+      fusilierMat.uniforms.uTime.value = elapsedTotal;
+      anthiasMat.uniforms.uTime.value = elapsedTotal;
+
+      for (let i = 0; i < preset.godRaysCount; i++) {
+        godRays[i].material.uniforms.uTime.value = elapsedTotal;
+      }
+
+      if (flashLightIntensity > 0.01) {
+        flashLightIntensity *= Math.pow(0.015, dt);
+        flashLight.intensity = flashLightIntensity;
+        pomFloorMat.uniforms.uFlashIntensity.value = flashLightIntensity;
+        triplanarRockMat.uniforms.uFlashIntensity.value = flashLightIntensity;
+      } else {
+        flashLight.intensity = 0;
+        pomFloorMat.uniforms.uFlashIntensity.value = 0;
+        triplanarRockMat.uniforms.uFlashIntensity.value = 0;
+      }
+
+      // Rising ambient bubbles (only active draw range updated)
+      const bPos = bubbleGeo.attributes.position.array;
+      for (let i = 0; i < activeBubbleCount; i++) {
+        bPos[i * 3 + 1] += bubbleSpeeds[i] * dt;
+        if (preset.id !== 'low') {
+          bPos[i * 3] += Math.sin(elapsedTotal * 0.8 + i) * 0.008;
+        }
+        if (bPos[i * 3 + 1] > 28) bPos[i * 3 + 1] = -10;
+      }
+      bubbleGeo.attributes.position.needsUpdate = true;
+
+      sonarRing.rotation.z = elapsedTotal * 0.25;
+      barrierMat.opacity = 0.4 + Math.sin(elapsedTotal * 3.0) * 0.14;
+
+      let sx = 0, sy = 0;
+      if (shakeIntensity > 0.005) {
+        sx = (Math.random() - 0.5) * shakeIntensity;
+        sy = (Math.random() - 0.5) * shakeIntensity;
+        shakeIntensity *= Math.pow(0.06, dt);
+      } else {
+        shakeIntensity = 0;
+      }
+      camera.position.x = Math.sin(elapsedTotal * 0.45) * 0.28 + sx;
+      camera.position.y = 2.2 + Math.cos(elapsedTotal * 0.35) * 0.18 + sy;
+
+      if (state !== 'paused') {
+        for (const w of whales) {
+          w.root.position.x += w.dir * 2.2 * dt;
+          if (Math.abs(w.root.position.x) > 55) w.root.position.x = -55 * w.dir;
+          updateSharkSkeleton(w, elapsedTotal, 1);
+        }
+      }
+
+      // Update visible Manta Rays
+      for (let i = 0; i < preset.mantaCount; i++) {
+        const m = mantaRays[i];
+        const ang = elapsedTotal * m.speed + m.phase;
+        const nx = Math.sin(ang) * m.radiusX;
+        const nz = m.baseZ + Math.cos(ang) * 10;
+        const ny = m.baseY + Math.sin(ang * 2.0) * 0.8;
+        const dx = Math.cos(ang) * m.radiusX;
+        const dz = -Math.sin(ang) * 10;
+        m.group.position.set(nx, ny, nz);
+        m.group.rotation.y = Math.atan2(dx, dz);
+        const flap = Math.sin(elapsedTotal * 2.1 + m.phase) * 0.34;
+        m.leftWing.rotation.z = flap;
+        m.rightWing.rotation.z = -flap;
+      }
+
+      if (state === 'menu') {
+        for (const s of bgSharks) {
+          s.root.position.z += s.speed * dt;
+          s.root.position.y += Math.sin(elapsedTotal * 1.4 + s.phase) * 0.006;
+          updateSharkSkeleton(s, elapsedTotal, 0.7);
+          if (s.root.position.z > 14) {
+            s.root.position.z = -95 - Math.random() * 25;
+          }
+        }
+      }
+
+      const activePredators = state === 'menu' ? bgSharks : sharks;
+      if (state !== 'paused') {
+        for (const school of boidSchools) {
+          school.update(dt, activePredators);
+        }
+      }
+
+      // Dynamic shark drop shadow positions capped by preset.sharkShadowMax
+      const shadowLimit = Math.min(activePredators.length, preset.sharkShadowMax);
+      pomFloorMat.uniforms.uSharkCount.value = shadowLimit;
+      for (let i = 0; i < MAX_SHARK_SHADOWS; i++) {
+        if (i < shadowLimit) {
+          pomFloorMat.uniforms.uSharkPos.value[i].copy(activePredators[i].root.position);
+        } else {
+          pomFloorMat.uniforms.uSharkPos.value[i].set(0, 9999, 0);
+        }
+      }
+
+      if (state === 'playing') {
+        playTimeSec += dt;
+        const cfg = LEVEL_CONFIG[currentLevelVal] || LEVEL_CONFIG[2];
+        spawnTimer -= dt;
+        if (bossPending) {
+          if (sharks.length === 0) spawnBoss();
+        } else if (spawnTimer <= 0) {
+          if (!boss) {
+            spawnShark();
+            spawnTimer = cfg.spawnInterval;
+          } else {
+            // Fase mengamuk: bos memanggil maksimal 2 anak buah
+            if (boss.enraged && sharks.length < 3) spawnShark();
+            spawnTimer = cfg.spawnInterval * 2.2;
+          }
+        }
+
+        if (bannerTimer > 0) {
+          bannerTimer -= dt;
+          if (bannerTimer <= 0) bossBanner.classList.add('hidden');
+        }
+
+        const typed = inputBox.value;
+        const hasTyped = normalizeTyping(typed).length > 0;
+        let closestShark = null;
+        let lockedShark = null;
+
+        for (let i = sharks.length - 1; i >= 0; i--) {
+          const s = sharks[i];
+          s.root.position.z += s.speed * dt;
+
+          updateSharkSkeleton(s, elapsedTotal, s.speed / 12);
+          s.root.position.x = s.baseX + Math.sin(elapsedTotal * 1.1 + s.phase) * 0.55;
+          s.root.position.y = s.baseY + Math.cos(elapsedTotal * 1.5 + s.phase) * 0.38;
+
+          if (s.isBoss) {
+            s.root.position.x = Math.sin(elapsedTotal * 0.6) * 3;
+            s.hitFlash = Math.max(0, s.hitFlash - dt);
+          }
+
+          if (s.isBoss && s.hitFlash > 0) {
+            s.skinMat.emissive.setHex(0x34d399);
+            s.skinMat.emissiveIntensity = 0.8;
+          } else if (s.root.position.z > DANGER_Z || s.enraged) {
+            const pulse = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(elapsedTotal * 14));
+            s.skinMat.emissive.setHex(0xdc2626);
+            s.skinMat.emissiveIntensity = pulse;
+          } else {
+            s.skinMat.emissive.setHex(0x000000);
+            s.skinMat.emissiveIntensity = 0;
+          }
+
+          if (s.isBoss && s.root.position.z >= s.reachZ) {
+            // Bos tidak hilang: menggigit, lalu mundur ke titik awal
+            s.root.position.z = BOSS_START_Z;
+            setBossSpeed();
+            nyawa = Math.max(0, nyawa - BOSS_DAMAGE);
+            combo = 0;
+            sound.playDamage();
+            triggerDamageEffect();
+            updateHUD();
+
+            if (nyawa <= 0) {
+              triggerGameOver();
+              break;
+            }
+          } else if (!s.isBoss && s.root.position.z >= BARRIER_Z) {
+            disposeSharkInstance(s);
+            sharks.splice(i, 1);
+
+            nyawa = Math.max(0, nyawa - 1);
+            combo = 0;
+            sound.playDamage();
+            triggerDamageEffect();
+            updateHUD();
+
+            if (nyawa <= 0) {
+              triggerGameOver();
+              break;
+            }
+          }
+        }
+
+        if (sharks.length > 0 && state === 'playing') {
+          for (const s of sharks) {
+            if (!closestShark || s.root.position.z > closestShark.root.position.z) {
+              closestShark = s;
+            }
+            if (hasTyped && prefixMatchLen(s.text, typed) !== -1) {
+              if (!lockedShark || s.root.position.z > lockedShark.root.position.z) {
+                lockedShark = s;
+              }
+            }
+          }
+
+          typeDataEl.textContent = closestShark ? (closestShark.isBoss ? closestShark.name : closestShark.text) : '...';
+
+          const aimTarget = lockedShark || closestShark;
+          if (aimTarget) {
+            const aw = aimTarget.root.position;
+            const dx = aw.x - turretGroup.position.x;
+            const dy = aw.y - (turretGroup.position.y + 0.22);
+            const dz = aw.z - turretGroup.position.z;
+            const targetYaw = Math.atan2(dx, -dz);
+            const horiz = Math.sqrt(dx * dx + dz * dz);
+            const targetPitch = Math.atan2(dy, horiz);
+            turretBarrelGroup.rotation.y = THREE.MathUtils.lerp(turretBarrelGroup.rotation.y, -targetYaw, Math.min(1, dt * 9));
+            turretBarrelGroup.rotation.x = THREE.MathUtils.lerp(turretBarrelGroup.rotation.x, targetPitch, Math.min(1, dt * 9));
+          }
+
+          for (const s of sharks) {
+            const worldPos = s.root.position.clone();
+            worldPos.y += s.isBoss ? s.labelOffset : 2.35;
+            worldPos.project(camera);
+
+            if (worldPos.z > 1) {
+              s.labelEl.style.display = 'none';
+              continue;
+            }
+
+            s.labelEl.style.display = 'block';
+            let sx2d = (worldPos.x * 0.5 + 0.5) * window.innerWidth;
+            let sy2d = (-worldPos.y * 0.5 + 0.5) * window.innerHeight;
+            const distNorm = THREE.MathUtils.clamp((s.root.position.z - SPAWN_Z) / (BARRIER_Z - SPAWN_Z), 0, 1);
+            const scale = s.isBoss ? 1 : 0.72 + distNorm * 0.36;
+            if (s.isBoss) {
+              // Jaga teks bos tetap utuh di layar, di bawah HUD
+              const half = s.labelEl.offsetWidth / 2 + 8;
+              sx2d = THREE.MathUtils.clamp(sx2d, half, Math.max(half, window.innerWidth - half));
+              sy2d = THREE.MathUtils.clamp(sy2d, 135 + s.labelEl.offsetHeight, window.innerHeight - 220);
+            }
+
+            s.labelEl.style.transform = `translate(-50%, -100%) translate(${sx2d}px, ${sy2d}px) scale(${scale.toFixed(3)})`;
+            s.labelEl.style.zIndex = String(s.isBoss ? 2000 : Math.floor(distNorm * 1000));
+
+            const matchLen = hasTyped ? prefixMatchLen(s.text, typed) : -1;
+            const isMatch = matchLen !== -1;
+            const isDanger = s.root.position.z > DANGER_Z;
+            const isLocked = s === lockedShark;
+
+            s.labelEl.classList.toggle('danger', isDanger && !isMatch);
+            s.labelEl.classList.toggle('matched', isMatch);
+            s.labelEl.classList.toggle('locked', isLocked);
+
+            const labelKey = `${s.text}|${isMatch ? matchLen : 0}`;
+            if (s.labelKey === labelKey) continue;
+            s.labelKey = labelKey;
+
+            if (isMatch) {
+              const matchedPart = escapeHtml(s.text.slice(0, matchLen));
+              const restPart = escapeHtml(s.text.slice(matchLen));
+              s.labelEl.innerHTML = `<span class="prefix-match">${matchedPart}</span><span class="prefix-rest">${restPart}</span>`;
+            } else {
+              s.labelEl.textContent = s.text;
+            }
+          }
+        } else if (state === 'playing') {
+          typeDataEl.textContent = '...';
+        }
+      }
+
+      for (let i = lasers.length - 1; i >= 0; i--) {
+        const l = lasers[i];
+        l.life -= dt;
+        if (l.life <= 0) {
+          scene.remove(l.mesh);
+          l.mesh.geometry.dispose();
+          l.mesh.material.dispose();
+          lasers.splice(i, 1);
+        } else {
+          l.mesh.material.opacity = l.life / l.maxLife;
+        }
+      }
+
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.life -= dt;
+        if (sw.life <= 0) {
+          scene.remove(sw.mesh);
+          sw.mesh.geometry.dispose();
+          sw.mesh.material.dispose();
+          shockwaves.splice(i, 1);
+        } else {
+          const p = 1 - sw.life / sw.maxLife;
+          sw.mesh.scale.setScalar(1 + p * 6.5);
+          sw.mesh.material.opacity = (1 - p) * 0.9;
+        }
+      }
+
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        b.life -= dt;
+        if (b.life <= 0) {
+          scene.remove(b.points);
+          b.points.geometry.dispose();
+          b.points.material.dispose();
+          bursts.splice(i, 1);
+        } else {
+          const arr = b.points.geometry.attributes.position.array;
+          for (let j = 0; j < b.velocities.length; j++) {
+            arr[j * 3]     += b.velocities[j].x * dt;
+            arr[j * 3 + 1] += b.velocities[j].y * dt;
+            arr[j * 3 + 2] += b.velocities[j].z * dt;
+          }
+          b.points.geometry.attributes.position.needsUpdate = true;
+          b.points.material.opacity = b.life / b.maxLife;
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      initBgSharks();
+      applyQualityPreset(currentQuality, true);
+      lastTime = performance.now();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+
+</html>
