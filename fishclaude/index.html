@@ -12,6 +12,10 @@
     #best { top: 44px; left: 14px; font-size: 14px; opacity: .85; }
     #progress { top: 68px; left: 14px; width: 150px; height: 8px; background: rgba(0,0,0,.35); border-radius: 6px; overflow: hidden; }
     #progress div { height: 100%; width: 0; background: linear-gradient(90deg, #ffd21f, #ff9a1f); transition: width .2s; }
+    #boostWrap { top: 84px; left: 14px; width: 150px; font-size: 11px; letter-spacing: .5px; }
+    #boostBar { margin-top: 3px; width: 100%; height: 8px; background: rgba(0,0,0,.35); border-radius: 6px; overflow: hidden; }
+    #boostBar div { height: 100%; width: 100%; background: linear-gradient(90deg, #00d2ff, #3a7bd5); transition: width .06s linear; }
+    #boostBar.exhausted div { background: linear-gradient(90deg, #ff6b6b, #ee5253); }
     #levelLabel { top: 12px; left: 50%; transform: translateX(-50%); font-size: 16px; text-align: center; white-space: nowrap; }
     #mute {
       position: fixed; top: 10px; right: 12px; z-index: 3; font-size: 22px; line-height: 1;
@@ -20,6 +24,19 @@
     #blurBtn {
       position: fixed; top: 58px; right: 12px; z-index: 3; font: bold 11px sans-serif;
       background: rgba(0,0,0,.3); color: #fff; border: 0; border-radius: 10px; padding: 7px 8px; cursor: pointer;
+    }
+    #boostBtn {
+      position: fixed; bottom: 22px; right: 20px; z-index: 3; display: none;
+      font: bold 15px sans-serif; color: #fff; letter-spacing: .5px;
+      background: rgba(0, 175, 255, .35); border: 2px solid rgba(255,255,255,.45);
+      border-radius: 50px; padding: 14px 22px; cursor: pointer; touch-action: none;
+      text-shadow: 0 2px 4px rgba(0,0,0,.6); box-shadow: 0 4px 14px rgba(0,0,0,.35);
+      transition: transform .1s, background .15s;
+    }
+    #boostBtn.active {
+      transform: scale(0.94);
+      background: rgba(0, 210, 255, .75);
+      border-color: #fff;
     }
     #toast {
       position: fixed; left: 50%; top: 28%; transform: translateX(-50%); z-index: 2; text-align: center;
@@ -65,9 +82,14 @@
   <div id="score" class="hud">SCORE : 0</div>
   <div id="best" class="hud">BEST : 0</div>
   <div id="progress" class="hud"><div></div></div>
+  <div id="boostWrap" class="hud">
+    <span>BOOST</span>
+    <div id="boostBar"><div></div></div>
+  </div>
   <div id="levelLabel" class="hud"></div>
   <button id="mute" title="Suara (M)">🔊</button>
   <button id="blurBtn" title="Motion blur (B)">BLUR ON</button>
+  <button id="boostBtn" title="Tahan Klik / Spasi / Shift">⚡ BOOST</button>
   <div id="toast"></div>
   <div id="overlay"><div id="panel"></div></div>
 
@@ -77,12 +99,15 @@
   //  KONFIGURASI
   // =====================================================================
   const CONFIG = {
-    far: 140,
+    far: 150,
     playerFollow: 0.18,
     unlockScore: 100,         // skor yang dibutuhkan untuk membuka level berikutnya
-    coinInterval: 1.6,
-    coinHit: 1.5,
-    playerHalfW: 0.6, playerHalfH: 0.75, playerHalfL: 1.2
+    coinInterval: 1.45,
+    coinHit: 1.6,
+    playerHalfW: 0.6, playerHalfH: 0.75, playerHalfL: 1.2,
+    boostDrain: 36,           // energi berkurang per detik saat boost
+    boostRecharge: 24,        // energi terisi per detik saat tidak boost
+    boostSpeedBonus: 26       // tambahan kecepatan dunia saat boost
   };
 
   // 10 level. w = bobot kemunculan musuh.
@@ -109,7 +134,7 @@
   };
 
   function levelSpeed(n) { return 28 + n * 2.2; }
-  function levelInterval(n) { return 1.2 - n * 0.06; }
+  function levelInterval(n) { return 1.05 - n * 0.05; }
 
   // =====================================================================
   //  DATA TERSIMPAN
@@ -130,8 +155,14 @@
     let ctx, master, musicGain, sfxGain, timer = null, nextTime = 0, step = 0, muted = false;
     const STEP = 0.3;
     const SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33];
-    const CHORDS = [[110, 164.81, 220], [87.31, 130.81, 174.61], [130.81, 196, 261.63], [98, 146.83, 196]];
-
+    const CHORDS = [
+      [55, 65.41, 77.78],      // Dark low tension
+      [58.27, 69.30, 82.41],   // Suspense
+      [51.91, 77.78, 103.83],  // Horror tension
+      [46.25, 69.30, 92.50],   // Deep cinematic
+      [55, 82.41, 116.54],     // Mystery
+      [41.20, 61.74, 77.78]    // Deep horror
+    ];
     function init() {
       if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -190,6 +221,11 @@
         tone(988, t, 0.12, "square", 0.25, sfxGain);
         tone(1319, t + 0.08, 0.22, "square", 0.25, sfxGain);
       },
+      boost() {
+        if (!ctx) return; const t = ctx.currentTime;
+        noise(t, 0.25, 0.35, sfxGain, 520);
+        tone(190, t, 0.22, "sine", 0.22, sfxGain, 420);
+      },
       eat() {
         if (!ctx) return; const t = ctx.currentTime;
         noise(t, 0.35, 0.9, sfxGain, 700);
@@ -222,11 +258,13 @@
 
   const scene = new THREE.Scene();
   scene.background = FOG_SHALLOW.clone();
-  scene.fog = new THREE.Fog(FOG_SHALLOW.clone(), 25, CONFIG.far - 10);
+  scene.fog = new THREE.Fog(FOG_SHALLOW.clone(), 28, CONFIG.far - 10);
 
-  const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 300);
-  const CAM = { x: 0, y: 2.6, z: 10 };
-  let baseFov = 65, boundX = 9, boundY = 5;
+  const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 320);
+  const CAM_BASE_Z = 12.5;
+  const CAM = { x: 0, y: 0, z: CAM_BASE_Z };
+  let camRoll = 0;
+  let baseFov = 68, boundX = 14, boundY = 7.5;
 
   const hemi = new THREE.HemisphereLight(0xbfe9ff, 0x0a2a44, 0.6);
   scene.add(hemi);
@@ -270,13 +308,14 @@
     renderer.setSize(w, h);
     const aspect = w / h;
     camera.aspect = aspect;
-    baseFov = aspect < 1 ? 82 : 65;
+    baseFov = aspect < 1 ? 84 : 68;
     camera.fov = baseFov;
     camera.updateProjectionMatrix();
-    const halfH = CAM.z * Math.tan(THREE.MathUtils.degToRad(baseFov / 2));
+    const halfH = CAM_BASE_Z * Math.tan(THREE.MathUtils.degToRad(baseFov / 2));
     const halfW = halfH * aspect;
-    boundX = Math.max(2.2, Math.min(9, halfW - 1.3));
-    boundY = Math.max(2.5, Math.min(5, halfH - 1.4));
+    // Perluas area gerak ikan agar lebih leluasa di layar lebar maupun potret
+    boundX = Math.max(4.5, Math.min(15.5, halfW * 1.12));
+    boundY = Math.max(4.2, Math.min(8.2, halfH * 1.05));
   }
   window.addEventListener("resize", resize);
   resize();
@@ -305,7 +344,7 @@
     }
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(24, 22);
+    t.repeat.set(30, 24);
     t.encoding = THREE.sRGBEncoding;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     return t;
@@ -877,7 +916,7 @@
   // =====================================================================
   //  LINGKUNGAN
   // =====================================================================
-  const FLOOR_Y = -9, FLOOR_Z = -80, FLOOR_PERIOD = 20;
+  const FLOOR_Y = -12.5, FLOOR_Z = -80, FLOOR_PERIOD = 20;
   const TAU = Math.PI * 2;
   // tinggi pasir, berulang tiap FLOOR_PERIOD pada sumbu z
   function sandHeight(x, z) {
@@ -886,7 +925,7 @@
          + 0.25 * Math.sin(x * 0.41 - z * TAU / 10);
   }
   const sandTex = makeSandTexture();
-  const floorGeo = new THREE.PlaneGeometry(240, 220, 300, 440);
+  const floorGeo = new THREE.PlaneGeometry(300, 240, 320, 440);
   floorGeo.rotateX(-Math.PI / 2);
   {
     const p = floorGeo.attributes.position;
@@ -1037,11 +1076,11 @@
   }
   function placeDecor(d, z) {
     const tall = d.kind === "kelp";
-    const x = (Math.random() < 0.5 ? -1 : 1) * (tall ? 10 + Math.random() * 35 : 3 + Math.random() * 40);
+    const x = (Math.random() < 0.5 ? -1 : 1) * (tall ? 15 + Math.random() * 40 : 4 + Math.random() * 48);
     const y = FLOOR_Y + sandHeight(x, z - floor.position.z) + (d.kind === "rock" ? 0.2 : -0.2);
     d.obj.position.set(x, y, z);
   }
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 110; i++) {
     const r = Math.random();
     const kind = r < 0.45 ? "kelp" : r < 0.7 ? "rock" : "coral";
     const d = { kind, obj: buildDecor(kind), phase: Math.random() * 6 };
@@ -1052,12 +1091,12 @@
 
   const rays = [];
   const rayTex = makeRayTexture();
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 10; i++) {
     const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(7 + Math.random() * 6, 70),
+      new THREE.PlaneGeometry(8 + Math.random() * 6, 80),
       new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })
     );
-    m.position.set(-45 + i * 13 + Math.random() * 6, 22, -45 - Math.random() * 50);
+    m.position.set(-60 + i * 13 + Math.random() * 6, 25, -45 - Math.random() * 55);
     m.rotation.z = 0.25;
     scene.add(m);
     rays.push({ m, phase: Math.random() * 6 });
@@ -1067,9 +1106,9 @@
   const bubbleGeo = new THREE.SphereGeometry(0.1, 20, 16);
   const bubbleMat = fresnel(new THREE.MeshStandardMaterial({ color: lin(0xcdefff), transparent: true, opacity: 0.5, roughness: 0.05, depthWrite: false }),
     "gl_FragColor.rgb += vec3(0.6, 0.85, 1.0) * fr * 0.6; gl_FragColor.a = 0.08 + fr * 0.75;");
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 100; i++) {
     const m = new THREE.Mesh(bubbleGeo, bubbleMat);
-    m.position.set((Math.random() - 0.5) * 50, -8 + Math.random() * 22, -CONFIG.far * Math.random() + 10);
+    m.position.set((Math.random() - 0.5) * 65, -11 + Math.random() * 28, -CONFIG.far * Math.random() + 10);
     m.scale.setScalar(0.5 + Math.random() * 1.6);
     scene.add(m);
     bubbles.push({ m, rise: 0.5 + Math.random() * 1.5 });
@@ -1090,14 +1129,27 @@
   let spawnTimer = 0, coinTimer = 0, elapsed = 0;
   let worldSpeed = 8, time = 0, shake = 0;
 
+  // State Boost
+  let boostHeld = false, keyBoost = false, mouseBoost = false, btnBoost = false;
+  let boostEnergy = 100, boostOverheated = false, isBoosting = false, boostTrailTimer = 0;
+
   const $ = id => document.getElementById(id);
   const scoreEl = $("score"), bestEl = $("best"), progEl = $("progress"), labelEl = $("levelLabel");
+  const boostWrapEl = $("boostWrap"), boostBarEl = $("boostBar"), boostBtn = $("boostBtn");
   const toastEl = $("toast"), overlayEl = $("overlay"), panelEl = $("panel"), muteBtn = $("mute");
   function setScore(v) {
     scoreEl.textContent = `SCORE : ${v}`;
     progEl.firstElementChild.style.width = Math.min(100, (v / CONFIG.unlockScore) * 100) + "%";
   }
-  function showHud(on) { [scoreEl, bestEl, progEl, labelEl].forEach(e => e.style.display = on ? "block" : "none"); }
+  function updateBoostHud() {
+    boostBarEl.firstElementChild.style.width = Math.max(0, Math.min(100, boostEnergy)) + "%";
+    boostBarEl.classList.toggle("exhausted", boostOverheated);
+    boostBtn.classList.toggle("active", isBoosting);
+  }
+  function showHud(on) {
+    [scoreEl, bestEl, progEl, boostWrapEl, labelEl].forEach(e => e.style.display = on ? "block" : "none");
+    boostBtn.style.display = on ? "block" : "none";
+  }
 
   let toastTimer = null;
   function toast(html, ms) {
@@ -1108,17 +1160,66 @@
   }
 
   // =====================================================================
-  //  INPUT
+  //  INPUT (Gerak + Boost)
   // =====================================================================
+  function syncBoostInput() {
+    boostHeld = keyBoost || mouseBoost || btnBoost;
+  }
   function setPointer(e) {
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
   }
   window.addEventListener("pointermove", setPointer);
-  window.addEventListener("pointerdown", setPointer);
+  window.addEventListener("pointerdown", e => {
+    setPointer(e);
+    if (e.target === renderer.domElement && e.pointerType === "mouse" && e.button === 0) {
+      mouseBoost = true;
+      syncBoostInput();
+    }
+  });
+  window.addEventListener("pointerup", e => {
+    if (e.pointerType === "mouse") {
+      mouseBoost = false;
+      syncBoostInput();
+    }
+  });
+
+  // Tombol BOOST layar sentuh / klik
+  boostBtn.addEventListener("pointerdown", e => {
+    e.stopPropagation();
+    Sound.init();
+    btnBoost = true;
+    syncBoostInput();
+  });
+  const releaseBtnBoost = e => {
+    if (e) e.stopPropagation();
+    btnBoost = false;
+    syncBoostInput();
+  };
+  boostBtn.addEventListener("pointerup", releaseBtnBoost);
+  boostBtn.addEventListener("pointercancel", releaseBtnBoost);
+  boostBtn.addEventListener("pointerleave", releaseBtnBoost);
+
   function toggleMute() { muteBtn.textContent = Sound.toggleMute() ? "🔇" : "🔊"; }
   muteBtn.addEventListener("click", toggleMute);
-  window.addEventListener("keydown", e => { if (e.key === "m" || e.key === "M") toggleMute(); });
+  window.addEventListener("keydown", e => {
+    if (e.key === "m" || e.key === "M") toggleMute();
+    if (e.code === "Space" || e.key === "Shift") {
+      if (state === "playing") e.preventDefault();
+      keyBoost = true;
+      syncBoostInput();
+    }
+  });
+  window.addEventListener("keyup", e => {
+    if (e.code === "Space" || e.key === "Shift") {
+      keyBoost = false;
+      syncBoostInput();
+    }
+  });
+  window.addEventListener("blur", () => {
+    keyBoost = mouseBoost = btnBoost = false;
+    syncBoostInput();
+  });
 
   // =====================================================================
   //  SPAWN & EFEK
@@ -1142,8 +1243,8 @@
     const aimChance = type === "manta" ? 0.2 : type === "orca" ? 0.45 : type === "jelly" ? 0.25 : 0.35;
     let x, y;
     if (elapsed > 3 && Math.random() < aimChance) {
-      x = player.position.x + rand(-1.2, 1.2);
-      y = player.position.y + rand(-1, 1);
+      x = player.position.x + rand(-1.4, 1.4);
+      y = player.position.y + rand(-1.2, 1.2);
     } else {
       x = rand(-boundX, boundX); y = rand(-boundY, boundY);
     }
@@ -1153,7 +1254,7 @@
     s.userData = {
       type, baseX: x, baseY: y, phase: rand(0, 6),
       mul: rand(m[0], m[1]),
-      amp: type === "manta" ? rand(1, 2.8) : type === "jelly" ? rand(1, 2.2) : type === "shark" ? rand(0, 0.8) : 0,
+      amp: type === "manta" ? rand(1.2, 3.2) : type === "jelly" ? rand(1, 2.4) : type === "shark" ? rand(0, 1.0) : 0,
       swim, body: s.getObjectByName("body"), bell: s.getObjectByName("bell")
     };
     scene.add(s);
@@ -1161,13 +1262,13 @@
   }
 
   function spawnCoinLine() {
-    const n = 3 + Math.floor(Math.random() * 3);
-    const x = rand(-boundX * 0.8, boundX * 0.8);
-    const y = rand(-boundY * 0.7, boundY * 0.7);
-    const curve = rand(-1.2, 1.2);
+    const n = 3 + Math.floor(Math.random() * 4);
+    const x = rand(-boundX * 0.85, boundX * 0.85);
+    const y = rand(-boundY * 0.8, boundY * 0.8);
+    const curve = rand(-1.4, 1.4);
     for (let i = 0; i < n; i++) {
       const c = coinTemplate.clone();
-      c.position.set(clamp(x + curve * i * 0.8, -boundX, boundX), clamp(y + Math.sin(i * 0.9) * 1.2, -boundY, boundY), -CONFIG.far - i * 7);
+      c.position.set(clamp(x + curve * i * 0.85, -boundX, boundX), clamp(y + Math.sin(i * 0.9) * 1.4, -boundY, boundY), -CONFIG.far - i * 7);
       c.userData = { phase: rand(0, 6) };
       scene.add(c);
       coins.push(c);
@@ -1183,6 +1284,13 @@
       particles.push({ m, life: 0.7, v: new THREE.Vector3(rand(-6, 6), rand(-6, 6), rand(-6, 6)) });
     }
   }
+  function spawnBoostBubble() {
+    const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: lin(0xbef2ff), transparent: true, opacity: 0.75, toneMapped: false }));
+    m.scale.setScalar(rand(0.45, 0.95));
+    m.position.set(player.position.x + rand(-0.35, 0.35), player.position.y + rand(-0.3, 0.3), player.position.z + 1.8);
+    scene.add(m);
+    particles.push({ m, life: 0.45, v: new THREE.Vector3(rand(-1.2, 1.2), rand(0.5, 2.2), worldSpeed * 0.45) });
+  }
   function removeFrom(arr, obj) { scene.remove(obj); arr.splice(arr.indexOf(obj), 1); }
 
   // =====================================================================
@@ -1191,16 +1299,42 @@
   function updateGame(dt) {
     elapsed += dt;
 
-    const k = 1 - Math.pow(1 - CONFIG.playerFollow, dt * 60);
-    const tx = clamp(pointer.x * boundX * 1.15, -boundX, boundX);
-    const ty = clamp(pointer.y * boundY * 1.15, -boundY, boundY);
+    // Update status Boost
+    const wasBoosting = isBoosting;
+    if (boostHeld && !boostOverheated && boostEnergy > 0) {
+      isBoosting = true;
+      boostEnergy = Math.max(0, boostEnergy - CONFIG.boostDrain * dt);
+      if (boostEnergy <= 0) {
+        boostOverheated = true;
+        isBoosting = false;
+      }
+    } else {
+      isBoosting = false;
+      boostEnergy = Math.min(100, boostEnergy + CONFIG.boostRecharge * dt);
+      if (boostOverheated && boostEnergy >= 25) boostOverheated = false;
+    }
+    if (isBoosting && !wasBoosting) Sound.boost();
+    updateBoostHud();
+
+    if (isBoosting) {
+      boostTrailTimer += dt;
+      if (boostTrailTimer >= 0.035) {
+        boostTrailTimer = 0;
+        spawnBoostBubble();
+      }
+    }
+
+    const followRate = isBoosting ? CONFIG.playerFollow * 1.45 : CONFIG.playerFollow;
+    const k = 1 - Math.pow(1 - followRate, dt * 60);
+    const tx = clamp(pointer.x * boundX * 1.08, -boundX, boundX);
+    const ty = clamp(pointer.y * boundY * 1.08, -boundY, boundY);
     const ox = player.position.x, oy = player.position.y;
     player.position.x += (tx - ox) * k;
     player.position.y += (ty - oy) * k;
     pVel.set((player.position.x - ox) / dt, (player.position.y - oy) / dt);
 
     const base = levelInterval(level);
-    const interval = Math.max(base * 0.5, base - elapsed * 0.006);
+    const interval = Math.max(base * 0.48, base - elapsed * 0.006);
     spawnTimer += dt; coinTimer += dt;
     if (spawnTimer >= interval) { spawnTimer = 0; spawnEnemy(); }
     if (coinTimer >= CONFIG.coinInterval) { coinTimer = 0; spawnCoinLine(); }
@@ -1221,7 +1355,7 @@
       const dx = c.position.x - player.position.x;
       const dy = c.position.y - player.position.y;
       const dz = c.position.z - player.position.z;
-      if (Math.abs(dx) < CONFIG.coinHit && Math.abs(dy) < CONFIG.coinHit && Math.abs(dz) < 2.4) {
+      if (Math.abs(dx) < CONFIG.coinHit && Math.abs(dy) < CONFIG.coinHit && Math.abs(dz) < 2.6) {
         score++; setScore(score);
         Sound.coin();
         burst(c.position, 0xffd21f, 10);
@@ -1255,11 +1389,13 @@
   function updateWorld(dt) {
     time += dt;
 
-    // kecepatan dunia
+    // kecepatan dunia (bertambah saat boost aktif)
     let target = 8;
-    if (state === "playing") target = levelSpeed(level) + Math.min(15, elapsed * 0.3 + score * 0.15);
+    if (state === "playing") {
+      target = levelSpeed(level) + Math.min(15, elapsed * 0.3 + score * 0.15) + (isBoosting ? CONFIG.boostSpeedBonus : 0);
+    }
     if (state === "over") target = 0;
-    worldSpeed += (target - worldSpeed) * Math.min(1, dt * (state === "over" ? 6 : 2));
+    worldSpeed += (target - worldSpeed) * Math.min(1, dt * (state === "over" ? 6 : 3.5));
 
     // tema kedalaman
     const lt = Math.min(1, dt * 2);
@@ -1294,8 +1430,8 @@
     for (const b of bubbles) {
       b.m.position.z += worldSpeed * 0.9 * dt;
       b.m.position.y += b.rise * dt;
-      if (b.m.position.z > CAM.z + 3 || b.m.position.y > 16) {
-        b.m.position.set((Math.random() - 0.5) * 50, -8 + Math.random() * 6, -CONFIG.far * (0.3 + Math.random() * 0.7));
+      if (b.m.position.z > CAM.z + 3 || b.m.position.y > 20) {
+        b.m.position.set((Math.random() - 0.5) * 65, -11 + Math.random() * 6, -CONFIG.far * (0.3 + Math.random() * 0.7));
       }
     }
 
@@ -1351,29 +1487,37 @@
 
     // ikan pemain
     if (state === "menu") {
-      player.position.set(Math.sin(time) * 1.5, Math.sin(time * 1.7) * 0.8, 0);
-      pVel.set(Math.cos(time) * 1.5, Math.cos(time * 1.7) * 1.3);
+      player.position.set(Math.sin(time) * 2.2, Math.sin(time * 1.7) * 1.1, 0);
+      pVel.set(Math.cos(time) * 2.2, Math.cos(time * 1.7) * 1.8);
     }
     if (state !== "over") {
       const L = THREE.MathUtils.lerp;
       player.rotation.z = L(player.rotation.z, clamp(-pVel.x * 0.04, -0.7, 0.7), 0.15);
       player.rotation.x = L(player.rotation.x, clamp(pVel.y * 0.03, -0.5, 0.5), 0.15);
       player.rotation.y = L(player.rotation.y, clamp(-pVel.x * 0.025, -0.5, 0.5), 0.15);
-      playerPhase += dt * (9 + worldSpeed * 0.12);
+      playerPhase += dt * (9 + worldSpeed * 0.16 + (isBoosting ? 10 : 0));
       swimTo(playerSwim, playerPhase);
     }
 
-    // kamera
+    // kamera (tepat di tengah mengikuti ikan + efek roll halus + mundur saat boost)
     shake = Math.max(0, shake - dt * 2);
     const px = player.position.x, py = player.position.y;
     const kc = 1 - Math.pow(0.001, dt);
-    CAM.x += (px * 0.55 - CAM.x) * kc;
-    CAM.y += (py * 0.45 + 2.6 - CAM.y) * kc;
+    const targetCamZ = CAM_BASE_Z + (isBoosting ? 1.8 : 0);
+    CAM.x += (px - CAM.x) * kc;
+    CAM.y += (py - CAM.y) * kc;
+    CAM.z += (targetCamZ - CAM.z) * Math.min(1, dt * 5);
     camera.position.set(CAM.x + (Math.random() - 0.5) * shake, CAM.y + (Math.random() - 0.5) * shake, CAM.z);
-    camera.lookAt(px * 0.35, py * 0.3, -30);
-    const wantFov = baseFov + clamp((worldSpeed - 40) * 0.2, -3, 8);
+    camera.lookAt(CAM.x, CAM.y, -30);
+
+    const targetRoll = state === "over" ? 0 : clamp(-pVel.x * 0.012, -0.18, 0.18);
+    const kr = 1 - Math.pow(0.01, dt);
+    camRoll += (targetRoll - camRoll) * kr;
+    camera.rotation.z = camRoll;
+
+    const wantFov = baseFov + clamp((worldSpeed - 40) * 0.22, -3, 12);
     if (Math.abs(camera.fov - wantFov) > 0.05) {
-      camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 4);
+      camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 5);
       camera.updateProjectionMatrix();
     }
   }
@@ -1396,6 +1540,7 @@
 
   function showMenu() {
     state = "menu";
+    isBoosting = false;
     Sound.stopMusic();
     clearEntities();
     player.visible = true;
@@ -1404,7 +1549,7 @@
     panelEl.innerHTML = "";
     const title = document.createElement("div"); title.className = "ptitle"; title.textContent = "MAKAN IKAN 3D";
     const sub = document.createElement("div"); sub.className = "psub";
-    sub.textContent = `Gerakkan mouse / jari untuk berenang. Ambil koin, hindari musuh!\nKumpulkan ${CONFIG.unlockScore} koin di satu level untuk membuka level berikutnya.`;
+    sub.textContent = `Gerakkan mouse / jari untuk berenang, tahan Klik / Spasi / tombol BOOST untuk melesat.\nKumpulkan ${CONFIG.unlockScore} koin di satu level untuk membuka level berikutnya.`;
     const grid = document.createElement("div"); grid.id = "levels";
     LEVELS.forEach((lv, i) => {
       const n = i + 1, open = isUnlocked(n), done = bests[i] >= CONFIG.unlockScore;
@@ -1422,6 +1567,9 @@
     level = n; completed = false;
     clearEntities();
     score = 0; setScore(0);
+    boostEnergy = 100; boostOverheated = false; isBoosting = false;
+    keyBoost = mouseBoost = btnBoost = false; syncBoostInput();
+    updateBoostHud();
     spawnTimer = 0; coinTimer = 1.0; elapsed = 0;
     player.visible = true;
     player.position.set(0, 0, 0);
@@ -1444,6 +1592,8 @@
 
   function gameOver() {
     state = "over";
+    isBoosting = false;
+    boostBtn.style.display = "none";
     Sound.stopMusic();
     Sound.eat();
     burst(player.position, 0xff3b30, 30);
@@ -1476,7 +1626,7 @@
   // =====================================================================
   const BLUR = {
     shutter: 1 / 30,   // lama "rana" dalam detik: makin besar, makin buram
-    maxLen: 0.05,      // panjang buram maksimum (bagian dari lebar/tinggi layar)
+    maxLen: 0.055,     // panjang buram maksimum (bagian dari lebar/tinggi layar)
     samples: 14        // jumlah sampel: makin banyak, makin halus
   };
   const BLUR_KEY = "makanikan3d_blur";
