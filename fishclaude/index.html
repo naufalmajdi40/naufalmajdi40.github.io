@@ -95,7 +95,7 @@
       display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; cursor: pointer;
       color: #fff; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25); border-radius: 12px; font-family: inherit;
     }
-    .lv:hover:not(.locked) { background: rgba(255,255,255,.22); }
+    .lv:hover:not(.locked) { background-color: rgba(255,255,255,.22); }
     .lv b { font-size: 24px; }
     .lv span { font-size: 11px; opacity: .9; min-height: 26px; line-height: 1.2; }
     .lv em { font-style: normal; font-size: 12px; opacity: .85; }
@@ -281,11 +281,11 @@
           <button id="sRays" class="s-toggle on">ON</button>
         </div>
         <div class="s-row">
-          <span>Gelembung Air</span>
+          <span>Gelembung &amp; Partikel Air</span>
           <button id="sBubbles" class="s-toggle on">ON</button>
         </div>
         <div class="s-row">
-          <span>Kerapatan Karang/Kelp</span>
+          <span>Kerapatan Dekorasi Laut</span>
           <button id="sDecor" class="s-toggle on">NORMAL</button>
         </div>
       </div>
@@ -361,6 +361,107 @@
     { name: "Raja Samudra",    w: { shark: .2,  jelly: .2,  manta: .25, orca: .35 } }
   ];
   const ENEMY_NAMES = { shark: "Hiu", jelly: "Ubur-ubur", manta: "Pari Manta", orca: "Paus Orca" };
+
+  // ---------------------------------------------------------------------
+  //  BIOME / LINGKUNGAN PER LEVEL
+  //  fog/near/far : kabut & jarak pandang      sky/ground : cahaya hemisfer
+  //  sun/sunI     : warna & kuat cahaya utama  rim/rimI   : cahaya tepi
+  //  ray/rayI     : sinar matahari             exp        : exposure
+  //  caustic      : kuat kaustik               sand       : warna pasir
+  //  rock         : warna batu                 sway       : kuat ayunan kelp/lamun
+  //  decor        : bobot dekorasi { jenis: bobot | [bobot, xMin, xMax] }
+  //  amb          : partikel udara (plankton, debu, bara, dll)
+  // ---------------------------------------------------------------------
+  const BIOMES = [
+    { desc: "Karang cerah & air jernih",
+      fog: 0x0e75a5, near: 32, far: 145, sky: 0xd8f6ff, ground: 0x1a6a78, hemi: 0.75,
+      sun: 0xfff3d6, sunI: 1.5, rim: 0x55d4ff, rimI: 0.8, ray: 0xffffff, rayI: 0.5,
+      exp: 1.15, caustic: 1.2, sand: 0xe6dcc0, rock: 0xffffff, sway: 1,
+      decor: { coral: 0.5, rock: 0.18, grass: 0.14, kelp: 0.1 },
+      kelp: ["green"], coral: [0xff6f91, 0xff9671, 0xffc75f, 0xc34a9b, 0x4fd6c8],
+      grass: [0x5ac84a, 0x7fd44a, 0x3fb060],
+      amb: { n: 110, size: 0.12, color: 0xffffff, op: 0.55, vx: 0, vy: 0.25 } },
+
+    { desc: "Teluk berpendar ungu & merah muda",
+      fog: 0x1b4f8c, near: 28, far: 138, sky: 0xe0d0ff, ground: 0x2a2a6a, hemi: 0.65,
+      sun: 0xe8dcff, sunI: 1.25, rim: 0xff8ae0, rimI: 0.9, ray: 0xe8c8ff, rayI: 0.4,
+      exp: 1.1, caustic: 1.0, sand: 0xcfc8dc, rock: 0xd8d0f0, sway: 1.1,
+      decor: { coral: 0.3, glow: 0.2, rock: 0.15, kelp: 0.2, grass: 0.15 },
+      kelp: ["teal"], coral: [0xd35fcf, 0xff8ad8, 0x9b6cff, 0xff6fb5],
+      glow: [0xff7ad9, 0xb48aff, 0x7ad8ff], grass: [0x4aa8a0, 0x6ac0b0, 0x8ad0c0],
+      amb: { n: 220, size: 0.2, color: 0xffb8f0, op: 0.7, vx: 0.3, vy: 0.35 } },
+
+    { desc: "Hamparan lamun hijau",
+      fog: 0x106a5e, near: 26, far: 130, sky: 0xd0ffd8, ground: 0x143a22, hemi: 0.7,
+      sun: 0xfff0c0, sunI: 1.35, rim: 0x7affc0, rimI: 0.6, ray: 0xeaffd0, rayI: 0.45,
+      exp: 1.1, caustic: 1.1, sand: 0xb8c49a, rock: 0xc8d8b8, sway: 1.2, count: 140,
+      decor: { grass: [0.62, 3, 45], rock: 0.1, coral: 0.06, kelp: 0.14 },
+      kelp: ["lime"], coral: [0xffc75f, 0xff9671, 0x8ad04a],
+      grass: [0x5ac84a, 0x80d84a, 0x3a9a4a, 0xa8d840, 0x6ac860],
+      amb: { n: 150, size: 0.14, color: 0xd0ff90, op: 0.6, vx: 0, vy: 0.12 } },
+
+    { desc: "Dataran pasir putih & batu besar",
+      fog: 0x2b84b0, near: 34, far: 150, sky: 0xe8fbff, ground: 0x6a8a90, hemi: 0.8,
+      sun: 0xfffbe8, sunI: 1.6, rim: 0x88e0ff, rimI: 0.7, ray: 0xfff8e0, rayI: 0.5,
+      exp: 1.2, caustic: 1.3, sand: 0xf8f0d8, rock: 0xe8e0d0, sway: 0.9, count: 70, rockS: 1.6,
+      decor: { rock: 0.4, coral: 0.25, grass: 0.2, kelp: 0.15 },
+      kelp: ["green"], coral: [0xff9671, 0xffc75f, 0xff6f91],
+      grass: [0x7fd44a, 0x9ad850, 0x5ac84a],
+      amb: { n: 200, size: 0.12, color: 0xfff0c8, op: 0.5, vx: -1.2, vy: 0.05 } },
+
+    { desc: "Rimba kelp keemasan",
+      fog: 0x1c5a3a, near: 24, far: 128, sky: 0xd0ffa8, ground: 0x1a3a18, hemi: 0.6,
+      sun: 0xe8ffa8, sunI: 1.3, rim: 0x90ff90, rimI: 0.5, ray: 0xd8ff90, rayI: 0.6,
+      exp: 1.05, caustic: 0.9, sand: 0x8a8a5a, rock: 0xa0b090, sway: 1.4, count: 130, kelpH: 1.25,
+      decor: { kelp: [0.75, 8, 48], rock: 0.08, grass: 0.1, coral: 0.07 },
+      kelp: ["green", "gold", "lime"], coral: [0xc0a040, 0xff9671],
+      grass: [0x4a8a30, 0x6aa040, 0x88b040],
+      amb: { n: 200, size: 0.16, color: 0xffe890, op: 0.6, vx: 0.4, vy: 0.18 } },
+
+    { desc: "Arus kencang & karang biru",
+      fog: 0x0a3f78, near: 26, far: 132, sky: 0xb8d8ff, ground: 0x0a2a50, hemi: 0.55,
+      sun: 0xcfe8ff, sunI: 1.1, rim: 0x60b8ff, rimI: 0.8, ray: 0xbfe0ff, rayI: 0.25,
+      exp: 1.05, caustic: 0.8, sand: 0x9aa8b0, rock: 0x9ab0c8, sway: 2.2, spireH: [8, 14],
+      decor: { rock: 0.3, coral: 0.2, kelp: 0.28, spire: 0.1, grass: 0.12 },
+      kelp: ["teal"], coral: [0x4fa8e0, 0x3ac8c8, 0x6a7cff, 0x2a8ab0],
+      grass: [0x2a8a80, 0x3a9a90],
+      amb: { n: 280, size: 0.13, color: 0xcfe8ff, op: 0.55, vx: -6, vy: 0, zk: 0.5 } },
+
+    { desc: "Dinding ngarai laut dalam",
+      fog: 0x06284f, near: 24, far: 128, sky: 0x7098d8, ground: 0x061a30, hemi: 0.5,
+      sun: 0x9fc8ff, sunI: 0.85, rim: 0x4080ff, rimI: 0.7, ray: 0x80b0ff, rayI: 0.12,
+      exp: 1.0, caustic: 0.45, sand: 0x5a6a80, rock: 0x7a90b0, sway: 1, rockS: 1.4,
+      spireH: [14, 28], spireW: 2.2,
+      decor: { spire: [0.38, 14, 36], rock: 0.28, coral: 0.08, kelp: 0.14, glow: 0.04 },
+      kelp: ["deep"], coral: [0x3a5a9a, 0x4a6ab0, 0x5a4a9a], glow: [0x40b0ff],
+      amb: { n: 260, size: 0.11, color: 0xa8d0ff, op: 0.5, vx: 0, vy: -0.7 } },
+
+    { desc: "Gelap penuh cahaya biolumin",
+      fog: 0x030f20, near: 22, far: 125, sky: 0x2a4a8a, ground: 0x020814, hemi: 0.38,
+      sun: 0x5a7aff, sunI: 0.6, rim: 0x20d8ff, rimI: 0.6, ray: 0x3060ff, rayI: 0.02,
+      exp: 0.92, caustic: 0.15, sand: 0x2a3444, rock: 0x405468, sway: 1, spireH: [8, 16],
+      decor: { glow: 0.42, rock: 0.22, spire: 0.1, kelp: 0.16, coral: 0.1 },
+      kelp: ["deep"], coral: [0x1a3a6a, 0x2a2a6a],
+      glow: [0x20ffd0, 0x3a8cff, 0xa050ff, 0x20e0ff, 0x40ff90],
+      amb: { n: 300, size: 0.28, color: 0x40ffe0, op: 0.85, vx: 0.3, vy: 0.15 } },
+
+    { desc: "Ventilasi panas & bara api",
+      fog: 0x14060c, near: 22, far: 120, sky: 0x5a2030, ground: 0x120408, hemi: 0.36,
+      sun: 0xff7050, sunI: 0.6, rim: 0xff3a1a, rimI: 1.0, ray: 0xff5030, rayI: 0.0,
+      exp: 0.92, caustic: 0.05, sand: 0x2e1c1e, rock: 0x5a4448, sway: 1, spireH: [10, 22],
+      decor: { vent: 0.28, spire: 0.28, rock: 0.24, glow: 0.14, crystal: 0.06 },
+      kelp: ["deep"], glow: [0xff4a1a, 0xff8a2a, 0xff2a6a], crystal: 0xff3a5a,
+      amb: { n: 240, size: 0.18, color: 0xff7030, op: 0.9, vx: 0.2, vy: 2.2 } },
+
+    { desc: "Reruntuhan emas kerajaan",
+      fog: 0x1a1040, near: 26, far: 135, sky: 0xffe9b0, ground: 0x2a1a5a, hemi: 0.6,
+      sun: 0xffd98a, sunI: 1.15, rim: 0xb080ff, rimI: 0.8, ray: 0xffd070, rayI: 0.6,
+      exp: 1.1, caustic: 0.9, sand: 0xc8aa78, rock: 0x9a90b0, sway: 1,
+      decor: { column: 0.34, crystal: 0.2, rock: 0.1, coral: 0.14, glow: 0.12, kelp: 0.1 },
+      kelp: ["gold"], coral: [0xffc75f, 0xffe08a, 0xd89a2a, 0xff9a5a],
+      glow: [0xffc040, 0xffe080, 0xb080ff], crystal: 0xffc040,
+      amb: { n: 260, size: 0.22, color: 0xffd870, op: 0.85, vx: 0.2, vy: 0.3 } }
+  ];
 
   const ENEMY = {
     shark: { hit: { w: 1.0, h: 0.95, l: 3.4, oy: 0 },    mul: [1.0, 1.2] },
@@ -485,7 +586,6 @@
   //  RENDERER, SCENE, KAMERA
   // =====================================================================
   const FOG_SHALLOW = new THREE.Color(0x0a4a7a);
-  const FOG_DEEP = new THREE.Color(0x020914);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -526,17 +626,12 @@
   scene.environment = makeEnv(0x02070d, 0x0d3550, 0x9fd8f0);
   const goldEnv = makeEnv(0x5a2e05, 0xc98a2a, 0xfff4d0);
 
-  const theme = { fog: FOG_SHALLOW.clone(), hemi: 0.6, sun: 1.35, ray: 0.35, rim: 0.8, exposure: 1.1, caustic: 1, sand: 0.86 };
-  function setTheme(t) {
-    theme.fog.copy(FOG_SHALLOW).lerp(FOG_DEEP, t);
-    theme.hemi = 0.6 - 0.25 * t;
-    theme.sun = 1.35 - 0.75 * t;
-    theme.ray = 0.35 * (1 - 0.85 * t);
-    theme.rim = 0.8 - 0.25 * t;
-    theme.exposure = 1.1 - 0.2 * t;
-    theme.caustic = 1 - 0.85 * t;
-    theme.sand = 0.86 - 0.5 * t;
-  }
+  // Target tema (diisi oleh setBiome, lalu di-lerp ke scene di updateWorld)
+  const theme = {
+    fog: new THREE.Color(), sunCol: new THREE.Color(), hemiSky: new THREE.Color(), hemiGround: new THREE.Color(),
+    rimCol: new THREE.Color(), rayCol: new THREE.Color(), sandCol: new THREE.Color(),
+    hemi: 0.6, sun: 1.35, rim: 0.8, ray: 0.35, exposure: 1.1, caustic: 1, fogNear: 28, fogFar: 140
+  };
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -606,10 +701,12 @@
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
-  function makeRayTexture() {
+  // rev = true -> terang di bawah, memudar ke atas (dipakai untuk asap ventilasi)
+  function makeRayTexture(rev) {
     const [c, g] = makeCanvas(64, 256);
     const v = g.createLinearGradient(0, 0, 0, 256);
-    v.addColorStop(0, "rgba(255,255,255,0.55)"); v.addColorStop(1, "rgba(255,255,255,0)");
+    v.addColorStop(0, rev ? "rgba(255,255,255,0)" : "rgba(255,255,255,0.55)");
+    v.addColorStop(1, rev ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0)");
     g.fillStyle = v; g.fillRect(0, 0, 64, 256);
     g.globalCompositeOperation = "destination-in";
     const h = g.createLinearGradient(0, 0, 64, 0);
@@ -618,6 +715,15 @@
     const t = new THREE.CanvasTexture(c);
     t.encoding = THREE.sRGBEncoding;
     return t;
+  }
+  function makeDotTexture() {
+    const [c, g] = makeCanvas(32, 32);
+    const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    r.addColorStop(0, "rgba(255,255,255,1)");
+    r.addColorStop(0.35, "rgba(255,255,255,0.6)");
+    r.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = r; g.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(c);
   }
 
   // =====================================================================
@@ -630,6 +736,8 @@
   const sm = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const sgnPow = (v, p) => Math.sign(v) * Math.pow(Math.abs(v), p);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const hex6 = n => "#" + n.toString(16).padStart(6, "0");
   const tmpColor = new THREE.Color();
 
   class Builder {
@@ -704,6 +812,19 @@
       g.computeVertexNormals();
       return g;
     }
+  }
+
+  // Benda putar (kolom, dll). prof = [[radius, y], ...] dari sumbu bawah ke sumbu atas.
+  function revolve(b, prof, colorFn, nu, flute) {
+    const from = b.i.length, n = prof.length - 1;
+    b.surface(nu, n * 6, (u, v) => {
+      const s = v * n, k = Math.min(n - 1, Math.floor(s)), f = s - k, p = prof[k], q = prof[k + 1];
+      const th = u * Math.PI * 2;
+      const r = (p[0] + (q[0] - p[0]) * f) * (1 + (flute || 0) * Math.cos(th * 12));
+      const y = p[1] + (q[1] - p[1]) * f;
+      return [Math.cos(th) * r, y, Math.sin(th) * r, colorFn(y, th)];
+    }, true);
+    b.orient(from);
   }
 
   function addMorphs(geo, fns) {
@@ -1241,7 +1362,26 @@
     return [V(n.x * r, n.y * r * 0.75 + 0.3, n.z * r), mix(C(0x6e6e6e), C(0xffffff), groove)];
   });
   const coralGeos = [branchCoral(), branchCoral(), tubeSponge(), brainCoral()];
-  const coralMats = [0xff6f91, 0xff9671, 0xffc75f, 0xc34a9b].map(c => caustics(stdMat({ color: lin(c), roughness: 0.6, side: THREE.DoubleSide }), 1.2));
+
+  // Material karang: dibuat sesuai warna biome (di-cache)
+  const coralMatCache = new Map();
+  function coralMat(hex) {
+    if (!coralMatCache.has(hex))
+      coralMatCache.set(hex, caustics(stdMat({ color: lin(hex), roughness: 0.6, side: THREE.DoubleSide }), 1.2));
+    return coralMatCache.get(hex);
+  }
+  // Karang bercahaya (biolumin) - intensitas berdenyut di updateWorld
+  const glowMatCache = new Map();
+  function glowMat(hex) {
+    if (!glowMatCache.has(hex)) {
+      const m = caustics(stdMat({
+        color: lin(hex), emissive: lin(hex), emissiveIntensity: 0.9, roughness: 0.5, side: THREE.DoubleSide
+      }), 0.4);
+      m.userData.ph = Math.random() * 6;
+      glowMatCache.set(hex, m);
+    }
+    return glowMatCache.get(hex);
+  }
 
   function kelpGeo(hex) {
     const b = new Builder(), H = 10, base = C(hex);
@@ -1261,46 +1401,210 @@
     const w = y => Math.pow(clamp01(y / H), 2);
     return addMorphs(b.build(), [(x, y) => [1.3 * w(y), 0, 0], (x, y) => [0, 0, 0.9 * w(y) * Math.sin(y * 0.7)]]);
   }
-  const kelpGeos = [0x2a7a3c, 0x3c8a35, 0x1f6b4a, 0x4a7d2c].map(kelpGeo);
+  // Palet kelp (dibangun malas / lazy agar loading awal tetap cepat)
+  const KELP_PAL = {
+    green: [0x2a7a3c, 0x3c8a35, 0x1f6b4a, 0x4a7d2c],
+    gold:  [0x9a8a2a, 0xb09a30, 0x8a7a28],
+    teal:  [0x1f7a7a, 0x2a8a8a, 0x1a6a8a],
+    lime:  [0x6ab03a, 0x80c040, 0x58a048],
+    deep:  [0x14404a, 0x1a3a5a, 0x103848]
+  };
+  const kelpCache = {};
+  function getKelpGeos(name) {
+    if (!kelpCache[name]) kelpCache[name] = KELP_PAL[name].map(kelpGeo);
+    return kelpCache[name];
+  }
+  getKelpGeos("green");
   const kelpMat = caustics(stdMat({ side: THREE.DoubleSide, roughness: 0.55, morphTargets: true, morphNormals: true }), 0.8);
 
+  // Rumput laut (lamun)
+  function grassGeo(hexes) {
+    const b = new Builder();
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * 1.3;
+      const x0 = Math.cos(a) * d, z0 = Math.sin(a) * d;
+      const h = 1.1 + Math.random() * 1.1, wid = 0.05 + Math.random() * 0.05;
+      const dir = Math.random() * TAU, lean = 0.3 + Math.random() * 0.5;
+      const base = C(pick(hexes)), tip = mix(base, C(0xe8ff90), 0.45);
+      b.surface(1, 8, (u, v) => {
+        const s = u - 0.5, w = wid * (1 - v) * s * 2, bend = lean * v * v * h;
+        return [x0 + Math.cos(dir) * bend - Math.sin(dir) * w, v * h * (1 - 0.15 * v), z0 + Math.sin(dir) * bend + Math.cos(dir) * w, mix(base, tip, v)];
+      });
+    }
+    const w = y => Math.pow(clamp01(y / 2), 2);
+    return addMorphs(b.build(), [(x, y) => [0.55 * w(y), 0, 0], (x, y) => [0, 0, 0.45 * w(y)]]);
+  }
+  function getGrassGeos(bm) {
+    if (!bm._grass) bm._grass = [0, 1, 2].map(() => grassGeo(bm.grass));
+    return bm._grass;
+  }
+
+  // Kolom reruntuhan (level Raja Samudra)
+  function makeColumn(h) {
+    const b = new Builder();
+    const stone = C(0x9aa4b4), dark = C(0x5a6678), moss = C(0x2f6a50), gold = C(0xe8b84a), R = 0.58;
+    const prof = [[0, 0], [1, 0], [1, .3], [.8, .38], [R + .04, .55], [R + .04, .8], [R + .1, .85], [R + .1, .97], [R + .04, 1.02], [R, 1.2],
+      [R - .04, h - 1.5], [R - .04, h - 1.2], [R + .08, h - 1.15], [R + .08, h - 1.03], [R - .02, h - .98], [R - .02, h - .75],
+      [.9, h - .5], [.95, h - .15], [0, h - .15]];
+    revolve(b, prof, (y, th) => {
+      let c = mix(stone, dark, 0.35 + 0.15 * Math.sin(th * 7 + y * 2.3));
+      c = mix(c, moss, sm(1.6, 0.2, y) * 0.8);
+      if ((y > 0.84 && y < 0.98) || (y > h - 1.16 && y < h - 1.02)) c = gold.clone();
+      return c;
+    }, 40, 0.045);
+    return b.build();
+  }
+  const columnGeos = [makeColumn(9), makeColumn(6.2), makeColumn(3.8)];
+  const fallenGeo = makeColumn(7);
+  const ruinMat = caustics(stdMat({ roughness: 0.8, metalness: 0.05 }), 1.0);
+
+  // Ventilasi panas (level Jurang Abisal)
+  const ventGeo = (() => {
+    const b = new Builder();
+    b.tube([V(0, -0.5, 0), V(0.15, 1, 0.1), V(0, 2.4, 0.05), V(0, 3.4, 0)],
+      t => 0.95 - 0.6 * t + 0.08 * Math.sin(t * 30), 20, 40, t => mix(C(0x1a1012), C(0x4a2a24), t));
+    return b.build();
+  })();
+  const ventGlowGeo = new THREE.CircleGeometry(0.34, 20);
+  const ventGlowMat = new THREE.MeshBasicMaterial({ color: 0xff6a20, toneMapped: false, side: THREE.DoubleSide });
+  const plumeTex = makeRayTexture(true);
+  const plumeGeo = new THREE.PlaneGeometry(4, 16); plumeGeo.translate(0, 8, 0);
+  const plumeMat = new THREE.MeshBasicMaterial({
+    map: plumeTex, color: 0xff7a40, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+  });
+  function buildVent() {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(ventGeo, rockMat));
+    const glow = new THREE.Mesh(ventGlowGeo, ventGlowMat);
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 3.38;
+    g.add(glow);
+    const plumes = [];
+    for (let i = 0; i < 2; i++) {
+      const p = new THREE.Mesh(plumeGeo, plumeMat);
+      p.position.y = 3.4; p.rotation.y = i * Math.PI / 2;
+      g.add(p); plumes.push(p);
+    }
+    g.userData.plumes = plumes;
+    const s = 0.8 + Math.random() * 0.7;
+    g.scale.set(s, s, s);
+    g.rotation.y = Math.random() * TAU;
+    return g;
+  }
+
+  // Kristal (Jurang Abisal & Raja Samudra)
+  const crystalGeo = new THREE.ConeGeometry(0.4, 1, 6); crystalGeo.translate(0, 0.5, 0);
+  const crystalMatCache = new Map();
+  function crystalMat(hex) {
+    if (!crystalMatCache.has(hex))
+      crystalMatCache.set(hex, new THREE.MeshStandardMaterial({
+        color: lin(hex), emissive: lin(hex), emissiveIntensity: 0.55, metalness: 0.3, roughness: 0.2,
+        flatShading: true, envMap: goldEnv, envMapIntensity: 1.0
+      }));
+    return crystalMatCache.get(hex);
+  }
+  function buildCrystal(hex) {
+    const g = new THREE.Group(), mat = crystalMat(hex), n = 4 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(crystalGeo, mat), h = 0.8 + Math.random() * 2.2, w = 0.5 + Math.random() * 0.4;
+      m.scale.set(w, h, w);
+      m.position.set((Math.random() - 0.5) * 1.4, 0, (Math.random() - 0.5) * 1.4);
+      m.rotation.set((Math.random() - 0.5) * 0.7, Math.random() * TAU, (Math.random() - 0.5) * 0.7);
+      g.add(m);
+    }
+    return g;
+  }
+
+  // --- Sistem dekorasi per biome ---
   const decor = [];
-  const pick = a => a[Math.floor(Math.random() * a.length)];
-  function buildDecor(kind) {
+  const KIND_X = {
+    kelp: [15, 55], rock: [4, 52], coral: [4, 52], glow: [4, 45], grass: [4, 40],
+    spire: [17, 45], vent: [6, 30], column: [7, 40], crystal: [6, 45]
+  };
+  const TALL = { kelp: 1, spire: 1, column: 1 };
+
+  function buildDecor(kind, bm) {
     let m;
     if (kind === "kelp") {
-      m = new THREE.Mesh(pick(kelpGeos), kelpMat);
-      m.scale.set(1, 0.6 + Math.random() * 0.8, 1);
+      m = new THREE.Mesh(pick(getKelpGeos(pick(bm.kelp || ["green"]))), kelpMat);
+      m.scale.set(1, (0.6 + Math.random() * 0.8) * (bm.kelpH || 1), 1);
       m.rotation.y = Math.random() * 0.8 - 0.4;
+    } else if (kind === "grass") {
+      m = new THREE.Mesh(pick(getGrassGeos(bm)), kelpMat);
+      const s = 1.2 + Math.random() * 1.0;
+      m.scale.set(s, 0.8 + Math.random() * 0.8, s);
+      m.rotation.y = Math.random() * TAU;
     } else if (kind === "rock") {
       m = new THREE.Mesh(pick(rockGeos), rockMat);
-      const s = 1.2 + Math.random() * 2.4;
+      const s = (1.2 + Math.random() * 2.4) * (bm.rockS || 1);
       m.scale.set(s, s * 0.6, s);
       m.rotation.y = Math.random() * TAU;
-    } else {
-      m = new THREE.Mesh(pick(coralGeos), pick(coralMats));
+    } else if (kind === "spire") {
+      m = new THREE.Mesh(pick(rockGeos), rockMat);
+      const hr = bm.spireH || [6, 12], w = (1.2 + Math.random() * 1.4) * (bm.spireW || 1);
+      m.scale.set(w, hr[0] + Math.random() * (hr[1] - hr[0]), w);
+      m.rotation.y = Math.random() * TAU;
+    } else if (kind === "coral") {
+      m = new THREE.Mesh(pick(coralGeos), coralMat(pick(bm.coral)));
       m.scale.setScalar(0.8 + Math.random() * 0.6);
+      m.rotation.y = Math.random() * TAU;
+    } else if (kind === "glow") {
+      m = new THREE.Mesh(pick(coralGeos), glowMat(pick(bm.glow)));
+      m.scale.setScalar(0.9 + Math.random() * 0.5);
+      m.rotation.y = Math.random() * TAU;
+    } else if (kind === "vent") {
+      m = buildVent();
+    } else if (kind === "crystal") {
+      m = buildCrystal(bm.crystal);
+    } else if (kind === "column") {
+      if (Math.random() < 0.22) {
+        m = new THREE.Group();
+        const c = new THREE.Mesh(fallenGeo, ruinMat);
+        c.rotation.z = -Math.PI / 2; c.position.y = 0.85;
+        m.add(c);
+      } else {
+        m = new THREE.Mesh(pick(columnGeos), ruinMat);
+      }
       m.rotation.y = Math.random() * TAU;
     }
     return m;
   }
   function placeDecor(d, z) {
-    const tall = d.kind === "kelp";
-    const x = (Math.random() < 0.5 ? -1 : 1) * (tall ? 15 + Math.random() * 40 : 4 + Math.random() * 48);
-    const y = FLOOR_Y + sandHeight(x, z - floor.position.z) + (d.kind === "rock" ? 0.2 : -0.2);
+    const lo = Math.max(d.x0, d.tall ? boundX + 1.2 : 0);
+    const hi = Math.max(d.x1, lo + 10);
+    const x = (Math.random() < 0.5 ? -1 : 1) * (lo + Math.random() * (hi - lo));
+    const off = (d.kind === "rock" || d.kind === "spire") ? 0.2 : (d.kind === "column" || d.kind === "vent") ? -0.1 : -0.2;
+    const y = FLOOR_Y + sandHeight(x, z - floor.position.z) + off;
     d.obj.position.set(x, y, z);
   }
-  for (let i = 0; i < 110; i++) {
-    const r = Math.random();
-    const kind = r < 0.45 ? "kelp" : r < 0.7 ? "rock" : "coral";
-    const d = { kind, obj: buildDecor(kind), phase: Math.random() * 6, idx: i };
-    placeDecor(d, -Math.random() * CONFIG.far);
-    scene.add(d.obj);
-    decor.push(d);
+  function rebuildDecor(bm) {
+    for (const d of decor) scene.remove(d.obj);
+    decor.length = 0;
+    const kinds = []; let total = 0;
+    for (const k in bm.decor) {
+      const a = Array.isArray(bm.decor[k]) ? bm.decor[k] : [bm.decor[k]];
+      if (!(a[0] > 0)) continue;
+      kinds.push({ kind: k, w: a[0], x0: a[1] !== undefined ? a[1] : KIND_X[k][0], x1: a[2] !== undefined ? a[2] : KIND_X[k][1] });
+      total += a[0];
+    }
+    const n = bm.count || 110;
+    for (let i = 0; i < n; i++) {
+      let r = Math.random() * total, kd = kinds[kinds.length - 1];
+      for (const k of kinds) { r -= k.w; if (r <= 0) { kd = k; break; } }
+      const obj = buildDecor(kd.kind, bm);
+      const d = {
+        kind: kd.kind, obj, phase: Math.random() * 6, idx: i, x0: kd.x0, x1: kd.x1,
+        tall: !!TALL[kd.kind], sway: kd.kind === "kelp" || kd.kind === "grass", plumes: obj.userData.plumes || null
+      };
+      placeDecor(d, -Math.random() * CONFIG.far);
+      obj.visible = settings.decorFull ? true : (i % 2 === 0);
+      scene.add(obj);
+      decor.push(d);
+    }
   }
 
   const rays = [];
-  const rayTex = makeRayTexture();
+  const rayTex = makeRayTexture(false);
   for (let i = 0; i < 10; i++) {
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(8 + Math.random() * 6, 80),
@@ -1322,6 +1626,52 @@
     m.scale.setScalar(0.5 + Math.random() * 1.6);
     scene.add(m);
     bubbles.push({ m, rise: 0.5 + Math.random() * 1.5 });
+  }
+
+  // --- Partikel udara per biome (plankton, debu pasir, salju laut, bara, dll) ---
+  const AMB_MAX = 320, AMB_X = 36, AMB_DEPTH = 110, AMB_YLO = -11, AMB_YHI = 14;
+  const ambPos = new Float32Array(AMB_MAX * 3), ambSeed = new Float32Array(AMB_MAX);
+  function resetAmb(i, initial) {
+    ambPos[i * 3] = (Math.random() - 0.5) * 2 * AMB_X;
+    ambPos[i * 3 + 1] = AMB_YLO + Math.random() * (AMB_YHI - AMB_YLO);
+    ambPos[i * 3 + 2] = initial ? 8 - Math.random() * AMB_DEPTH : -AMB_DEPTH * (0.6 + 0.4 * Math.random());
+  }
+  for (let i = 0; i < AMB_MAX; i++) { resetAmb(i, true); ambSeed[i] = Math.random() * 6.28; }
+  const ambGeo = new THREE.BufferGeometry();
+  ambGeo.setAttribute("position", new THREE.BufferAttribute(ambPos, 3));
+  const ambMat = new THREE.PointsMaterial({
+    size: 0.15, map: makeDotTexture(), transparent: true, opacity: 0.6, depthWrite: false,
+    blending: THREE.AdditiveBlending, sizeAttenuation: true
+  });
+  const ambPoints = new THREE.Points(ambGeo, ambMat);
+  ambPoints.frustumCulled = false;
+  scene.add(ambPoints);
+
+  // --- Terapkan biome (warna air, cahaya, pasir, dekorasi, partikel) ---
+  let biome = BIOMES[0];
+  function snapTheme() {
+    scene.fog.color.copy(theme.fog); scene.background.copy(theme.fog);
+    scene.fog.near = theme.fogNear; scene.fog.far = theme.fogFar;
+    hemi.color.copy(theme.hemiSky); hemi.groundColor.copy(theme.hemiGround); hemi.intensity = theme.hemi;
+    sun.color.copy(theme.sunCol); sun.intensity = theme.sun;
+    rim.color.copy(theme.rimCol); rim.intensity = theme.rim;
+    renderer.toneMappingExposure = theme.exposure;
+    causticU.uCausticPower.value = theme.caustic;
+    floor.material.color.copy(theme.sandCol);
+    rays.forEach(r => { r.m.material.opacity = theme.ray; r.m.material.color.copy(theme.rayCol); });
+  }
+  function setBiome(i) {
+    const bm = biome = BIOMES[i];
+    theme.fog.set(bm.fog); theme.sunCol.set(bm.sun); theme.hemiSky.set(bm.sky); theme.hemiGround.set(bm.ground);
+    theme.rimCol.set(bm.rim); theme.rayCol.set(bm.ray); theme.sandCol.copy(lin(bm.sand));
+    theme.hemi = bm.hemi; theme.sun = bm.sunI; theme.rim = bm.rimI; theme.ray = bm.rayI;
+    theme.exposure = bm.exp; theme.caustic = bm.caustic; theme.fogNear = bm.near; theme.fogFar = bm.far;
+    rockMat.color.copy(lin(bm.rock));
+    const a = bm.amb;
+    ambMat.color.set(a.color); ambMat.size = a.size; ambMat.opacity = a.op;
+    ambGeo.setDrawRange(0, a.n);
+    rebuildDecor(bm);
+    snapTheme();
   }
 
   // =====================================================================
@@ -1805,6 +2155,21 @@
   const playerSwim = [];
   player.traverse(o => { if (o.morphTargetInfluences) playerSwim.push(o); });
 
+  function updateAmbient(dt) {
+    if (!ambPoints.visible) return;
+    const a = biome.amb, zk = a.zk === undefined ? 1 : a.zk;
+    for (let i = 0; i < a.n; i++) {
+      const k = i * 3, sd = ambSeed[i];
+      ambPos[k] += (a.vx + Math.sin(time * 0.6 + sd) * 0.35) * dt;
+      ambPos[k + 1] += (a.vy + Math.cos(time * 0.5 + sd * 1.7) * 0.15) * dt;
+      ambPos[k + 2] += worldSpeed * zk * dt;
+      if (ambPos[k + 2] > CAM.z + 4) resetAmb(i, false);
+      if (ambPos[k] > AMB_X) ambPos[k] -= AMB_X * 2; else if (ambPos[k] < -AMB_X) ambPos[k] += AMB_X * 2;
+      if (ambPos[k + 1] > AMB_YHI) ambPos[k + 1] = AMB_YLO; else if (ambPos[k + 1] < AMB_YLO) ambPos[k + 1] = AMB_YHI;
+    }
+    ambGeo.attributes.position.needsUpdate = true;
+  }
+
   function updateWorld(dt) {
     time += dt;
 
@@ -1817,33 +2182,46 @@
 
     const lt = Math.min(1, dt * 2);
     scene.fog.color.lerp(theme.fog, lt);
+    scene.fog.near += (theme.fogNear - scene.fog.near) * lt;
+    scene.fog.far += (theme.fogFar - scene.fog.far) * lt;
     scene.background.copy(scene.fog.color);
+    hemi.color.lerp(theme.hemiSky, lt); hemi.groundColor.lerp(theme.hemiGround, lt);
+    sun.color.lerp(theme.sunCol, lt); rim.color.lerp(theme.rimCol, lt);
     hemi.intensity += (theme.hemi - hemi.intensity) * lt;
     sun.intensity += (theme.sun - sun.intensity) * lt;
     rim.intensity += (theme.rim - rim.intensity) * lt;
     renderer.toneMappingExposure += (theme.exposure - renderer.toneMappingExposure) * lt;
     causticU.uCausticPower.value += (theme.caustic - causticU.uCausticPower.value) * lt;
     causticU.uCausticTime.value = time;
-    floor.material.color.r += (theme.sand * theme.sand - floor.material.color.r) * lt;
-    floor.material.color.g = floor.material.color.b = floor.material.color.r;
+    floor.material.color.lerp(theme.sandCol, lt);
 
     scroll += worldSpeed * dt;
     causticU.uCausticScroll.value = scroll % 1000;
     floor.position.z = FLOOR_Z + (scroll % FLOOR_PERIOD);
 
+    const sw = biome.sway || 1;
+    for (const m of glowMatCache.values()) m.emissiveIntensity = 0.75 + 0.3 * Math.sin(time * 1.6 + m.userData.ph);
     for (const d of decor) {
       if (!d.obj.visible) continue;
       d.obj.position.z += worldSpeed * dt;
       if (d.obj.position.z > CAM.z + 4) placeDecor(d, -CONFIG.far - Math.random() * 20);
-      if (d.kind === "kelp") {
+      if (d.sway) {
         const inf = d.obj.morphTargetInfluences;
-        inf[0] = Math.sin(time * 1.3 + d.phase) * 0.9; inf[1] = Math.cos(time * 1.1 + d.phase);
+        inf[0] = Math.sin(time * 1.3 * Math.min(sw, 1.6) + d.phase) * 0.9 * sw;
+        inf[1] = Math.cos(time * 1.1 + d.phase) * sw;
+      } else if (d.plumes) {
+        for (let i = 0; i < d.plumes.length; i++) {
+          const p = d.plumes[i];
+          p.scale.y = 0.85 + 0.3 * Math.sin(time * 1.7 + d.phase + i * 1.3);
+          p.scale.x = 0.9 + 0.2 * Math.sin(time * 2.3 + d.phase * 2 + i);
+        }
       }
     }
     if (settings.rays) {
       for (const r of rays) {
         r.m.rotation.z = 0.25 + Math.sin(time * 0.3 + r.phase) * 0.05;
         r.m.material.opacity += (theme.ray - r.m.material.opacity) * lt;
+        r.m.material.color.lerp(theme.rayCol, lt);
       }
     }
     if (settings.bubbles) {
@@ -1854,6 +2232,7 @@
           b.m.position.set((Math.random() - 0.5) * 65, -11 + Math.random() * 6, -CONFIG.far * (0.3 + Math.random() * 0.7));
         }
       }
+      updateAmbient(dt);
     }
 
     for (const s of enemies.slice()) {
@@ -1919,10 +2298,11 @@
 
     shake = Math.max(0, shake - dt * 2);
     const px = player.position.x, py = player.position.y;
-    const kc = 1 - Math.pow(0.001, dt);
     const targetCamZ = CAM_BASE_Z + (isBoosting ? 1.8 : 0);
-    CAM.x += (px - CAM.x) * kc;
-    CAM.y += (py - CAM.y) * kc;
+    // Kamera terkunci tepat di tengah ikan: ikan selalu di pusat layar,
+    // dan ketika ikan bergerak kamera ikut bergerak bersamanya.
+    CAM.x = px;
+    CAM.y = py;
     CAM.z += (targetCamZ - CAM.z) * Math.min(1, dt * 5);
     camera.position.set(CAM.x + (Math.random() - 0.5) * shake, CAM.y + (Math.random() - 0.5) * shake, CAM.z);
     camera.lookAt(CAM.x, CAM.y, -30);
@@ -1962,7 +2342,7 @@
     clearEntities();
     player.visible = true;
     showHud(false);
-    setTheme(0);
+    setBiome(0);
     panelEl.innerHTML = "";
     const title = document.createElement("div"); title.className = "ptitle"; title.textContent = "MAKAN IKAN 3D";
     const sub = document.createElement("div"); sub.className = "psub";
@@ -1972,6 +2352,8 @@
       const n = i + 1, open = isUnlocked(n), done = bests[i] >= CONFIG.unlockScore;
       const b = document.createElement("button");
       b.className = "lv" + (open ? "" : " locked") + (done ? " done" : "");
+      b.style.backgroundImage = `linear-gradient(160deg, ${hex6(BIOMES[i].fog)}, ${hex6(BIOMES[i].sand)}44)`;
+      b.title = BIOMES[i].desc;
       b.innerHTML = `<b>${n}</b><span>${lv.name}</span><em>${open ? (done ? "✔ " : "★ ") + bests[i] + "/" + CONFIG.unlockScore : "🔒 Terkunci"}</em>`;
       b.onclick = () => { if (open) { Sound.init(); startLevel(n); } };
       grid.appendChild(b);
@@ -1994,7 +2376,7 @@
     player.position.set(0, 0, 0);
     player.rotation.set(0, 0, 0);
     pointer.x = 0; pointer.y = 0;
-    setTheme((n - 1) / 9);
+    setBiome(n - 1);
     labelEl.textContent = `LEVEL ${n} · ${LEVELS[n - 1].name}`;
     bestEl.textContent = `BEST : ${bests[n - 1]}`;
     showHud(true);
@@ -2006,7 +2388,7 @@
     const prev = n > 1 ? Object.keys(LEVELS[n - 2].w) : [];
     const fresh = cur.filter(k => !prev.includes(k)).map(k => ENEMY_NAMES[k]);
     const info = fresh.length ? `Musuh ${n === 1 ? "" : "baru"}: ${fresh.join(", ")}` : "";
-    toast(`LEVEL ${n}\n<small>${LEVELS[n - 1].name}${info ? "<br>" + info : ""}</small>`, 2600);
+    toast(`LEVEL ${n}\n<small>${LEVELS[n - 1].name} — ${BIOMES[n - 1].desc}${info ? "<br>" + info : ""}</small>`, 2800);
   }
 
   function gameOver() {
@@ -2138,6 +2520,7 @@
     blurOn = blurSupported && settings.blur;
     rays.forEach(r => r.m.visible = settings.rays);
     bubbles.forEach(b => b.m.visible = settings.bubbles);
+    ambPoints.visible = settings.bubbles;
     decor.forEach((d, i) => d.obj.visible = settings.decorFull ? true : (i % 2 === 0));
 
     const maxDpr = Math.min(window.devicePixelRatio || 1, 2);
