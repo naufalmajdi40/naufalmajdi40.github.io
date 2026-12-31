@@ -19,16 +19,42 @@
     #levelLabel { top: 12px; left: 50%; transform: translateX(-50%); font-size: 16px; text-align: center; white-space: nowrap; }
 
     #topControls {
-      position: fixed; top: 10px; right: 12px; z-index: 3;
+      position: fixed; top: 10px; right: 12px; z-index: 5;
       display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
     }
+    .top-row { display: flex; gap: 6px; }
     .ctrl-btn {
-      background: rgba(0,0,0,.32); color: #fff; border: 1px solid rgba(255,255,255,.18);
-      border-radius: 10px; padding: 7px 9px; cursor: pointer; font: bold 11px sans-serif;
-      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      background: rgba(0,0,0,.36); color: #fff; border: 1px solid rgba(255,255,255,.2);
+      border-radius: 10px; padding: 7px 10px; cursor: pointer; font: bold 12px sans-serif;
+      backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
     }
-    #mute { font-size: 20px; line-height: 1; padding: 6px 10px; }
+    .ctrl-btn:hover { background: rgba(255,255,255,.16); }
+    .ctrl-btn.icon { font-size: 18px; line-height: 1; padding: 6px 10px; }
     .ctrl-btn.on { background: rgba(0, 185, 255, .55); border-color: rgba(255,255,255,.65); }
+
+    /* Camera Preview PiP */
+    #camPreview {
+      position: fixed; bottom: 16px; left: 14px; z-index: 4; display: none;
+      width: 148px; height: 111px; border-radius: 12px; overflow: hidden;
+      border: 2px solid rgba(0, 210, 255, .75); background: rgba(0,0,0,.6);
+      box-shadow: 0 4px 16px rgba(0,0,0,.45);
+    }
+    #camVideo {
+      width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1);
+      opacity: 0.88;
+    }
+    #camDot {
+      position: absolute; width: 12px; height: 12px; border-radius: 50%;
+      background: #00e5ff; border: 2px solid #fff;
+      box-shadow: 0 0 8px #00e5ff;
+      transform: translate(-50%, -50%); top: 50%; left: 50%;
+      pointer-events: none;
+    }
+    #camStatus {
+      position: absolute; bottom: 2px; left: 0; right: 0;
+      text-align: center; font-size: 9px; font-weight: bold; color: #fff;
+      text-shadow: 0 1px 3px #000; pointer-events: none;
+    }
 
     #boostBtn {
       position: fixed; bottom: 22px; right: 20px; z-index: 3; display: none;
@@ -44,12 +70,13 @@
       border-color: #fff;
     }
     #toast {
-      position: fixed; left: 50%; top: 28%; transform: translateX(-50%); z-index: 2; text-align: center;
-      color: #fff; font-size: 28px; font-weight: bold; white-space: pre-line; line-height: 1.4;
-      text-shadow: 0 3px 10px rgba(0,0,0,.8); pointer-events: none; opacity: 0; transition: opacity .4s;
+      position: fixed; left: 50%; top: 26%; transform: translateX(-50%); z-index: 6; text-align: center;
+      color: #fff; font-size: 26px; font-weight: bold; white-space: pre-line; line-height: 1.4;
+      text-shadow: 0 3px 10px rgba(0,0,0,.8); pointer-events: none; opacity: 0; transition: opacity .35s;
     }
     #toast.show { opacity: 1; }
-    #toast small { font-size: 16px; font-weight: normal; }
+    #toast small { font-size: 15px; font-weight: normal; }
+
     #overlay {
       position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
       color: #fff; text-align: center; text-shadow: 0 2px 8px rgba(0,0,0,.6); z-index: 2;
@@ -57,7 +84,8 @@
     }
     #panel {
       width: calc(100% - 28px); max-width: 580px; max-height: 94vh; overflow-y: auto; box-sizing: border-box;
-      background: rgba(4,30,56,.82); border: 1px solid rgba(255,255,255,.22); border-radius: 18px; padding: 18px 16px;
+      background: rgba(4,30,56,.86); border: 1px solid rgba(255,255,255,.22); border-radius: 18px; padding: 18px 16px;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
     .ptitle { font-size: 30px; font-weight: bold; white-space: pre-line; }
     .psub { font-size: 14px; opacity: .9; margin: 6px 0 14px; line-height: 1.5; white-space: pre-line; }
@@ -74,13 +102,71 @@
     .lv.locked { opacity: .4; cursor: not-allowed; }
     .lv.done { border-color: #ffd21f; }
     .lv.done em { color: #ffd21f; }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 8px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
     .btn {
-      padding: 12px 18px; font-size: 16px; font-weight: bold; cursor: pointer; color: #fff; font-family: inherit;
+      padding: 11px 18px; font-size: 15px; font-weight: bold; cursor: pointer; color: #fff; font-family: inherit;
       background: #1b8fc9; border: 0; border-radius: 12px;
     }
     .btn.alt { background: rgba(255,255,255,.18); }
     .btn.gold { background: #e8a500; }
+
+    /* Settings Modal */
+    #settingsModal {
+      position: fixed; inset: 0; z-index: 10; display: none;
+      align-items: center; justify-content: center;
+      background: rgba(1, 12, 26, .65);
+      backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+    }
+    #settingsModal.open { display: flex; }
+    .s-panel {
+      width: calc(100% - 28px); max-width: 440px; max-height: 90vh; overflow-y: auto;
+      background: rgba(6, 32, 58, .94); border: 1px solid rgba(255,255,255,.25);
+      border-radius: 18px; padding: 18px 18px 16px; color: #fff; box-sizing: border-box;
+      box-shadow: 0 14px 40px rgba(0,0,0,.55);
+    }
+    .s-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,.15); padding-bottom: 10px;
+    }
+    .s-header h2 { margin: 0; font-size: 20px; }
+    .s-close {
+      background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 8px;
+      padding: 6px 11px; font-size: 16px; font-weight: bold; cursor: pointer;
+    }
+    .s-group {
+      background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1);
+      border-radius: 12px; padding: 12px; margin-bottom: 12px;
+    }
+    .s-group-title {
+      font-size: 12px; font-weight: bold; text-transform: uppercase;
+      letter-spacing: 0.8px; color: #6ad4ff; margin-bottom: 10px;
+    }
+    .s-row {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 10px; margin-bottom: 9px; font-size: 13px;
+    }
+    .s-row:last-child { margin-bottom: 0; }
+    .s-seg {
+      display: flex; gap: 4px; background: rgba(0,0,0,.28); padding: 3px; border-radius: 10px;
+    }
+    .s-seg button {
+      background: transparent; color: rgba(255,255,255,.8); border: 0; border-radius: 7px;
+      padding: 6px 9px; font-size: 11px; font-weight: bold; cursor: pointer;
+    }
+    .s-seg button.active { background: #1b8fc9; color: #fff; }
+    .s-toggle {
+      background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.22);
+      border-radius: 20px; padding: 5px 12px; font-size: 11px; font-weight: bold; cursor: pointer;
+      min-width: 62px;
+    }
+    .s-toggle.on { background: #00b0ff; border-color: #fff; }
+    .s-range { width: 135px; accent-color: #00c8ff; cursor: pointer; }
+    .s-mini-btn {
+      background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.22);
+      border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: bold; cursor: pointer;
+    }
+    .s-mini-btn:hover { background: rgba(255,255,255,.28); }
+    .s-hint { font-size: 11px; opacity: .78; line-height: 1.4; margin-top: 4px; }
   </style>
 </head>
 <body>
@@ -94,34 +180,172 @@
   <div id="levelLabel" class="hud"></div>
 
   <div id="topControls">
-    <button id="mute" class="ctrl-btn" title="Suara (M)">🔊</button>
-    <button id="blurBtn" class="ctrl-btn" title="Motion blur (B)">BLUR ON</button>
-    <button id="gyroBtn" class="ctrl-btn" title="Kontrol Gyroscope HP">🧭 GYRO OFF</button>
-    <button id="invertBtn" class="ctrl-btn on" style="display:none" title="Invert sumbu atas-bawah Gyro">↕️ INVERT ON</button>
-    <button id="calBtn" class="ctrl-btn" style="display:none" title="Setel ulang posisi tengah HP">🎯 KALIBRASI</button>
+    <div class="top-row">
+      <button id="mute" class="ctrl-btn icon" title="Suara (M)">🔊</button>
+      <button id="settingsBtn" class="ctrl-btn icon" title="Pengaturan (P)">⚙️</button>
+    </div>
+    <button id="quickCalBtn" class="ctrl-btn on" style="display:none" title="Kalibrasi ulang posisi tengah">🎯 KALIBRASI</button>
+  </div>
+
+  <!-- Camera Head Tracking Preview -->
+  <div id="camPreview">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div id="camDot"></div>
+    <div id="camStatus">Memuat kamera...</div>
   </div>
 
   <button id="boostBtn" title="Tahan Klik / Spasi / Shift">⚡ BOOST</button>
   <div id="toast"></div>
   <div id="overlay"><div id="panel"></div></div>
 
+  <!-- Settings Modal -->
+  <div id="settingsModal">
+    <div class="s-panel">
+      <div class="s-header">
+        <h2>⚙️ Pengaturan</h2>
+        <button id="closeSettings" class="s-close">✕</button>
+      </div>
+
+      <!-- KONTROL -->
+      <div class="s-group">
+        <div class="s-group-title">🎮 Kontrol</div>
+        <div class="s-row" style="flex-direction:column; align-items:stretch;">
+          <span>Mode Kontrol:</span>
+          <div class="s-seg" id="ctrlModeSeg" style="justify-content:space-between;">
+            <button data-mode="pointer" style="flex:1">🖱️ Mouse/Sentuh</button>
+            <button data-mode="gyro" style="flex:1">🧭 Gyro HP</button>
+            <button data-mode="camera" style="flex:1">📷 Kamera</button>
+          </div>
+        </div>
+
+        <!-- Opsi Gyro -->
+        <div id="gyroOpts" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,.1);">
+          <div class="s-row">
+            <span>Sensitivitas Gyro (<span id="gyroSensVal">22°</span>)</span>
+            <input type="range" id="gyroSens" class="s-range" min="10" max="40" value="22">
+          </div>
+          <div class="s-row">
+            <span>Invert Atas-Bawah Gyro</span>
+            <button id="sGyroInvert" class="s-toggle on">ON</button>
+          </div>
+          <div class="s-row">
+            <span>Posisi Netral HP</span>
+            <button id="sGyroCal" class="s-mini-btn">🎯 Kalibrasi</button>
+          </div>
+        </div>
+
+        <!-- Opsi Kamera (Head Tracking) -->
+        <div id="camOpts" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,.1);">
+          <div class="s-row">
+            <span>Sensitivitas Kepala (<span id="camSensVal">2.6</span>x)</span>
+            <input type="range" id="camSens" class="s-range" min="1.2" max="5.0" step="0.1" value="2.6">
+          </div>
+          <div class="s-row">
+            <span>Mirror Kiri-Kanan</span>
+            <button id="sCamMirror" class="s-toggle on">ON</button>
+          </div>
+          <div class="s-row">
+            <span>Invert Atas-Bawah</span>
+            <button id="sCamInvert" class="s-toggle">OFF</button>
+          </div>
+          <div class="s-row">
+            <span>Tampilkan Preview Kamera</span>
+            <button id="sCamPreview" class="s-toggle on">ON</button>
+          </div>
+          <div class="s-row">
+            <span>Posisi Netral Kepala</span>
+            <button id="sCamCal" class="s-mini-btn">🎯 Kalibrasi</button>
+          </div>
+          <div class="s-hint">Gerakkan kepala ke kiri, kanan, atas, atau bawah di depan kamera untuk mengarahkan ikan.</div>
+        </div>
+      </div>
+
+      <!-- GRAFIK -->
+      <div class="s-group">
+        <div class="s-group-title">🎨 Grafik</div>
+        <div class="s-row" style="flex-direction:column; align-items:stretch;">
+          <span>Kualitas Preset:</span>
+          <div class="s-seg" id="gfxPresetSeg" style="justify-content:space-between;">
+            <button data-preset="auto" style="flex:1">Auto</button>
+            <button data-preset="low" style="flex:1">Rendah</button>
+            <button data-preset="medium" style="flex:1">Sedang</button>
+            <button data-preset="high" style="flex:1">Tinggi</button>
+          </div>
+        </div>
+        <div class="s-row" style="margin-top:10px;">
+          <span>Motion Blur (B)</span>
+          <button id="sBlur" class="s-toggle on">ON</button>
+        </div>
+        <div class="s-row">
+          <span>Sinar Matahari (Rays)</span>
+          <button id="sRays" class="s-toggle on">ON</button>
+        </div>
+        <div class="s-row">
+          <span>Gelembung Air</span>
+          <button id="sBubbles" class="s-toggle on">ON</button>
+        </div>
+        <div class="s-row">
+          <span>Kerapatan Karang/Kelp</span>
+          <button id="sDecor" class="s-toggle on">NORMAL</button>
+        </div>
+      </div>
+
+      <!-- AUDIO -->
+      <div class="s-group">
+        <div class="s-group-title">🔊 Audio</div>
+        <div class="s-row">
+          <span>Suara & Musik</span>
+          <button id="sAudio" class="s-toggle on">ON</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="saveCloseSettings" class="btn" style="width:100%;">Selesai</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
   // =====================================================================
-  //  KONFIGURASI
+  //  KONFIGURASI & SETTINGS TERSIMPAN
   // =====================================================================
   const CONFIG = {
     far: 150,
     playerFollow: 0.18,
-    unlockScore: 100,         // skor yang dibutuhkan untuk membuka level berikutnya
+    unlockScore: 100,
     coinInterval: 1.45,
     coinHit: 1.6,
     playerHalfW: 0.6, playerHalfH: 0.75, playerHalfL: 1.2,
-    boostDrain: 36,           // energi berkurang per detik saat boost
-    boostRecharge: 24,        // energi terisi per detik saat tidak boost
-    boostSpeedBonus: 26,      // tambahan kecepatan dunia saat boost
-    gyroSensitivity: 22       // derajat kemiringan HP untuk mencapai tepi layar
+    boostDrain: 36,
+    boostRecharge: 24,
+    boostSpeedBonus: 26,
+    gyroSensitivity: 22
   };
+
+  const SETTINGS_KEY = "makanikan3d_settings_v1";
+  const DEFAULT_SETTINGS = {
+    controlMode: "pointer",   // pointer | gyro | camera
+    gyroSensitivity: 22,
+    gyroInvertY: true,
+    camSensitivity: 2.6,
+    camMirrorX: true,
+    camInvertY: false,
+    camShowPreview: true,
+    gfxPreset: "auto",        // auto | low | medium | high
+    blur: true,
+    rays: true,
+    bubbles: true,
+    decorFull: true
+  };
+  let settings = Object.assign({}, DEFAULT_SETTINGS);
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+    if (saved && typeof saved === "object") Object.assign(settings, saved);
+  } catch (e) {}
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+  }
 
   // 10 level. w = bobot kemunculan musuh.
   const LEVELS = [
@@ -138,7 +362,6 @@
   ];
   const ENEMY_NAMES = { shark: "Hiu", jelly: "Ubur-ubur", manta: "Pari Manta", orca: "Paus Orca" };
 
-  // hitbox (setengah ukuran), pengali kecepatan, dan offset y
   const ENEMY = {
     shark: { hit: { w: 1.0, h: 0.95, l: 3.4, oy: 0 },    mul: [1.0, 1.2] },
     manta: { hit: { w: 3.0, h: 0.55, l: 2.2, oy: 0 },    mul: [1.05, 1.15] },
@@ -169,12 +392,12 @@
     const STEP = 0.3;
     const SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33];
     const CHORDS = [
-      [55, 65.41, 77.78],      // Dark low tension
-      [58.27, 69.30, 82.41],   // Suspense
-      [51.91, 77.78, 103.83],  // Horror tension
-      [46.25, 69.30, 92.50],   // Deep cinematic
-      [55, 82.41, 116.54],     // Mystery
-      [41.20, 61.74, 77.78]    // Deep horror
+      [55, 65.41, 77.78],
+      [58.27, 69.30, 82.41],
+      [51.91, 77.78, 103.83],
+      [46.25, 69.30, 92.50],
+      [55, 82.41, 116.54],
+      [41.20, 61.74, 77.78]
     ];
     function init() {
       if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
@@ -249,6 +472,7 @@
         if (!ctx) return; const t = ctx.currentTime;
         [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.12, 0.3, "triangle", 0.35, sfxGain));
       },
+      isMuted() { return muted; },
       toggleMute() {
         muted = !muted;
         if (master) master.gain.value = muted ? 0 : 0.8;
@@ -934,7 +1158,7 @@
   }
   function fbm(x, y, z) {
     let s = 0, a = 0.5, f = 1;
-    for (let i = 0; i < 4; i++) { s += a * noise3(x * f, y * f, z * f); a *= 0.5; f *= 2.1; }
+    for (let i = 0; i < 4; i++) { s += a * noise3(x * f, y * f, z * f); a *= 0.5, f *= 2.1; }
     return s;
   }
   function icosphere(sub) {
@@ -1069,7 +1293,7 @@
   for (let i = 0; i < 110; i++) {
     const r = Math.random();
     const kind = r < 0.45 ? "kelp" : r < 0.7 ? "rock" : "coral";
-    const d = { kind, obj: buildDecor(kind), phase: Math.random() * 6 };
+    const d = { kind, obj: buildDecor(kind), phase: Math.random() * 6, idx: i };
     placeDecor(d, -Math.random() * CONFIG.far);
     scene.add(d.obj);
     decor.push(d);
@@ -1109,24 +1333,30 @@
   const pointer = { x: 0, y: 0 };
   const pVel = new THREE.Vector2();
   let state = "menu";        // menu | playing | over
+  let settingsOpen = false;
   let level = 1, completed = false;
   let score = 0;
   let enemies = [], coins = [], particles = [];
   let spawnTimer = 0, coinTimer = 0, elapsed = 0;
   let worldSpeed = 8, time = 0, shake = 0;
 
-  // State Boost
   let boostHeld = false, keyBoost = false, mouseBoost = false, touchBoost = false, btnBoost = false;
   let boostEnergy = 100, boostOverheated = false, isBoosting = false, boostTrailTimer = 0;
 
-  // State Gyroscope (atas-bawah invert aktif secara default)
-  let gyroEnabled = false, gyroBase = null, gyroHasData = false, gyroInvertY = true;
+  // Gyro state
+  let gyroEnabled = false, gyroBase = null, gyroHasData = false;
+
+  // Camera head-tracking state
+  let camEnabled = false, camStream = null, camFaceMesh = null, camBusy = false;
+  let camBase = null, camScriptLoaded = false, camRafId = null;
 
   const $ = id => document.getElementById(id);
   const scoreEl = $("score"), bestEl = $("best"), progEl = $("progress"), labelEl = $("levelLabel");
   const boostWrapEl = $("boostWrap"), boostBarEl = $("boostBar"), boostBtn = $("boostBtn");
-  const gyroBtn = $("gyroBtn"), invertBtn = $("invertBtn"), calBtn = $("calBtn");
-  const toastEl = $("toast"), overlayEl = $("overlay"), panelEl = $("panel"), muteBtn = $("mute");
+  const toastEl = $("toast"), overlayEl = $("overlay"), panelEl = $("panel");
+  const muteBtn = $("mute"), settingsBtn = $("settingsBtn"), quickCalBtn = $("quickCalBtn");
+  const settingsModal = $("settingsModal"), closeSettingsBtn = $("closeSettings"), saveCloseSettingsBtn = $("saveCloseSettings");
+  const camPreviewEl = $("camPreview"), camVideoEl = $("camVideo"), camDotEl = $("camDot"), camStatusEl = $("camStatus");
 
   function setScore(v) {
     scoreEl.textContent = `SCORE : ${v}`;
@@ -1151,7 +1381,7 @@
   }
 
   // =====================================================================
-  //  INPUT (Pointer, Gyroscope HP & Boost)
+  //  INPUT (Pointer, Gyroscope HP, Kamera Head-Tracking & Boost)
   // =====================================================================
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = THREE.MathUtils.clamp;
@@ -1161,187 +1391,266 @@
   }
 
   function setPointer(e) {
-    if (gyroEnabled && gyroHasData) return;
+    if ((settings.controlMode === "gyro" && gyroEnabled && gyroHasData) ||
+        (settings.controlMode === "camera" && camEnabled)) return;
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
   }
 
   window.addEventListener("pointermove", setPointer);
   window.addEventListener("pointerdown", e => {
+    if (settingsOpen) return;
     setPointer(e);
     if (e.target === renderer.domElement) {
       if (e.pointerType === "mouse" && e.button === 0) {
         mouseBoost = true;
         syncBoostInput();
-      } else if (e.pointerType === "touch" && gyroEnabled) {
+      } else if (e.pointerType === "touch" && (gyroEnabled || camEnabled)) {
         touchBoost = true;
         syncBoostInput();
       }
     }
   });
   window.addEventListener("pointerup", e => {
-    if (e.pointerType === "mouse") {
-      mouseBoost = false;
-      syncBoostInput();
-    } else if (e.pointerType === "touch") {
-      touchBoost = false;
-      syncBoostInput();
-    }
+    if (e.pointerType === "mouse") { mouseBoost = false; syncBoostInput(); }
+    else if (e.pointerType === "touch") { touchBoost = false; syncBoostInput(); }
   });
-  window.addEventListener("pointercancel", () => {
-    touchBoost = false;
-    syncBoostInput();
-  });
+  window.addEventListener("pointercancel", () => { touchBoost = false; syncBoostInput(); });
 
-  // Handler Gyroscope (DeviceOrientation)
+  // --- Gyroscope ---
   function getScreenAngle() {
     if (screen.orientation && typeof screen.orientation.angle === "number") return screen.orientation.angle;
     if (typeof window.orientation === "number") return window.orientation;
     return 0;
   }
-
   function onDeviceOrientation(e) {
     if (!gyroEnabled || e.beta === null || e.gamma === null) return;
     gyroHasData = true;
-
     const angle = getScreenAngle();
     let tiltX, tiltY;
-    if (angle === 90) {
-      tiltX = e.beta;
-      tiltY = -e.gamma;
-    } else if (angle === -90 || angle === 270) {
-      tiltX = -e.beta;
-      tiltY = e.gamma;
-    } else if (angle === 180) {
-      tiltX = -e.gamma;
-      tiltY = -e.beta;
-    } else {
-      // Portrait normal (0 derajat)
-      tiltX = e.gamma;
-      tiltY = -e.beta;
-    }
+    if (angle === 90) { tiltX = e.beta; tiltY = -e.gamma; }
+    else if (angle === -90 || angle === 270) { tiltX = -e.beta; tiltY = e.gamma; }
+    else if (angle === 180) { tiltX = -e.gamma; tiltY = -e.beta; }
+    else { tiltX = e.gamma; tiltY = -e.beta; }
 
-    if (!gyroBase) {
-      gyroBase = { x: tiltX, y: tiltY };
-    }
-
+    if (!gyroBase) gyroBase = { x: tiltX, y: tiltY };
     const dx = tiltX - gyroBase.x;
     const dy = tiltY - gyroBase.y;
-
     const applyDeadzone = v => Math.abs(v) < 1.2 ? 0 : (v - Math.sign(v) * 1.2);
-    const nx = clamp(applyDeadzone(dx) / CONFIG.gyroSensitivity, -1, 1);
-    const rawNy = clamp(applyDeadzone(dy) / CONFIG.gyroSensitivity, -1, 1);
-    const ny = gyroInvertY ? -rawNy : rawNy;
+    const nx = clamp(applyDeadzone(dx) / settings.gyroSensitivity, -1, 1);
+    const rawNy = clamp(applyDeadzone(dy) / settings.gyroSensitivity, -1, 1);
+    const ny = settings.gyroInvertY ? -rawNy : rawNy;
 
     pointer.x += (nx - pointer.x) * 0.35;
     pointer.y += (ny - pointer.y) * 0.35;
   }
+  function calibrateGyro() { gyroBase = null; pointer.x = 0; pointer.y = 0; }
 
-  function calibrateGyro() {
-    gyroBase = null;
-    pointer.x = 0;
-    pointer.y = 0;
-  }
-
-  function updateGyroUi() {
-    gyroBtn.textContent = gyroEnabled ? "🧭 GYRO ON" : "🧭 GYRO OFF";
-    gyroBtn.classList.toggle("on", gyroEnabled);
-    invertBtn.textContent = gyroInvertY ? "↕️ INVERT ON" : "↕️ INVERT OFF";
-    invertBtn.classList.toggle("on", gyroInvertY);
-    invertBtn.style.display = gyroEnabled ? "block" : "none";
-    calBtn.style.display = gyroEnabled ? "block" : "none";
-  }
-
-  async function toggleGyro() {
-    Sound.init();
-    if (gyroEnabled) {
-      gyroEnabled = false;
-      gyroHasData = false;
-      window.removeEventListener("deviceorientation", onDeviceOrientation);
-      updateGyroUi();
-      toast("Kontrol Gyroscope dimatikan", 1500);
-      return;
-    }
-
+  async function enableGyro() {
     if (typeof DeviceOrientationEvent === "undefined") {
       toast("Perangkat tidak mendukung Gyroscope", 2200);
-      return;
+      return false;
     }
-
     if (typeof DeviceOrientationEvent.requestPermission === "function") {
       try {
         const res = await DeviceOrientationEvent.requestPermission();
-        if (res !== "granted") {
-          toast("Izin sensor Gyroscope ditolak", 2200);
-          return;
-        }
-      } catch (err) {
-        toast("Gagal mengakses sensor Gyroscope", 2200);
-        return;
-      }
+        if (res !== "granted") { toast("Izin sensor Gyroscope ditolak", 2200); return false; }
+      } catch (err) { toast("Gagal mengakses sensor Gyroscope", 2200); return false; }
     }
-
     gyroEnabled = true;
     gyroHasData = false;
     calibrateGyro();
     window.addEventListener("deviceorientation", onDeviceOrientation);
-    updateGyroUi();
-    toast("GYRO AKTIF!\n<small>Miringkan HP untuk berenang</small>", 2200);
-
+    toast("GYRO AKTIF!\n<small>Miringkan HP untuk berenang</small>", 2000);
     setTimeout(() => {
-      if (gyroEnabled && !gyroHasData) {
-        toast("Sensor Gyro tidak terdeteksi di perangkat ini\n<small>Gunakan mouse / sentuhan layar</small>", 2800);
-      }
+      if (gyroEnabled && !gyroHasData) toast("Sensor Gyro tidak terdeteksi\n<small>Gunakan mouse / sentuhan layar</small>", 2600);
     }, 1200);
+    return true;
+  }
+  function disableGyro() {
+    gyroEnabled = false;
+    gyroHasData = false;
+    window.removeEventListener("deviceorientation", onDeviceOrientation);
   }
 
-  gyroBtn.addEventListener("click", toggleGyro);
-  invertBtn.addEventListener("click", () => {
-    gyroInvertY = !gyroInvertY;
-    updateGyroUi();
-    toast(gyroInvertY ? "Gyro Atas-Bawah: INVERT" : "Gyro Atas-Bawah: NORMAL", 1300);
-  });
-  calBtn.addEventListener("click", () => {
-    calibrateGyro();
-    toast("Posisi tengah Gyro dikalibrasi!", 1300);
-  });
-  window.addEventListener("orientationchange", () => { if (gyroEnabled) calibrateGyro(); });
+  // --- Camera Head Tracking (MediaPipe FaceMesh, lazy-loaded) ---
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src; s.crossOrigin = "anonymous";
+      s.onload = resolve; s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+  function calibrateCamera() {
+    camBase = null;
+    pointer.x = 0; pointer.y = 0;
+    camStatusEl.textContent = "Terkalibrasi!";
+    setTimeout(() => { if (camEnabled) camStatusEl.textContent = "Melacak kepala"; }, 1200);
+  }
+  function updateCamPreviewVisibility() {
+    camPreviewEl.style.display = (camEnabled && settings.camShowPreview) ? "block" : "none";
+    camVideoEl.style.transform = settings.camMirrorX ? "scaleX(-1)" : "scaleX(1)";
+  }
 
-  // Tombol BOOST layar sentuh / klik
-  boostBtn.addEventListener("pointerdown", e => {
-    e.stopPropagation();
+  async function enableCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast("Browser tidak mendukung kamera\n<small>Pastikan pakai HTTPS atau localhost</small>", 2800);
+      return false;
+    }
+    try {
+      camEnabled = true;
+      camPreviewEl.style.display = settings.camShowPreview ? "block" : "none";
+      camStatusEl.textContent = "Membuka kamera...";
+
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } },
+        audio: false
+      });
+      camVideoEl.srcObject = camStream;
+      await camVideoEl.play();
+
+      if (!camScriptLoaded) {
+        camStatusEl.textContent = "Memuat AI wajah...";
+        toast("Memuat model pelacak kepala...", 2200);
+        await loadScript("https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js");
+        camScriptLoaded = true;
+      }
+
+      if (!camFaceMesh) {
+        camFaceMesh = new FaceMesh({
+          locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+        });
+        camFaceMesh.setOptions({
+          maxNumFaces: 1,
+          refineLandmarks: false,
+          minDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+        camFaceMesh.onResults(onFaceResults);
+      }
+
+      camBase = null;
+      camStatusEl.textContent = "Melacak kepala";
+      updateCamPreviewVisibility();
+      toast("KAMERA AKTIF!\n<small>Gerakkan kepala untuk berenang</small>", 2200);
+
+      const processLoop = async () => {
+        if (!camEnabled) return;
+        if (!camBusy && camVideoEl.readyState >= 2) {
+          camBusy = true;
+          try { await camFaceMesh.send({ image: camVideoEl }); } catch (e) {}
+          camBusy = false;
+        }
+        camRafId = requestAnimationFrame(processLoop);
+      };
+      camRafId = requestAnimationFrame(processLoop);
+      return true;
+    } catch (err) {
+      disableCamera();
+      toast("Gagal membuka kamera\n<small>Cek izin kamera browser</small>", 2800);
+      return false;
+    }
+  }
+
+  function onFaceResults(results) {
+    if (!camEnabled) return;
+    if (!results.multiFaceLandmarks || !results.multiFaceLandmarks.length) {
+      camStatusEl.textContent = "Wajah tidak terlihat";
+      return;
+    }
+    camStatusEl.textContent = "Melacak kepala";
+    const nose = results.multiFaceLandmarks[0][1]; // Ujung hidung (0..1)
+    if (!camBase) camBase = { x: nose.x, y: nose.y };
+
+    const sens = settings.camSensitivity;
+    let dx = (nose.x - camBase.x) * sens * 2.2;
+    let dy = (nose.y - camBase.y) * sens * 2.2;
+
+    if (settings.camMirrorX) dx = -dx;
+    if (!settings.camInvertY) dy = -dy;
+
+    const deadzone = 0.04;
+    const applyDz = v => Math.abs(v) < deadzone ? 0 : (v - Math.sign(v) * deadzone);
+    const nx = clamp(applyDz(dx), -1, 1);
+    const ny = clamp(applyDz(dy), -1, 1);
+
+    pointer.x += (nx - pointer.x) * 0.3;
+    pointer.y += (ny - pointer.y) * 0.3;
+
+    // Update titik indikator di preview kamera
+    const dotX = settings.camMirrorX ? (1 - nose.x) * 100 : nose.x * 100;
+    const dotY = nose.y * 100;
+    camDotEl.style.left = dotX + "%";
+    camDotEl.style.top = dotY + "%";
+  }
+
+  function disableCamera() {
+    camEnabled = false;
+    camBase = null;
+    if (camRafId) { cancelAnimationFrame(camRafId); camRafId = null; }
+    if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+    camVideoEl.srcObject = null;
+    camPreviewEl.style.display = "none";
+  }
+
+  async function setControlMode(mode) {
     Sound.init();
-    btnBoost = true;
-    syncBoostInput();
+    if (mode !== "gyro") disableGyro();
+    if (mode !== "camera") disableCamera();
+
+    if (mode === "gyro") {
+      const ok = await enableGyro();
+      if (!ok) mode = "pointer";
+    } else if (mode === "camera") {
+      const ok = await enableCamera();
+      if (!ok) mode = "pointer";
+    } else {
+      toast("Mode kontrol: Mouse / Sentuh", 1200);
+    }
+
+    settings.controlMode = mode;
+    saveSettings();
+    syncSettingsUi();
+  }
+
+  // Quick calibrate button on screen
+  quickCalBtn.addEventListener("click", () => {
+    if (settings.controlMode === "gyro") { calibrateGyro(); toast("Posisi tengah Gyro dikalibrasi!", 1200); }
+    else if (settings.controlMode === "camera") { calibrateCamera(); toast("Posisi tengah kepala dikalibrasi!", 1200); }
   });
-  const releaseBtnBoost = e => {
-    if (e) e.stopPropagation();
-    btnBoost = false;
-    syncBoostInput();
-  };
+
+  // Boost button
+  boostBtn.addEventListener("pointerdown", e => {
+    e.stopPropagation(); Sound.init(); btnBoost = true; syncBoostInput();
+  });
+  const releaseBtnBoost = e => { if (e) e.stopPropagation(); btnBoost = false; syncBoostInput(); };
   boostBtn.addEventListener("pointerup", releaseBtnBoost);
   boostBtn.addEventListener("pointercancel", releaseBtnBoost);
   boostBtn.addEventListener("pointerleave", releaseBtnBoost);
 
-  function toggleMute() { muteBtn.textContent = Sound.toggleMute() ? "🔇" : "🔊"; }
+  function toggleMute() {
+    const m = Sound.toggleMute();
+    muteBtn.textContent = m ? "🔇" : "🔊";
+    syncSettingsUi();
+  }
   muteBtn.addEventListener("click", toggleMute);
   window.addEventListener("keydown", e => {
     if (e.key === "m" || e.key === "M") toggleMute();
+    if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+      if (settingsOpen) closeSettings();
+      else openSettings();
+    }
     if (e.code === "Space" || e.key === "Shift") {
-      if (state === "playing") e.preventDefault();
-      keyBoost = true;
-      syncBoostInput();
+      if (state === "playing" && !settingsOpen) e.preventDefault();
+      keyBoost = true; syncBoostInput();
     }
   });
   window.addEventListener("keyup", e => {
-    if (e.code === "Space" || e.key === "Shift") {
-      keyBoost = false;
-      syncBoostInput();
-    }
+    if (e.code === "Space" || e.key === "Shift") { keyBoost = false; syncBoostInput(); }
   });
   window.addEventListener("blur", () => {
-    keyBoost = mouseBoost = touchBoost = btnBoost = false;
-    syncBoostInput();
+    keyBoost = mouseBoost = touchBoost = btnBoost = false; syncBoostInput();
   });
 
   // =====================================================================
@@ -1423,10 +1732,7 @@
     if (boostHeld && !boostOverheated && boostEnergy > 0) {
       isBoosting = true;
       boostEnergy = Math.max(0, boostEnergy - CONFIG.boostDrain * dt);
-      if (boostEnergy <= 0) {
-        boostOverheated = true;
-        isBoosting = false;
-      }
+      if (boostEnergy <= 0) { boostOverheated = true; isBoosting = false; }
     } else {
       isBoosting = false;
       boostEnergy = Math.min(100, boostEnergy + CONFIG.boostRecharge * dt);
@@ -1437,10 +1743,7 @@
 
     if (isBoosting) {
       boostTrailTimer += dt;
-      if (boostTrailTimer >= 0.035) {
-        boostTrailTimer = 0;
-        spawnBoostBubble();
-      }
+      if (boostTrailTimer >= 0.035) { boostTrailTimer = 0; spawnBoostBubble(); }
     }
 
     const followRate = isBoosting ? CONFIG.playerFollow * 1.45 : CONFIG.playerFollow;
@@ -1463,8 +1766,7 @@
       if (Math.abs(s.position.z - player.position.z) < h.l + CONFIG.playerHalfL &&
           Math.abs(s.position.x - player.position.x) < h.w + CONFIG.playerHalfW &&
           Math.abs(s.position.y + h.oy - player.position.y) < h.h + CONFIG.playerHalfH) {
-        gameOver();
-        return;
+        gameOver(); return;
       }
     }
 
@@ -1493,7 +1795,7 @@
   }
 
   // =====================================================================
-  //  ANIMASI & DUNIA (selalu jalan)
+  //  ANIMASI & DUNIA
   // =====================================================================
   let scroll = 0, playerPhase = 0;
   function swimTo(meshes, phase) {
@@ -1518,7 +1820,6 @@
     scene.background.copy(scene.fog.color);
     hemi.intensity += (theme.hemi - hemi.intensity) * lt;
     sun.intensity += (theme.sun - sun.intensity) * lt;
-
     rim.intensity += (theme.rim - rim.intensity) * lt;
     renderer.toneMappingExposure += (theme.exposure - renderer.toneMappingExposure) * lt;
     causticU.uCausticPower.value += (theme.caustic - causticU.uCausticPower.value) * lt;
@@ -1531,6 +1832,7 @@
     floor.position.z = FLOOR_Z + (scroll % FLOOR_PERIOD);
 
     for (const d of decor) {
+      if (!d.obj.visible) continue;
       d.obj.position.z += worldSpeed * dt;
       if (d.obj.position.z > CAM.z + 4) placeDecor(d, -CONFIG.far - Math.random() * 20);
       if (d.kind === "kelp") {
@@ -1538,15 +1840,19 @@
         inf[0] = Math.sin(time * 1.3 + d.phase) * 0.9; inf[1] = Math.cos(time * 1.1 + d.phase);
       }
     }
-    for (const r of rays) {
-      r.m.rotation.z = 0.25 + Math.sin(time * 0.3 + r.phase) * 0.05;
-      r.m.material.opacity += (theme.ray - r.m.material.opacity) * lt;
+    if (settings.rays) {
+      for (const r of rays) {
+        r.m.rotation.z = 0.25 + Math.sin(time * 0.3 + r.phase) * 0.05;
+        r.m.material.opacity += (theme.ray - r.m.material.opacity) * lt;
+      }
     }
-    for (const b of bubbles) {
-      b.m.position.z += worldSpeed * 0.9 * dt;
-      b.m.position.y += b.rise * dt;
-      if (b.m.position.z > CAM.z + 3 || b.m.position.y > 20) {
-        b.m.position.set((Math.random() - 0.5) * 65, -11 + Math.random() * 6, -CONFIG.far * (0.3 + Math.random() * 0.7));
+    if (settings.bubbles) {
+      for (const b of bubbles) {
+        b.m.position.z += worldSpeed * 0.9 * dt;
+        b.m.position.y += b.rise * dt;
+        if (b.m.position.z > CAM.z + 3 || b.m.position.y > 20) {
+          b.m.position.set((Math.random() - 0.5) * 65, -11 + Math.random() * 6, -CONFIG.far * (0.3 + Math.random() * 0.7));
+        }
       }
     }
 
@@ -1660,7 +1966,7 @@
     panelEl.innerHTML = "";
     const title = document.createElement("div"); title.className = "ptitle"; title.textContent = "MAKAN IKAN 3D";
     const sub = document.createElement("div"); sub.className = "psub";
-    sub.textContent = `Gerakkan mouse / jari / Gyroscope HP untuk berenang.\nTahan Klik / Spasi / tombol BOOST untuk melesat.\nKumpulkan ${CONFIG.unlockScore} koin di satu level untuk membuka level berikutnya.`;
+    sub.textContent = `Gunakan Mouse / Sentuh / Gyro HP / Kamera (kepala) di menu ⚙️.\nTahan Klik / Spasi / tombol BOOST untuk melesat.\nKumpulkan ${CONFIG.unlockScore} koin di satu level untuk membuka level berikutnya.`;
     const grid = document.createElement("div"); grid.id = "levels";
     LEVELS.forEach((lv, i) => {
       const n = i + 1, open = isUnlocked(n), done = bests[i] >= CONFIG.unlockScore;
@@ -1682,6 +1988,7 @@
     keyBoost = mouseBoost = touchBoost = btnBoost = false; syncBoostInput();
     updateBoostHud();
     if (gyroEnabled) calibrateGyro();
+    if (camEnabled) calibrateCamera();
     spawnTimer = 0; coinTimer = 1.0; elapsed = 0;
     player.visible = true;
     player.position.set(0, 0, 0);
@@ -1731,18 +2038,11 @@
   }
 
   // =====================================================================
-  //  MOTION BLUR
+  //  MOTION BLUR & GRAPHICS PRESETS
   // =====================================================================
-  const BLUR = {
-    shutter: 1 / 30,
-    maxLen: 0.055,
-    samples: 14
-  };
-  const BLUR_KEY = "makanikan3d_blur";
-  const blurBtn = $("blurBtn");
+  const BLUR = { shutter: 1 / 30, maxLen: 0.055, samples: 14 };
   const blurSupported = renderer.capabilities.isWebGL2;
-  let blurOn = blurSupported;
-  try { if (localStorage.getItem(BLUR_KEY) === "0") blurOn = false; } catch (e) {}
+  let blurOn = blurSupported && settings.blur;
 
   let blurTarget = null;
   if (blurSupported) {
@@ -1833,26 +2133,161 @@
     hasPrev = true;
   }
 
-  function showBlurState() { blurBtn.textContent = blurOn ? "BLUR ON" : "BLUR OFF"; }
-  function toggleBlur() {
-    if (!blurSupported) return;
-    blurOn = !blurOn;
-    try { localStorage.setItem(BLUR_KEY, blurOn ? "1" : "0"); } catch (e) {}
-    showBlurState();
+  let pixelRatio = renderer.getPixelRatio();
+  function applyGraphics() {
+    blurOn = blurSupported && settings.blur;
+    rays.forEach(r => r.m.visible = settings.rays);
+    bubbles.forEach(b => b.m.visible = settings.bubbles);
+    decor.forEach((d, i) => d.obj.visible = settings.decorFull ? true : (i % 2 === 0));
+
+    const maxDpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (settings.gfxPreset === "low") pixelRatio = 0.75;
+    else if (settings.gfxPreset === "medium") pixelRatio = 1.0;
+    else if (settings.gfxPreset === "high") pixelRatio = maxDpr;
+    else pixelRatio = Math.min(maxDpr, 1.5);
+    renderer.setPixelRatio(pixelRatio);
   }
-  blurBtn.addEventListener("click", toggleBlur);
-  window.addEventListener("keydown", e => { if (e.key === "b" || e.key === "B") toggleBlur(); });
-  if (!blurSupported) blurBtn.style.display = "none";
-  showBlurState();
+
+  function applyGfxPreset(preset) {
+    settings.gfxPreset = preset;
+    if (preset === "low") {
+      settings.blur = false; settings.rays = false; settings.bubbles = false; settings.decorFull = false;
+    } else if (preset === "medium") {
+      settings.blur = false; settings.rays = true; settings.bubbles = true; settings.decorFull = true;
+    } else if (preset === "high" || preset === "auto") {
+      settings.blur = blurSupported; settings.rays = true; settings.bubbles = true; settings.decorFull = true;
+    }
+    saveSettings();
+    applyGraphics();
+    syncSettingsUi();
+  }
+
+  window.addEventListener("keydown", e => {
+    if (e.key === "b" || e.key === "B") {
+      if (!blurSupported) return;
+      settings.blur = !settings.blur;
+      saveSettings(); applyGraphics(); syncSettingsUi();
+    }
+  });
 
   // =====================================================================
-  //  LOOP
+  //  UI MENU SETTINGS
   // =====================================================================
+  function openSettings() {
+    settingsOpen = true;
+    keyBoost = mouseBoost = touchBoost = btnBoost = false; syncBoostInput();
+    syncSettingsUi();
+    settingsModal.classList.add("open");
+  }
+  function closeSettings() {
+    settingsOpen = false;
+    settingsModal.classList.remove("open");
+  }
+  settingsBtn.addEventListener("click", openSettings);
+  closeSettingsBtn.addEventListener("click", closeSettings);
+  saveCloseSettingsBtn.addEventListener("click", closeSettings);
+  settingsModal.addEventListener("click", e => { if (e.target === settingsModal) closeSettings(); });
+
+  function setToggleBtn(id, on, onText = "ON", offText = "OFF") {
+    const el = $(id);
+    el.classList.toggle("on", on);
+    el.textContent = on ? onText : offText;
+  }
+
+  function syncSettingsUi() {
+    document.querySelectorAll("#ctrlModeSeg button").forEach(b => {
+      b.classList.toggle("active", b.dataset.mode === settings.controlMode);
+    });
+    $("gyroOpts").style.display = settings.controlMode === "gyro" ? "block" : "none";
+    $("camOpts").style.display = settings.controlMode === "camera" ? "block" : "none";
+    quickCalBtn.style.display = (settings.controlMode === "gyro" || settings.controlMode === "camera") ? "block" : "none";
+
+    $("gyroSens").value = settings.gyroSensitivity;
+    $("gyroSensVal").textContent = settings.gyroSensitivity + "°";
+    setToggleBtn("sGyroInvert", settings.gyroInvertY);
+
+    $("camSens").value = settings.camSensitivity;
+    $("camSensVal").textContent = Number(settings.camSensitivity).toFixed(1);
+    setToggleBtn("sCamMirror", settings.camMirrorX);
+    setToggleBtn("sCamInvert", settings.camInvertY);
+    setToggleBtn("sCamPreview", settings.camShowPreview);
+
+    document.querySelectorAll("#gfxPresetSeg button").forEach(b => {
+      b.classList.toggle("active", b.dataset.preset === settings.gfxPreset);
+    });
+    setToggleBtn("sBlur", settings.blur && blurSupported, blurSupported ? "ON" : "N/A", blurSupported ? "OFF" : "N/A");
+    setToggleBtn("sRays", settings.rays);
+    setToggleBtn("sBubbles", settings.bubbles);
+    setToggleBtn("sDecor", settings.decorFull, "NORMAL", "HEMAT");
+    setToggleBtn("sAudio", !Sound.isMuted());
+  }
+
+  document.querySelectorAll("#ctrlModeSeg button").forEach(b => {
+    b.addEventListener("click", () => setControlMode(b.dataset.mode));
+  });
+  $("gyroSens").addEventListener("input", e => {
+    settings.gyroSensitivity = Number(e.target.value);
+    $("gyroSensVal").textContent = settings.gyroSensitivity + "°";
+    saveSettings();
+  });
+  $("sGyroInvert").addEventListener("click", () => {
+    settings.gyroInvertY = !settings.gyroInvertY; saveSettings(); syncSettingsUi();
+  });
+  $("sGyroCal").addEventListener("click", () => {
+    calibrateGyro(); toast("Posisi tengah Gyro dikalibrasi!", 1200);
+  });
+
+  $("camSens").addEventListener("input", e => {
+    settings.camSensitivity = Number(e.target.value);
+    $("camSensVal").textContent = settings.camSensitivity.toFixed(1);
+    saveSettings();
+  });
+  $("sCamMirror").addEventListener("click", () => {
+    settings.camMirrorX = !settings.camMirrorX; saveSettings(); updateCamPreviewVisibility(); syncSettingsUi();
+  });
+  $("sCamInvert").addEventListener("click", () => {
+    settings.camInvertY = !settings.camInvertY; saveSettings(); syncSettingsUi();
+  });
+  $("sCamPreview").addEventListener("click", () => {
+    settings.camShowPreview = !settings.camShowPreview; saveSettings(); updateCamPreviewVisibility(); syncSettingsUi();
+  });
+  $("sCamCal").addEventListener("click", () => {
+    calibrateCamera(); toast("Posisi tengah kepala dikalibrasi!", 1200);
+  });
+
+  document.querySelectorAll("#gfxPresetSeg button").forEach(b => {
+    b.addEventListener("click", () => applyGfxPreset(b.dataset.preset));
+  });
+  $("sBlur").addEventListener("click", () => {
+    if (!blurSupported) return;
+    settings.blur = !settings.blur; saveSettings(); applyGraphics(); syncSettingsUi();
+  });
+  $("sRays").addEventListener("click", () => {
+    settings.rays = !settings.rays; saveSettings(); applyGraphics(); syncSettingsUi();
+  });
+  $("sBubbles").addEventListener("click", () => {
+    settings.bubbles = !settings.bubbles; saveSettings(); applyGraphics(); syncSettingsUi();
+  });
+  $("sDecor").addEventListener("click", () => {
+    settings.decorFull = !settings.decorFull; saveSettings(); applyGraphics(); syncSettingsUi();
+  });
+  $("sAudio").addEventListener("click", () => {
+    Sound.init(); toggleMute();
+  });
+
+  // =====================================================================
+  //  INIT & LOOP
+  // =====================================================================
+  applyGraphics();
+  // Saat baru load, jika sebelumnya mode kamera/gyro, kembalikan ke pointer agar tidak auto-prompt izin
+  if (settings.controlMode !== "pointer") settings.controlMode = "pointer";
+  syncSettingsUi();
   showMenu();
+
   let last = performance.now();
-  let pixelRatio = renderer.getPixelRatio(), frames = 0, frameSum = 0;
+  let frames = 0, frameSum = 0;
   function autoQuality(raw) {
-    if (raw > 0.25) return;
+    if (settings.gfxPreset !== "auto" || raw > 0.25) return;
     frames++; frameSum += raw;
     if (frames < 90) return;
     if (frameSum / frames > 1 / 40 && pixelRatio > 0.75) {
@@ -1865,8 +2300,10 @@
     autoQuality((now - last) / 1000);
     const dt = Math.min(Math.max((now - last) / 1000, 0.001), 0.05);
     last = now;
-    if (state === "playing") updateGame(dt);
-    updateWorld(dt);
+    if (!settingsOpen) {
+      if (state === "playing") updateGame(dt);
+      updateWorld(dt);
+    }
     renderFrame(dt);
     requestAnimationFrame(loop);
   }
