@@ -971,191 +971,395 @@
 
             // =========================================================================
             // 8. PROCEDURAL HORROR GHOST RENDERER
+            //    Semua hantu digambar dalam satuan lokal (100 = radius), pusat badan di (0,0)
             // =========================================================================
+            let pen = ctx;          // context yang sedang digambari
+            let flashing = false;   // kilat putih saat kena tembak
+
+            function tone(hex) {
+                if (!flashing) return hex;
+                const n = parseInt(hex.slice(1), 16);
+                const m = v => Math.round(v + (255 - v) * 0.72);
+                return `rgb(${m(n >> 16)},${m((n >> 8) & 255)},${m(n & 255)})`;
+            }
+            function lin(x1, y1, x2, y2, cols) {
+                const g = pen.createLinearGradient(x1, y1, x2, y2);
+                cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), tone(c)));
+                return g;
+            }
+            function shape(d, fill, line, lw = 3) {
+                const p = typeof d === 'string' ? new Path2D(d) : d;
+                if (fill) { pen.fillStyle = fill; pen.fill(p); }
+                if (line) { pen.strokeStyle = tone(line); pen.lineWidth = lw; pen.lineJoin = 'round'; pen.lineCap = 'round'; pen.stroke(p); }
+            }
+            function oval(x, y, rx, ry, fill, line, lw, rot = 0) {
+                const p = new Path2D();
+                p.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+                shape(p, fill, line, lw);
+            }
+            function glow(x, y, rx, ry, rgb, a) {
+                pen.save(); pen.translate(x, y); pen.scale(rx, ry);
+                const g = pen.createRadialGradient(0, 0, 0, 0, 0, 1);
+                g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+                pen.fillStyle = g; pen.beginPath(); pen.arc(0, 0, 1, 0, Math.PI * 2); pen.fill(); pen.restore();
+            }
+            // segmen otot/anggota badan: pangkal w1, perut wm, ujung w2
+            function limb(x1, y1, x2, y2, w1, wm, w2, pal, at = 0.45) {
+                const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+                const a = Math.atan2(dy, dx), nx = -dy / len, ny = dx / len;
+                const mx = x1 + dx * at, my = y1 + dy * at, c = wm - (w1 + w2) / 4;
+                const p = new Path2D();
+                p.moveTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2);
+                p.quadraticCurveTo(mx + nx * c, my + ny * c, x2 + nx * w2 / 2, y2 + ny * w2 / 2);
+                p.arc(x2, y2, w2 / 2, a + Math.PI / 2, a - Math.PI / 2, true);
+                p.quadraticCurveTo(mx - nx * c, my - ny * c, x1 - nx * w1 / 2, y1 - ny * w1 / 2);
+                p.arc(x1, y1, w1 / 2, a - Math.PI / 2, a + Math.PI / 2, true);
+                p.closePath();
+                const h = wm / 2 * ((-0.6 * nx - 0.8 * ny) >= 0 ? 1 : -1);
+                shape(p, lin(mx + nx * h, my + ny * h, mx - nx * h, my - ny * h, [pal.base, pal.hi, pal.base, pal.sh, pal.deep]), pal.line, 3);
+            }
+            // tangan bercakar, jari mengarah ke sudut "ang"
+            function claw(x, y, ang, size, pal, nail) {
+                pen.save(); pen.translate(x, y); pen.rotate(ang); pen.scale(size, size);
+                [[-0.5, 27], [-0.16, 33], [0.17, 32], [0.5, 25]].forEach(([spread, len]) => {
+                    const kx = Math.cos(spread) * len * 0.75, ky = Math.sin(spread) * len * 0.75;
+                    const tx = kx + Math.cos(spread + 0.35) * len * 0.55, ty = ky + Math.sin(spread + 0.35) * len * 0.55;
+                    limb(2, spread * 9, kx, ky, 9, 8, 7, pal);
+                    limb(kx, ky, tx, ty, 7, 6, 4, pal);
+                    shape(`M ${tx - 1} ${ty - 2.5} Q ${tx + 10} ${ty} ${tx + 9} ${ty + 9} Q ${tx + 5} ${ty + 3} ${tx - 2} ${ty + 2} Z`, tone(nail), '#111111', 1);
+                });
+                limb(-2, -8, 10, -19, 10, 10, 6, pal);
+                oval(2, 0, 13, 8.5, lin(-10, -10, 10, 10, [pal.hi, pal.base, pal.sh]), pal.line, 2.5);
+                pen.restore();
+            }
+            function eyeGlow(x, y, r, rgb = '255,40,40') {
+                glow(x, y, r * 4, r * 4, rgb, 0.75);
+                oval(x, y, r, r, `rgb(${rgb})`);
+                oval(x - r * 0.3, y - r * 0.3, r * 0.35, r * 0.35, '#ffd7d7');
+            }
+
+            const SKIN = {
+                pale: { hi: '#f4f1ea', base: '#cfcabf', sh: '#98958c', deep: '#64625d', line: '#26241f' },
+                ash: { hi: '#e6e9e2', base: '#b7bdb2', sh: '#7f877d', deep: '#4e554e', line: '#1c201c' },
+                beast: { hi: '#a8786a', base: '#6d463d', sh: '#452a25', deep: '#241412', line: '#0c0605' },
+                boss: { hi: '#b0463f', base: '#721f20', sh: '#451014', deep: '#22070a', line: '#0b0203' }
+            };
+
+            // ---------- POCONG ----------
+            const POCONG_BODY = 'M -24 -52 C -46 -60 -48 -120 0 -124 C 48 -120 46 -60 24 -52 C 58 -44 66 -16 54 14 C 48 44 38 62 33 80 C 27 96 20 100 18 108 L 36 138 L 22 132 L 13 142 L 2 134 L -9 144 L -18 133 L -34 138 L -18 108 C -20 100 -27 96 -33 80 C -38 62 -48 44 -54 14 C -66 -16 -58 -44 -24 -52 Z';
+            function rope(y, w, time) {
+                shape(`M ${-w} ${y - 3} Q 0 ${y + 7} ${w} ${y - 3}`, null, '#332c20', 9);
+                shape(`M ${-w} ${y - 4} Q 0 ${y + 6} ${w} ${y - 4}`, null, '#8d8062', 4);
+                const s = Math.sin(time * 3 + y) * 4;
+                shape(`M ${w * 0.45} ${y + 2} q 6 10 ${2 + s} 22 M ${w * 0.45} ${y + 2} q 14 6 ${14 + s} 16`, null, '#6f6450', 3.5);
+                oval(w * 0.45, y + 2, 6, 5, tone('#8d8062'), '#332c20', 2);
+            }
+            function paintPocong(time) {
+                const cloth = lin(-62, -40, 66, 30, ['#a9a594', '#efecdc', '#cdc9b5', '#8f8b78', '#514e40']);
+                shape(POCONG_BODY, cloth, '#222019', 3.5);
+                // simpul atas
+                shape('M -13 -117 C -24 -134 -36 -148 -23 -160 C -10 -152 -8 -140 -1 -132 C 5 -148 16 -164 29 -153 C 22 -140 18 -130 13 -117 Z', cloth, '#222019', 3);
+                rope(-117, 17, time);
+                pen.save(); pen.clip(new Path2D(POCONG_BODY));
+                // bentuk tubuh di balik kain: bahu, lengan terlipat, paha, lutut
+                glow(-34, -30, 22, 16, '255,255,240', 0.55);
+                glow(30, -28, 22, 16, '255,255,240', 0.3);
+                glow(-18, 38, 15, 30, '255,255,240', 0.4);
+                glow(19, 40, 14, 30, '255,255,240', 0.22);
+                glow(2, 45, 7, 36, '40,36,24', 0.6);
+                glow(0, -50, 34, 14, '30,26,16', 0.7);
+                shape('M -50 -18 Q -40 14 -6 -6 Q 4 -12 14 -8 M 50 -18 Q 40 20 2 4 Q -8 0 -16 2', null, '#918b75', 3.5);
+                shape('M -46 -22 Q -36 6 -8 -12 M 46 -22 Q 36 12 4 -2', null, '#eeebda', 2);
+                // lipatan kain
+                shape('M -44 -34 Q -20 -26 -6 -46 M 40 -36 Q 22 -24 10 -46 M -46 24 Q -18 40 12 30 M 45 26 Q 30 36 14 52 M -32 72 Q -8 62 26 78 M -22 94 Q 0 88 18 98 M -6 112 L -14 134 M 8 112 L 14 132 M -36 -96 Q -30 -70 -20 -58 M 36 -96 Q 30 -70 20 -58', null, '#6d6957', 2.2);
+                // noda tanah dan lembap
+                glow(-28, 58, 16, 20, '92,62,30', 0.6);
+                glow(30, 4, 12, 18, '92,62,30', 0.5);
+                glow(6, 126, 40, 20, '70,48,24', 0.8);
+                glow(24, -96, 12, 14, '80,70,34', 0.5);
+                pen.restore();
+                rope(-52, 24, time);
+                rope(18, 49, time);
+                rope(66, 35, time);
+                rope(108, 18, time);
+                // wajah di dalam bukaan kain
+                oval(0, -84, 28, 33, '#14120e', '#4a4636', 4);
+                shape('M 0 -112 C 22 -112 24 -92 21 -80 C 18 -72 18 -66 13 -60 Q 6 -53 0 -53 Q -6 -53 -13 -60 C -18 -66 -18 -72 -21 -80 C -24 -92 -22 -112 0 -112 Z', lin(-20, -105, 22, -60, ['#bcc2ae', '#929a86', '#565d4d']), '#1b1d16', 2);
+                oval(-9.5, -88, 8, 9, '#0b0b09', null, 0, -0.25);
+                oval(9.5, -88, 8, 9, '#0b0b09', null, 0, 0.25);
+                glow(-14, -74, 6, 9, '30,34,24', 0.8); glow(14, -74, 6, 9, '30,34,24', 0.8);
+                shape('M -19 -98 Q -9 -103 -2 -95 M 19 -98 Q 9 -103 2 -95 M -3 -79 L -2 -75 M 3 -79 L 2 -75', null, '#2b2f23', 2.5);
+                oval(0, -64, 7, 8, '#120b0a', '#3a3f30', 2);
+                shape('M -5 -69 L -3 -66 L -1 -69 L 1 -66 L 3 -69 L 5 -67', null, '#d8d3b4', 1.6);
+                eyeGlow(-9, -88, 2.6); eyeGlow(9, -88, 2.6);
+                shape('M -27 -96 Q -12 -122 12 -114 Q 26 -108 28 -92', null, '#d9d5c1', 7);
+            }
+
+            // ---------- KUNTILANAK & SUNDEL BOLONG ----------
+            function hairBack(time, long) {
+                const a = Math.sin(time * 2.2) * 7, b = Math.sin(time * 2.9 + 1) * 7;
+                shape(`M 0 -122 C -44 -122 -40 -74 -46 -46 C -54 -18 ${-78 + a} -6 ${-70 + b} ${long} C ${-58 + a} ${long - 18} -50 ${long - 22} ${-46 + b} ${long + 10} C -36 ${long - 24} -30 ${long - 30} ${-20 + a} ${long - 2} C -12 ${long - 40} 14 ${long - 40} ${22 + b} ${long} C 30 ${long - 30} 40 ${long - 24} ${48 + a} ${long + 8} C 50 ${long - 22} 62 ${long - 20} ${72 + b} ${long - 2} C ${80 + a} -6 54 -18 46 -46 C 40 -74 44 -122 0 -122 Z`,
+                    lin(-60, -100, 60, long, ['#2b2630', '#0d0b10', '#050406']), '#000000', 2);
+                shape(`M -36 -86 Q -44 -30 ${-60 + a} ${long - 24} M 36 -86 Q 44 -30 ${60 + b} ${long - 26} M -28 -60 Q -30 -20 ${-36 + b} ${long - 34}`, null, '#453e4e', 2);
+            }
+            function feet(time) {
+                for (const s of [-1, 1]) {
+                    const sway = Math.sin(time * 2 + s) * 3;
+                    limb(s * 13, 92, s * 15 + sway, 128, 17, 15, 9, SKIN.ash);
+                    limb(s * 15 + sway, 127, s * 18 + sway * 1.6, 147, 11, 11, 5, SKIN.ash);
+                }
+            }
+            const DRESS = (w) => `M -14 -52 C -30 -50 -42 -44 -41 -30 C -34 -10 -24 0 -25 16 C -30 46 -44 76 ${-58 + w} 112 L ${-40 + w} 103 L ${-34 + w} 124 L ${-20 + w} 105 L ${-8 + w} 119 L ${3 + w} 101 L ${14 + w} 126 L ${24 + w} 106 L ${38 + w} 120 L ${42 + w} 102 L ${60 + w} 111 C 44 76 30 46 25 16 C 24 0 34 -10 41 -30 C 42 -44 30 -50 14 -52 Q 0 -44 -14 -52 Z`;
+            function dress(time, cols, line) {
+                const d = DRESS(Math.sin(time * 2.6) * 6);
+                shape(d, lin(-46, -20, 52, 40, cols), line, 3);
+                pen.save(); pen.clip(new Path2D(d));
+                glow(-16, -26, 17, 15, '255,255,255', 0.55); glow(16, -26, 16, 15, '255,255,255', 0.28);
+                glow(0, 14, 30, 8, '40,34,40', 0.6); glow(-22, 52, 12, 44, '255,255,255', 0.35);
+                glow(0, -48, 26, 12, '30,24,30', 0.65);
+                shape('M -30 -36 Q -12 -18 0 -30 Q 12 -18 30 -36 M -25 15 Q 0 24 25 15 M -14 26 Q -20 62 -34 100 M 2 30 Q 6 66 -2 96 M 15 26 Q 24 60 36 98 M -23 30 Q -34 58 -48 92', null, '#77706c', 2.2);
+                glow(30, 88, 22, 30, '80,56,44', 0.55); glow(-32, 104, 26, 22, '80,56,44', 0.6);
+                pen.restore();
+            }
+            // lengan berlengan gaun koyak: bahu -> siku -> tangan
+            function ghostArm(s, ex, ey, hx, hy, handAng, handSize, cloth, time) {
+                const fl = Math.sin(time * 3 + s * 2) * 6;
+                limb(s * 31, -36, ex, ey, 22, 20, 15, SKIN.ash);
+                limb(ex, ey, hx, hy, 16, 17, 12, SKIN.ash);
+                const mx = (ex + hx) / 2, my = (ey + hy) / 2;
+                shape(`M ${s * 24} -47 Q ${s * 46} -46 ${ex + s * 8} ${ey - 9} L ${mx} ${my - 8} L ${mx + s * 2} ${my + 7} L ${ex + s * 10 + fl} ${ey + 42} L ${ex - s * 2} ${ey + 24} L ${ex - s * 12 + fl} ${ey + 38} L ${ex - s * 12} ${ey + 11} Q ${s * 36} -18 ${s * 24} -22 Z`,
+                    lin(s * 24, -46, ex, ey + 40, cloth), '#33302e', 2.5);
+                claw(hx, hy, handAng, handSize, SKIN.ash, '#2a1616');
+            }
+            function womanFace(time, isSundel) {
+                shape('M -10 -58 L -9 -46 Q 0 -40 9 -46 L 10 -58 Z', lin(0, -58, 0, -42, ['#64625d', '#b7bdb2']), '#1c201c', 2);
+                shape('M 0 -113 C 25 -113 29 -91 26 -78 C 23 -64 13 -50 0 -48 C -13 -50 -23 -64 -26 -78 C -29 -91 -25 -113 0 -113 Z', lin(-24, -105, 26, -55, ['#f4f1ea', '#d3d0c6', '#8d8a82']), '#26241f', 2.5);
+                glow(-16, -68, 8, 12, '60,50,60', 0.55); glow(16, -68, 8, 12, '60,50,60', 0.55);
+                glow(-11, -84, 13, 14, '30,10,20', 0.85); glow(11, -84, 13, 14, '30,10,20', 0.85);
+                oval(-11, -84, 7, 9, '#000000', null, 0, -0.2); oval(11, -84, 7, 9, '#000000', null, 0, 0.2);
+                shape('M -21 -95 Q -12 -101 -4 -93 M 21 -95 Q 12 -101 4 -93 M -2 -74 L -3 -70 M 2 -74 L 3 -70', null, '#55504a', 2.2);
+                // air mata darah
+                shape('M -13 -76 Q -11 -68 -14 -58 M -9 -76 L -9 -70 M 12 -76 Q 15 -69 12 -63', null, '#a3161c', 2.6);
+                // mulut menjerit
+                const open = 9 + Math.sin(time * 5) * 1.6;
+                oval(0, -60, isSundel ? 7 : 8.5, open, '#0a0204', '#5b2a2e', 2.2);
+                shape(`M -5 ${-60 - open + 3} L -3 ${-60 - open + 6} L -1 ${-60 - open + 2.5} M 1 ${-60 - open + 2.5} L 3 ${-60 - open + 6} L 5 ${-60 - open + 3}`, null, '#d9d3b8', 1.6);
+                eyeGlow(-11, -84, 2.2); eyeGlow(11, -84, 2.2);
+            }
+            function hairFront(time, isSundel) {
+                const a = Math.sin(time * 2.4) * 3;
+                const ink = lin(-30, -118, 30, -30, ['#332d39', '#100d13', '#060507']);
+                if (isSundel) {
+                    // belahan samping, satu mata tertutup sebagian
+                    shape(`M -10 -116 C 24 -124 42 -100 36 -66 C 34 -42 ${46 + a} -18 ${36 + a} 12 C 30 -12 20 -26 24 -52 C 22 -62 26 -72 20 -82 C 12 -84 6 -96 -10 -116 Z`, ink, '#000000', 1.5);
+                    shape(`M -10 -116 C -36 -112 -38 -86 -32 -62 C -28 -40 ${-44 + a} -22 ${-34 + a} 6 C -24 -18 -18 -36 -24 -56 C -28 -78 -24 -98 -10 -116 Z`, ink, '#000000', 1.5);
+                    shape(`M -6 -113 Q 14 -98 13 -78 Q 12 -58 ${20 + a} -42 M -2 -112 Q 22 -96 20 -72`, null, '#15111a', 3);
+                } else {
+                    shape(`M 0 -115 C -30 -116 -38 -92 -32 -64 C -30 -42 ${-46 + a} -20 ${-38 + a} 14 C -26 -10 -20 -34 -22 -58 C -26 -80 -18 -100 0 -110 C 18 -100 26 -80 22 -58 C 20 -34 ${26 - a} -10 ${38 - a} 14 C ${46 - a} -20 30 -42 32 -64 C 38 -92 30 -116 0 -115 Z`, ink, '#000000', 1.5);
+                    shape(`M -4 -111 Q -20 -90 -19 -70 M 6 -110 Q 3 -96 7 -90 M -2 -111 Q -8 -100 -5 -92`, null, '#15111a', 2.4);
+                }
+                shape('M -22 -108 Q -4 -122 18 -111', null, '#5d5568', 3);
+            }
+            function paintKuntilanak(time) {
+                const sleeve = ['#f2efea', '#bdb8b2', '#716c69'];
+                const s = Math.sin(time * 2.8) * 6;
+                hairBack(time, 34);
+                feet(time);
+                dress(time, ['#b9b3ae', '#f6f3ee', '#d8d3cc', '#958f8b', '#57524f'], '#2b2826');
+                ghostArm(-1, -68, -8 + s * 0.4, -94, -45 + s, -2.15, 0.95, sleeve, time);
+                ghostArm(1, 68, -8 - s * 0.4, 94, -45 - s, -0.99, 0.95, sleeve, time);
+                womanFace(time, false);
+                hairFront(time, false);
+            }
+            function paintSundel(time) {
+                const sleeve = ['#e9e4d6', '#aaa495', '#5f5a50'];
+                const s = Math.sin(time * 2.3) * 5;
+                hairBack(time, 78);
+                feet(time);
+                dress(time, ['#a8a393', '#ebe6d6', '#c8c2b0', '#847e70', '#46423a'], '#242119');
+                // rongga di badan
+                glow(0, 20, 34, 42, '110,10,14', 0.9);
+                shape('M -2 -11 C 11 -6 21 4 18 17 C 22 28 14 44 3 49 C -5 44 -10 47 -14 38 C -23 30 -16 20 -19 10 C -17 -2 -9 -2 -2 -11 Z', '#070304', '#8f1a1d', 4.5);
+                ghostArm(-1, -62, 6, -60, 46 + s, 1.9, 0.9, sleeve, time);
+                pen.save(); pen.translate(0, -52); pen.rotate(0.17 + Math.sin(time * 1.4) * 0.03); pen.translate(0, 52);
+                womanFace(time, true);
+                hairFront(time, true);
+                pen.restore();
+                // satu tangan meraih ke arah pemain
+                ghostArm(1, 72, -4, 62 + s, 22, 2.2, 1.35, sleeve, time);
+            }
+
+            // ---------- GENDERUWO & RAJA GENDERUWO ----------
+            const BEAST_TORSO = 'M -22 -70 Q -44 -50 -82 -52 Q -100 -28 -76 -8 C -56 6 -42 18 -36 40 L 36 40 C 42 18 56 6 76 -8 Q 100 -28 82 -52 Q 44 -50 22 -70 Z';
+            function fur(list, col) {
+                for (const [x, y, ang, len] of list) {
+                    for (let k = -1; k <= 1; k++) {
+                        const a = ang + k * 0.38;
+                        shape(`M ${x + k * 4} ${y} q ${Math.cos(a) * len * 0.6 - 3} ${Math.sin(a) * len * 0.5} ${Math.cos(a) * len} ${Math.sin(a) * len}`, null, col, 2.4);
+                    }
+                }
+            }
+            function horn(s, x, y, tx, ty, w) {
+                shape(`M ${s * x} ${y} C ${s * (x + 30)} ${y - 4} ${s * (tx + 10)} ${ty + 30} ${s * tx} ${ty} C ${s * (tx - 10)} ${ty + 24} ${s * (x + 14)} ${y - 22} ${s * (x - 4)} ${y - w} Z`,
+                    lin(s * x, y, s * tx, ty, ['#3a2a20', '#8c775a', '#e8dcb8']), '#140c08', 3);
+                shape(`M ${s * (x + 10)} ${y - 8} l ${-s * 7} -10 M ${s * (x + 20)} ${y - 14} l ${-s * 9} -8`, null, '#4a3828', 2);
+            }
+            function paintBeast(time, isBoss) {
+                const pal = isBoss ? SKIN.boss : SKIN.beast;
+                const hairCol = isBoss ? ['#3a0d0d', '#140405', '#050101'] : ['#2c2320', '#120d0c', '#040303'];
+                const breathe = Math.sin(time * 2.6), swing = Math.sin(time * 2.6 + 1) * 5;
+                const edge = isBoss ? '#e0705a' : '#b98a76';
+
+                // rambut gimbal di belakang kepala
+                shape('M 0 -138 L 16 -124 L 38 -136 L 40 -112 L 66 -114 L 52 -90 L 76 -74 L 52 -66 L 66 -42 L 34 -46 L 0 -30 L -34 -46 L -66 -42 L -52 -66 L -76 -74 L -52 -90 L -66 -114 L -40 -112 L -38 -136 L -16 -124 Z',
+                    lin(-60, -130, 60, -30, hairCol), '#000000', 2.5);
+
+                // kaki
+                for (const s of [-1, 1]) {
+                    limb(s * 24, 36, s * 55, 80, 46, 56, 30, pal);
+                    limb(s * 55, 80, s * 56, 116, 30, 38, 22, pal, 0.35);
+                    shape(`M ${s * 44} 112 L ${s * 68} 112 Q ${s * 88} 122 ${s * 90} 136 L ${s * 38} 137 Q ${s * 36} 122 ${s * 44} 112 Z`, lin(s * 40, 112, s * 88, 138, [pal.hi, pal.base, pal.sh]), pal.line, 3);
+                    for (let i = 0; i < 3; i++) shape(`M ${s * (51 + i * 13)} 132 q ${s * 9} 2 ${s * 8} 13 q ${-s * 5} -5 ${-s * 11} -6 Z`, tone('#d9cfae'), '#140c08', 1.5);
+                    fur([[s * 58, 108, Math.PI / 2, 12]], pal.line);
+                }
+
+                // badan atas bernapas
+                pen.save(); pen.translate(0, breathe * 2.2);
+                shape(BEAST_TORSO, lin(-86, -60, 88, 24, [pal.base, pal.hi, pal.base, pal.sh, pal.deep]), pal.line, 3.5);
+                pen.save(); pen.clip(new Path2D(BEAST_TORSO));
+                glow(-82, -2, 30, 46, '0,0,0', 0.55); glow(84, -6, 40, 56, '0,0,0', 0.75);
+                for (const s of [-1, 1]) {
+                    shape(`M ${s * 2} -44 Q ${s * 36} -60 ${s * 68} -40 C ${s * 68} -18 ${s * 50} -9 ${s * 30} -10 Q ${s * 8} -10 ${s * 2} -20 Z`, lin(s * 20, -52, s * 36, -8, [pal.hi, pal.base, pal.sh]));
+                    shape(`M ${s * 66} -28 C ${s * 62} -11 ${s * 46} -9 ${s * 30} -10 Q ${s * 10} -10 ${s * 3} -19`, null, pal.deep, 4);
+                    for (let i = 0; i < 3; i++) {
+                        const y = -5 + i * 13, w = 18 - i * 2;
+                        shape(`M ${s * 3} ${y} Q ${s * w} ${y - 3} ${s * w} ${y + 5} Q ${s * (w - 2)} ${y + 11} ${s * 3} ${y + 10} Z`, lin(0, y - 2, 0, y + 11, [pal.hi, pal.base, pal.sh]), pal.deep, 2);
+                    }
+                    shape(`M ${s * 52} -6 Q ${s * 40} -2 ${s * 32} 6 M ${s * 46} 6 Q ${s * 36} 10 ${s * 28} 18 M ${s * 34} 20 Q ${s * 28} 32 ${s * 16} 38 M ${s * 8} -52 Q ${s * 24} -50 ${s * 44} -55`, null, pal.deep, 2.8);
+                }
+                shape('M 0 -44 L 0 36', null, pal.deep, 2.8);
+                fur([[-9, -36, Math.PI / 2 + 0.5, 11], [9, -36, Math.PI / 2 - 0.5, 11], [0, -30, Math.PI / 2, 14]], pal.line);
+                if (isBoss) {
+                    // retakan bara di dada
+                    const p = 0.55 + Math.sin(time * 5) * 0.25;
+                    glow(0, -26, 44, 34, '255,110,20', p * 0.8);
+                    shape('M 0 -45 L -5 -34 L 3 -27 L -4 -15 L 2 -4 M 3 -27 L 18 -33 L 26 -26 L 40 -29 M -4 -15 L -17 -20 L -27 -13 L -38 -18 M -5 -34 L -20 -40', null, '#ffb02e', 3.2);
+                }
+                pen.restore();
+                shape('M -80 -50 Q -96 -30 -78 -12', null, edge, 2.5);
+
+                // cawat
+                const cloth = isBoss ? ['#8a1230', '#4c0a24', '#1d030f'] : ['#5f4a33', '#38291b', '#171009'];
+                shape('M -40 32 L 40 32 L 46 62 L 32 56 L 30 78 L 16 66 L 6 92 L -6 70 L -18 84 L -30 62 L -46 70 Z', lin(-40, 32, 40, 90, cloth), '#0d0705', 3);
+                shape('M -24 46 L -28 60 M -6 46 L -5 68 M 14 46 L 18 60', null, '#0d0705', 2);
+                shape('M -41 29 Q 0 40 41 29 L 42 42 Q 0 54 -42 42 Z', lin(-42, 30, 42, 50, isBoss ? ['#ffe08a', '#c8901a', '#6b4406'] : ['#8a6a45', '#5a4128', '#2c1e11']), '#140c05', 2.5);
+                oval(0, 42, 11, 12, tone(isBoss ? '#ffd24a' : '#b9ad8f'), '#140c05', 2.5);
+                oval(0, 42, 4.5, 5, tone(isBoss ? '#c1121f' : '#3a2c1c'));
+
+                // lengan
+                for (const s of [-1, 1]) {
+                    const ex = s * 112, ey = 2 + swing * 0.5 * s, hx = s * 101, hy = 52 + swing * s;
+                    limb(s * 74, -36, ex, ey, 36, 50, 30, pal, 0.55);
+                    limb(ex, ey, hx, hy, 32, 46, 24, pal, 0.38);
+                    const dx = ex - s * 74, dy = ey + 36, len = Math.hypot(dx, dy);
+                    oval(s * 74 + dx / len * 6, -36 + dy / len * 6, 30, 25, lin(s * 74 - 20, -60, s * 74 + 20, -14, [pal.hi, pal.base, pal.sh]), pal.line, 3, Math.atan2(dy, dx));
+                    fur([[s * 78, -56, -Math.PI / 2 + s * 0.4, 13], [s * 96, -44, -Math.PI / 2 + s * 0.9, 13], [ex + s * 14, ey + 4, Math.PI / 2 - s * 0.9, 14]], pal.line);
+                    if (isBoss) {
+                        const bx = lerpN(ex, hx, 0.72), by = lerpN(ey, hy, 0.72), ang = Math.atan2(hy - ey, hx - ex) - Math.PI / 2;
+                        pen.save(); pen.translate(bx, by); pen.rotate(ang);
+                        shape('M -18 -8 Q 0 -3 18 -8 L 16 9 Q 0 14 -16 9 Z', lin(-18, 0, 18, 0, ['#fff0b0', '#e0a81e', '#6b4406']), '#221400', 2.5);
+                        pen.restore();
+                    }
+                    claw(hx, hy + 6, Math.PI / 2 - s * 0.12, 1.05, pal, '#e4d9b4');
+                }
+
+                // kalung
+                if (isBoss) {
+                    shape('M -38 -55 Q 0 -20 38 -55', null, '#6b4406', 8);
+                    shape('M -38 -55 Q 0 -20 38 -55', null, '#ffd24a', 4);
+                    for (const [x, y] of [[-23, -43], [23, -43]]) oval(x, y, 6, 6, tone('#ffd24a'), '#221400', 2);
+                    oval(0, -36, 10, 12, tone('#c1121f'), '#ffd24a', 3.5);
+                    glow(-3, -40, 5, 5, '255,255,255', 0.8);
+                }
+
+                // kepala
+                for (const s of [-1, 1]) {
+                    shape(`M ${s * 30} -86 L ${s * 58} -100 L ${s * 44} -72 L ${s * 31} -66 Z`, lin(s * 30, -90, s * 58, -90, [pal.base, pal.sh]), pal.line, 2.5);
+                    if (isBoss) horn(s, 14, -106, 36, -166, 12);
+                    horn(s, 26, -96, isBoss ? 88 : 70, isBoss ? -150 : -148, 16);
+                }
+                shape('M 0 -116 C 26 -116 38 -100 36 -82 L 40 -66 C 36 -46 20 -32 0 -32 C -20 -32 -36 -46 -40 -66 L -36 -82 C -38 -100 -26 -116 0 -116 Z', lin(-36, -110, 40, -40, [pal.hi, pal.base, pal.base, pal.sh, pal.deep]), pal.line, 3.5);
+                shape('M -37 -70 Q -34 -54 -22 -44', null, edge, 2);
+                // alis tebal
+                shape('M -34 -93 Q -18 -101 0 -84 Q 18 -101 34 -93 L 31 -83 Q 16 -87 0 -76 Q -16 -87 -31 -83 Z', lin(0, -100, 0, -76, [pal.sh, pal.deep]), pal.line, 2.5);
+                if (isBoss) shape('M -20 -104 L -14 -118 L -7 -106 L 0 -124 L 7 -106 L 14 -118 L 20 -104 Q 0 -110 -20 -104 Z', lin(-20, -120, 20, -104, ['#fff0b0', '#e0a81e', '#8a5a08']), '#221400', 2);
+                // mata menyala
+                for (const s of [-1, 1]) {
+                    glow(s * 18, -78, 20, 13, isBoss ? '255,150,20' : '255,30,30', 0.85);
+                    shape(`M ${s * 29} -84 L ${s * 7} -76 Q ${s * 16} -69 ${s * 26} -74 Z`, isBoss ? '#ffc21c' : '#ff2a2a', '#1a0000', 1.5);
+                    shape(`M ${s * 17} -79 L ${s * 16} -73`, null, '#210000', 2.4);
+                }
+                // hidung
+                shape('M -7 -76 Q -15 -62 -9 -59 Q 0 -55 9 -59 Q 15 -62 7 -76 Z', lin(-10, -75, 10, -58, [pal.hi, pal.base, pal.sh]), pal.deep, 2);
+                oval(-6, -60, 3, 2.2, '#0c0404'); oval(6, -60, 3, 2.2, '#0c0404');
+                // mulut & taring
+                const jaw = Math.max(0, Math.sin(time * 3.2)) * 3;
+                shape(`M -27 -54 Q 0 -60 27 -54 Q 22 ${-35 + jaw} 0 ${-34 + jaw} Q -22 ${-35 + jaw} -27 -54 Z`, '#25040a', pal.line, 2.5);
+                glow(0, -40 + jaw, 14, 6, '190,30,40', 0.9);
+                shape('M -21 -55 L -17 -44 L -13 -56 M -9 -56 L -6 -50 L -3 -57 M 3 -57 L 6 -50 L 9 -56 M 13 -56 L 17 -44 L 21 -55', tone('#f3ead0'), '#3a2a18', 1.2);
+                shape(`M -19 ${-38 + jaw} L -17 -52 L -11 ${-36 + jaw} Z M 19 ${-38 + jaw} L 17 -52 L 11 ${-36 + jaw} Z`, tone('#f3ead0'), '#3a2a18', 1.2);
+                // janggut
+                shape(`M -22 ${-36 + jaw} L -15 ${-18 + jaw} L -9 ${-29 + jaw} L 0 ${-12 + jaw} L 9 ${-29 + jaw} L 15 ${-18 + jaw} L 22 ${-36 + jaw} Q 0 ${-28 + jaw} -22 ${-36 + jaw} Z`, lin(0, -36, 0, -12, hairCol), '#000000', 2);
+                pen.restore();
+            }
+            function lerpN(a, b, t) { return a + (b - a) * t; }
+
+            // pusat & radius kepala tiap hantu, dipakai untuk close-up jumpscare
+            const HEAD = { pocong: [-86, 36], kuntilanak: [-80, 35], sundel: [-80, 35], genderuwo: [-74, 46], boss: [-82, 50] };
+
             function drawHorrorGhost(g, x, y, scale, time, targetCtx = ctx, isScare = false) {
                 const twitchX = (g.hitFlash > 0 || Math.random() < (g.distance < 0.45 ? 0.14 : 0.04))
                     ? (Math.random() - 0.5) * 14 * scale : 0;
-                const twitchY = Math.sin(time * (g.type === 'kuntilanak' ? 7 : 3.5) + g.phase) * 8 * scale;
-                const hopY = g.type === 'pocong' ? -Math.abs(Math.sin(time * 5 + g.phase)) * 26 * scale : 0;
+                const twitchY = isScare ? 0 : Math.sin(time * (g.type === 'kuntilanak' ? 7 : 3.5) + g.phase) * 8 * scale;
+                const hopY = !isScare && g.type === 'pocong' ? -Math.abs(Math.sin(time * 5 + g.phase)) * 26 * scale : 0;
                 const r = g.radius * scale;
 
-                targetCtx.save();
-                targetCtx.translate(x + twitchX, y + twitchY + hopY);
+                pen = targetCtx;
+                flashing = !isScare && g.hitFlash > 0;
 
-                // Chromatic double-image ghost glitch when enraged / close / boss
-                if (!isScare && (g.distance < 0.48 || g.type === 'boss' || g.hitFlash > 0)) {
-                    targetCtx.save();
-                    targetCtx.globalAlpha = 0.25;
-                    targetCtx.translate(5 * scale, -2 * scale);
-                    targetCtx.fillStyle = '#dc2626';
-                    targetCtx.beginPath();
-                    targetCtx.ellipse(0, 0, r * 0.72, r * 1.15, 0, 0, Math.PI * 2);
-                    targetCtx.fill();
-                    targetCtx.restore();
+                pen.save();
+                pen.translate(x + twitchX, y + twitchY + hopY);
+                let unit = r / 100;
+                if (isScare) {
+                    const [hy, hr] = HEAD[g.type];
+                    unit = 34 * scale / hr;           // kepala memenuhi layar
+                    pen.translate(0, -hy * unit * (g.type === 'genderuwo' || g.type === 'boss' ? 0.9 : 1));
                 }
+                pen.scale(unit, unit);
 
                 // Dark Aura
-                const aura = targetCtx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 2.1);
-                aura.addColorStop(0, g.hitFlash > 0 ? 'rgba(255,255,255,0.9)' : (g.type === 'genderuwo' || g.type === 'boss' ? 'rgba(185,28,28,0.65)' : 'rgba(16,185,129,0.22)'));
+                const beast = g.type === 'genderuwo' || g.type === 'boss';
+                const aura = pen.createRadialGradient(0, 0, 10, 0, 0, 210);
+                aura.addColorStop(0, flashing ? 'rgba(255,255,255,0.9)' : (beast ? 'rgba(185,28,28,0.65)' : 'rgba(16,185,129,0.28)'));
                 aura.addColorStop(1, 'rgba(0,0,0,0)');
-                targetCtx.fillStyle = aura;
-                targetCtx.beginPath();
-                targetCtx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
-                targetCtx.fill();
+                pen.fillStyle = aura;
+                pen.beginPath();
+                pen.arc(0, 0, 210, 0, Math.PI * 2);
+                pen.fill();
 
-                if (g.type === 'pocong') {
-                    // Grimy decaying burial shroud
-                    targetCtx.fillStyle = g.hitFlash > 0 ? '#fff' : '#b8b6a8';
-                    targetCtx.beginPath();
-                    targetCtx.ellipse(0, 0, r * 0.56, r * 1.18, 0, 0, Math.PI * 2);
-                    targetCtx.fill();
-                    // Rope bindings & stains
-                    targetCtx.strokeStyle = '#3f3f46';
-                    targetCtx.lineWidth = Math.max(2, 2.5 * scale);
-                    [-0.68, -0.1, 0.45, 0.9].forEach(ry => {
-                        targetCtx.beginPath();
-                        targetCtx.moveTo(-r * 0.52, ry * r);
-                        targetCtx.lineTo(r * 0.52, ry * r);
-                        targetCtx.stroke();
-                    });
-                    // Top shroud knot
-                    targetCtx.fillStyle = '#a8a29e';
-                    targetCtx.beginPath();
-                    targetCtx.moveTo(-r * 0.14, -r * 1.1);
-                    targetCtx.lineTo(0, -r * 1.55);
-                    targetCtx.lineTo(r * 0.18, -r * 1.1);
-                    targetCtx.closePath();
-                    targetCtx.fill();
-                    // Hollow decaying dark face
-                    targetCtx.fillStyle = '#09090b';
-                    targetCtx.beginPath();
-                    targetCtx.ellipse(0, -r * 0.42, r * 0.34, r * 0.32, 0, 0, Math.PI * 2);
-                    targetCtx.fill();
-                    // Glowing red pinpoint eyes
-                    targetCtx.fillStyle = '#ef4444';
-                    targetCtx.beginPath();
-                    targetCtx.arc(-r * 0.12, -r * 0.46, Math.max(1.5, r * 0.055), 0, Math.PI * 2);
-                    targetCtx.arc(r * 0.12, -r * 0.46, Math.max(1.5, r * 0.055), 0, Math.PI * 2);
-                    targetCtx.fill();
-                } else if (g.type === 'genderuwo' || g.type === 'boss') {
-                    // Hulking shadowy beast with horns & jagged fangs
-                    targetCtx.fillStyle = g.hitFlash > 0 ? '#fecaca' : (g.type === 'boss' ? '#1c0507' : '#18181b');
-                    // Jagged shoulder silhouette
-                    targetCtx.beginPath();
-                    targetCtx.moveTo(-r * 1.05, r * 1.1);
-                    targetCtx.lineTo(-r * 0.9, -r * 0.25);
-                    targetCtx.lineTo(-r * 0.55, -r * 0.9);
-                    targetCtx.lineTo(-r * 0.88, -r * 1.55); // left horn
-                    targetCtx.lineTo(-r * 0.25, -r * 0.95);
-                    targetCtx.lineTo(0, -r * 1.15);
-                    targetCtx.lineTo(r * 0.25, -r * 0.95);
-                    targetCtx.lineTo(r * 0.88, -r * 1.55); // right horn
-                    targetCtx.lineTo(r * 0.55, -r * 0.9);
-                    targetCtx.lineTo(r * 0.9, -r * 0.25);
-                    targetCtx.lineTo(r * 1.05, r * 1.1);
-                    targetCtx.closePath();
-                    targetCtx.fill();
-
-                    // Fiery slit eyes
-                    targetCtx.fillStyle = '#ff2222';
-                    targetCtx.shadowColor = '#ff0000';
-                    targetCtx.shadowBlur = 12 * scale;
-                    targetCtx.beginPath();
-                    targetCtx.moveTo(-r * 0.42, -r * 0.38);
-                    targetCtx.lineTo(-r * 0.12, -r * 0.26);
-                    targetCtx.lineTo(-r * 0.38, -r * 0.2);
-                    targetCtx.closePath();
-                    targetCtx.moveTo(r * 0.42, -r * 0.38);
-                    targetCtx.lineTo(r * 0.12, -r * 0.26);
-                    targetCtx.lineTo(r * 0.38, -r * 0.2);
-                    targetCtx.closePath();
-                    targetCtx.fill();
-                    targetCtx.shadowBlur = 0;
-
-                    // Gaping fanged mouth
-                    targetCtx.fillStyle = '#450a0a';
-                    targetCtx.beginPath();
-                    targetCtx.ellipse(0, r * 0.18, r * 0.42, r * 0.26, 0, 0, Math.PI * 2);
-                    targetCtx.fill();
-                    targetCtx.fillStyle = '#fef2f2';
-                    for (let i = -3; i <= 3; i++) {
-                        const tx = i * r * 0.11;
-                        targetCtx.beginPath();
-                        targetCtx.moveTo(tx - r * 0.04, r * 0.02);
-                        targetCtx.lineTo(tx, r * 0.22);
-                        targetCtx.lineTo(tx + r * 0.04, r * 0.02);
-                        targetCtx.fill();
-                    }
-                } else {
-                    // KUNTILANAK / SUNDEL BOLONG: tattered shroud + messy hair + bleeding hollow eyes
-                    targetCtx.fillStyle = g.hitFlash > 0 ? '#fff' : '#d6d3d1';
-                    targetCtx.beginPath();
-                    targetCtx.moveTo(-r * 0.65, -r * 0.25);
-                    targetCtx.lineTo(r * 0.65, -r * 0.25);
-                    targetCtx.lineTo(r * 0.85, r * 1.15);
-                    for (let i = 4; i >= -4; i--) {
-                        targetCtx.lineTo((i / 4) * r * 0.85, r * (i % 2 === 0 ? 1.2 : 0.78));
-                    }
-                    targetCtx.closePath();
-                    targetCtx.fill();
-
-                    // Hollow chest cavity for Sundel Bolong
-                    if (g.type === 'sundel') {
-                        targetCtx.fillStyle = '#09090b';
-                        targetCtx.beginPath();
-                        targetCtx.ellipse(0, r * 0.35, r * 0.28, r * 0.36, 0, 0, Math.PI * 2);
-                        targetCtx.fill();
-                        targetCtx.strokeStyle = '#991b1b';
-                        targetCtx.lineWidth = Math.max(2, 2.5 * scale);
-                        targetCtx.stroke();
-                    }
-
-                    // Pale face
-                    targetCtx.fillStyle = '#e7e5e4';
-                    targetCtx.beginPath();
-                    targetCtx.ellipse(0, -r * 0.45, r * 0.44, r * 0.52, 0, 0, Math.PI * 2);
-                    targetCtx.fill();
-
-                    // Messy long black hair strands
-                    targetCtx.fillStyle = '#09090b';
-                    targetCtx.beginPath();
-                    targetCtx.arc(0, -r * 0.6, r * 0.52, Math.PI, 0);
-                    targetCtx.lineTo(r * 0.75, r * 0.65);
-                    targetCtx.lineTo(r * 0.42, -r * 0.15);
-                    targetCtx.lineTo(r * 0.28, r * 0.15);
-                    targetCtx.lineTo(-r * 0.28, r * 0.08);
-                    targetCtx.lineTo(-r * 0.42, -r * 0.12);
-                    targetCtx.lineTo(-r * 0.75, r * 0.7);
-                    targetCtx.closePath();
-                    targetCtx.fill();
-
-                    // Hollow black eye sockets with blood tears
-                    targetCtx.fillStyle = '#000000';
-                    targetCtx.beginPath();
-                    targetCtx.ellipse(-r * 0.18, -r * 0.46, r * 0.11, r * 0.15, 0, 0, Math.PI * 2);
-                    targetCtx.ellipse(r * 0.18, -r * 0.46, r * 0.11, r * 0.15, 0, 0, Math.PI * 2);
-                    targetCtx.fill();
-
-                    // Blood streaks
-                    targetCtx.fillStyle = '#b91c1c';
-                    targetCtx.fillRect(-r * 0.2, -r * 0.36, r * 0.05, r * 0.28);
-                    targetCtx.fillRect(r * 0.16, -r * 0.36, r * 0.05, r * 0.24);
-
-                    // Tiny glowing pinpoints
-                    targetCtx.fillStyle = '#ef4444';
-                    targetCtx.beginPath();
-                    targetCtx.arc(-r * 0.18, -r * 0.46, Math.max(1.2, r * 0.03), 0, Math.PI * 2);
-                    targetCtx.arc(r * 0.18, -r * 0.46, Math.max(1.2, r * 0.03), 0, Math.PI * 2);
-                    targetCtx.fill();
-
-                    // Gaping twisted screaming mouth
-                    targetCtx.fillStyle = '#000000';
-                    targetCtx.beginPath();
-                    targetCtx.ellipse(0, -r * 0.18, r * 0.19, r * 0.14, 0, 0, Math.PI * 2);
-                    targetCtx.fill();
+                // Bayangan merah ganda saat dekat / boss
+                if (!isScare && (g.distance < 0.48 || g.type === 'boss' || g.hitFlash > 0)) {
+                    glow(8, -4, 100, 160, '220,38,38', 0.38);
                 }
 
-                targetCtx.restore();
+                const t = time + g.phase;
+                if (g.type === 'pocong') paintPocong(t);
+                else if (g.type === 'kuntilanak') paintKuntilanak(t);
+                else if (g.type === 'sundel') paintSundel(t);
+                else { pen.scale(0.9, 0.9); paintBeast(t, g.type === 'boss'); }
+
+                pen.restore();
+                flashing = false;
             }
 
             // =========================================================================
