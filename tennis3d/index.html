@@ -170,7 +170,7 @@
         </button>
       </div>
       <p id="jc-hint" class="mt-1.5 text-[9px] text-slate-400 leading-tight">
-        Tekan tombol A / R / ZR / L / ZL di Joy-Con untuk servis.
+        Joy-Con Kiri (L): Tekan Bawah / L / ZL untuk servis, − / Capture untuk kalibrasi.
       </p>
       <p id="jc-error-msg" class="hidden mt-1.5 rounded-lg bg-rose-950/80 border border-rose-500/40 p-1.5 text-[9px] text-rose-200 leading-tight"></p>
     </div>
@@ -406,14 +406,22 @@
           <!-- Pengaturan Joy-Con (Gyroscope) -->
           <div class="rounded-xl border border-slate-700/70 bg-slate-800/40 p-3 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-300">Joy-Con (Gyroscope)</span>
+              <span class="text-xs font-semibold text-slate-300">Joy-Con Kiri (L) • Bluetooth</span>
               <span id="settings-jc-badge" class="rounded-full bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-slate-300">Terputus</span>
             </div>
+            <p class="text-[10px] text-slate-400 leading-tight">
+              Pair Joy-Con Kiri (L) lewat Bluetooth perangkat terlebih dahulu, lalu tekan Hubungkan di Chrome/Edge.
+            </p>
             <div class="flex items-center justify-between">
               <label for="opt-jc-sens" class="text-xs text-slate-300">Sensitivitas Gyro</label>
               <span id="label-jc-sens" class="text-xs font-bold text-sky-400">1.4x</span>
             </div>
             <input id="opt-jc-sens" type="range" min="0.6" max="3.0" step="0.1" value="1.4" class="w-full accent-blue-500 cursor-pointer" />
+            <div class="flex items-center justify-between">
+              <label for="opt-jc-deadzone" class="text-xs text-slate-300">Deadzone Gyro (Anti-Drift)</label>
+              <span id="label-jc-deadzone" class="text-xs font-bold text-sky-400">120</span>
+            </div>
+            <input id="opt-jc-deadzone" type="range" min="40" max="400" step="10" value="120" class="w-full accent-blue-500 cursor-pointer" />
             <div class="flex items-center justify-between pt-0.5">
               <span class="text-xs text-slate-300">Balik Sumbu Horizontal (X)</span>
               <input id="opt-jc-invert-x" type="checkbox" class="h-4 w-4 accent-blue-500 cursor-pointer" />
@@ -591,6 +599,7 @@
         camMirror: true,
         camIntervalMs: 125,
         jcSensitivity: 1.4,
+        jcDeadzone: 120,
         jcInvertX: false,
         jcInvertY: false
       },
@@ -609,6 +618,7 @@
         camMirror: true,
         camIntervalMs: 95,
         jcSensitivity: 1.4,
+        jcDeadzone: 120,
         jcInvertX: false,
         jcInvertY: false
       },
@@ -627,6 +637,7 @@
         camMirror: true,
         camIntervalMs: 65,
         jcSensitivity: 1.4,
+        jcDeadzone: 120,
         jcInvertX: false,
         jcInvertY: false
       }
@@ -891,6 +902,8 @@
     const settingsJcBadge = document.getElementById('settings-jc-badge');
     const optJcSens = document.getElementById('opt-jc-sens');
     const labelJcSens = document.getElementById('label-jc-sens');
+    const optJcDeadzone = document.getElementById('opt-jc-deadzone');
+    const labelJcDeadzone = document.getElementById('label-jc-deadzone');
     const optJcInvertX = document.getElementById('opt-jc-invert-x');
     const optJcInvertY = document.getElementById('opt-jc-invert-y');
     const btnJcConnectSettings = document.getElementById('btn-jc-connect-settings');
@@ -1468,6 +1481,8 @@
       optCamMirror.checked = gfx.camMirror;
       optJcSens.value = String(gfx.jcSensitivity || 1.4);
       labelJcSens.textContent = `${Number(gfx.jcSensitivity || 1.4).toFixed(1)}x`;
+      optJcDeadzone.value = String(gfx.jcDeadzone || 120);
+      labelJcDeadzone.textContent = String(gfx.jcDeadzone || 120);
       optJcInvertX.checked = Boolean(gfx.jcInvertX);
       optJcInvertY.checked = Boolean(gfx.jcInvertY);
     }
@@ -1818,7 +1833,7 @@
       device: null,
       connected: false,
       packetNum: 0,
-      side: 'unknown', // 'left' | 'right'
+      side: 'left', // Default Joy-Con Kiri (L)
       gyroX: 0,
       gyroY: 0,
       gyroZ: 0,
@@ -1880,8 +1895,7 @@
         try {
           const devices = await navigator.hid.requestDevice({
             filters: [
-              { vendorId: 0x057e, productId: 0x2006 }, // Joy-Con (L)
-              { vendorId: 0x057e, productId: 0x2007 }  // Joy-Con (R)
+              { vendorId: 0x057e, productId: 0x2006 } // Joy-Con Kiri (L) via Bluetooth
             ]
           });
           if (!devices || devices.length === 0) return;
@@ -1889,7 +1903,7 @@
           const dev = devices[0];
           if (!dev.opened) await dev.open();
           this.device = dev;
-          this.side = dev.productId === 0x2006 ? 'left' : 'right';
+          this.side = 'left';
           this.connected = true;
           this.lastTime = performance.now();
           this.nx = 0;
@@ -1906,9 +1920,9 @@
 
           this.updateUI('');
           syncSettingsUI();
-          showToast(`${this.side === 'left' ? 'Joy-Con (L)' : 'Joy-Con (R)'} Terhubung!`);
+          showToast('Joy-Con Kiri (L) Terhubung!');
         } catch (err) {
-          this.updateUI('Gagal menghubungkan Joy-Con. Pastikan sudah pairing Bluetooth.');
+          this.updateUI('Gagal menghubungkan Joy-Con Kiri (L). Pastikan sudah pairing Bluetooth.');
         }
       },
 
@@ -1977,7 +1991,7 @@
 
         // Konversi ke rad/s perkiraan (~0.00122 rad/s per unit pada skala standar Joy-Con)
         const scale = 0.00055 * (Number(gfx.jcSensitivity) || 1.4);
-        const deadzone = 120;
+        const deadzone = Number(gfx.jcDeadzone) || 120;
         const gx = Math.abs(rawGx - this.biasX) > deadzone ? (rawGx - this.biasX) : 0;
         const gy = Math.abs(rawGy - this.biasY) > deadzone ? (rawGy - this.biasY) : 0;
         const gz = Math.abs(rawGz - this.biasZ) > deadzone ? (rawGz - this.biasZ) : 0;
@@ -2040,7 +2054,7 @@
           ? (gfx.control2p === 'camera2' ? 'Giliran P1 (Kiri): Kepal tangan kiri untuk servis' : 'Giliran P1 (Kiri): Tekan SPASI untuk servis')
           : (gfx.controlMode === 'camera'
             ? 'Kepal tangan untuk servis'
-            : (gfx.controlMode === 'joycon' ? 'Tekan A / R / ZR / L / ZL di Joy-Con untuk servis' : 'Klik kiri untuk servis'));
+            : (gfx.controlMode === 'joycon' ? 'Joy-Con Kiri (L): Tekan Bawah / L / ZL untuk servis' : 'Klik kiri untuk servis'));
         serveHint.classList.remove('opacity-0');
       } else {
         ball.pos.set(0, 0.34, -HALF_L + 0.08);
@@ -2308,6 +2322,11 @@
     optJcSens.addEventListener('input', (e) => {
       gfx.jcSensitivity = parseFloat(e.target.value);
       labelJcSens.textContent = `${gfx.jcSensitivity.toFixed(1)}x`;
+      saveSettings();
+    });
+    optJcDeadzone.addEventListener('input', (e) => {
+      gfx.jcDeadzone = parseInt(e.target.value, 10);
+      labelJcDeadzone.textContent = String(gfx.jcDeadzone);
       saveSettings();
     });
     optJcInvertX.addEventListener('change', (e) => {
