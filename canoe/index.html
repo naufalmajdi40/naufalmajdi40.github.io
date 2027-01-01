@@ -134,9 +134,9 @@
             <!-- Instruksi Ringkas -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left mb-6">
                 <div class="bg-slate-800/80 border border-white/10 rounded-2xl p-3.5">
-                    <div class="text-xs font-bold text-cyan-300 mb-1">📷 Kontrol Kamera (1 Tangan)</div>
+                    <div class="text-xs font-bold text-cyan-300 mb-1">📷 Kontrol Kamera (Geser Tangan)</div>
                     <p class="text-xs text-slate-300 leading-relaxed">
-                        Arahkan <b>1 tangan</b> ke sisi <b>kiri</b> atau <b>kanan</b> layar, lalu ayunkan dari <b>atas ke bawah</b> untuk mendayung di sisi tersebut.
+                        Geser tangan ke <b>kanan</b> untuk dayung kanan, atau geser ke <b>kiri</b> untuk dayung kiri.
                     </p>
                 </div>
                 <div class="bg-slate-800/80 border border-white/10 rounded-2xl p-3.5">
@@ -193,10 +193,12 @@
         // ============================================================
         // 1. KONFIGURASI & STATE GAME
         // ============================================================
-        const RACE_DISTANCE = 250;       // Jarak finish dalam meter (unit Z negatif)
-        const RIVER_HALF_WIDTH = 14;     // Setengah lebar sungai (pembatas lintasan)
-        const STROKE_COOLDOWN_MS = 280;  // Cooldown antar kayuhan agar tidak dobel
-        const STROKE_DY_THRESHOLD = 0.032; // Ambang batas kecepatan vertikal tangan (atas -> bawah)
+        const RACE_DISTANCE = 250;         // Jarak finish dalam meter (unit Z negatif)
+        const RIVER_HALF_WIDTH = 14;       // Setengah lebar sungai (pembatas lintasan)
+        const STROKE_COOLDOWN_MS = 280;    // Cooldown antar kayuhan agar tidak dobel
+        const STROKE_DX_THRESHOLD = 0.032; // Ambang batas kecepatan geser horizontal setelah smoothing
+        const HAND_SMOOTHING = 0.35;       // Faktor EMA (Exponential Moving Average)
+        const DEADZONE_DX = 0.008;         // Abaikan getaran mikro di bawah nilai ini
 
         // Garis tengah sungai berkelok (lurus di area start, lalu berbelok)
         function riverX(z) {
@@ -249,7 +251,8 @@
         let handLandmarker = null;
         let isCameraActive = false;
         let lastVideoTime = -1;
-        let prevWristY = null;
+        let smoothHandX = null;
+        let prevHandX = null;
         const lastStrokeTime = { left: 0, right: 0 };
         const strokeBuffer = { left: 0, right: 0 };
 
@@ -875,7 +878,7 @@
         document.getElementById('btn-touch-both').addEventListener('click', () => triggerStroke('both'));
 
         // ============================================================
-        // 5. MEDIAPIPE HAND LANDMARKER (KONTROL KAMERA)
+        // 5. MEDIAPIPE HAND LANDMARKER (KONTROL KAMERA + EMA SMOOTHING)
         // ============================================================
         function setCamStatus(msg, type = 'info') {
             camStatusMsg.textContent = msg;
@@ -927,7 +930,7 @@
                 camDot.classList.replace('bg-rose-500', 'bg-emerald-400');
                 camHudLabel.textContent = 'Kamera Aktif';
                 btnCamStartText.textContent = 'Kamera Aktif ✅';
-                setCamStatus('Kamera siap! Gerakkan 1 tangan ke kiri/kanan layar lalu ayunkan ke bawah untuk mendayung.', 'ok');
+                setCamStatus('Kamera siap! Geser tangan ke kanan untuk dayung kanan, atau ke kiri untuk dayung kiri.', 'ok');
             } catch (err) {
                 btnCamStartText.textContent = 'Aktifkan Kamera';
                 camHudLabel.textContent = 'Aktifkan Kamera';
@@ -952,46 +955,57 @@
             overlayCanvas.height = videoEl.videoHeight;
             overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
-            // Gambar garis tengah pemisah zona kiri/kanan di PiP
-            overlayCtx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-            overlayCtx.setLineDash([4, 4]);
-            overlayCtx.beginPath();
-            overlayCtx.moveTo(overlayCanvas.width / 2, 0);
-            overlayCtx.lineTo(overlayCanvas.width / 2, overlayCanvas.height);
-            overlayCtx.stroke();
-            overlayCtx.setLineDash([]);
-
             const results = handLandmarker.detectForVideo(videoEl, nowMs);
 
             if (results.landmarks && results.landmarks.length > 0) {
-                const landmarks = results.landmarks[0]; // Hanya gunakan 1 tangan
-                const wrist = landmarks[0]; // Pergelangan tangan
-                // Karena video di-mirror di CSS, koordinat x > 0.5 berarti sisi KIRI layar pengguna
-                const isLeftSide = wrist.x > 0.5;
-                const sideKey = isLeftSide ? 'left' : 'right';
+                const landmarks = results.landmarks[0]; // 1 tangan
+                const rawX = landmarks[0].x;
 
-                // Deteksi kecepatan ayunan vertikal ke bawah (dy positif)
-                if (prevWristY !== null) {
-                    const dy = wrist.y - prevWristY;
-                    if (dy > STROKE_DY_THRESHOLD) {
-                        triggerStroke(sideKey);
-                        // Highlight badge di PiP
-                        const badge = isLeftSide ? pipLeftBadge : pipRightBadge;
-                        badge.classList.remove('hidden');
-                        setTimeout(() => badge.classList.add('hidden'), 260);
+                // Exponential Moving Average (EMA) untuk menghaluskan koordinat X
+                if (smoothHandX === null) {
+                    smoothHandX = rawX;
+                    prevHandX = rawX;
+                } else {
+                    smoothHandX = smoothHandX + (rawX - smoothHandX) * HAND_SMOOTHING;
+                }
+
+                if (prevHandX !== null) {
+                    const dx = smoothHandX - prevHandX;
+
+                    // Abaikan getaran kecil (deadzone)
+                    if (Math.abs(dx) > DEADZONE_DX) {
+                        // Karena video di-mirror (CSS scaleX(-1)):
+                        // Tangan bergerak ke KANAN layar -> wrist.x mengecil (dx < 0)
+                        // Tangan bergerak ke KIRI layar  -> wrist.x membesar (dx > 0)
+                        if (dx < -STROKE_DX_THRESHOLD) {
+                            triggerStroke('right');
+                            pipRightBadge.classList.remove('hidden');
+                            setTimeout(() => pipRightBadge.classList.add('hidden'), 260);
+                        } else if (dx > STROKE_DX_THRESHOLD) {
+                            triggerStroke('left');
+                            pipLeftBadge.classList.remove('hidden');
+                            setTimeout(() => pipLeftBadge.classList.add('hidden'), 260);
+                        }
                     }
                 }
-                prevWristY = wrist.y;
+                prevHandX = smoothHandX;
 
-                // Gambar titik landmark tangan di overlay PiP
-                overlayCtx.fillStyle = isLeftSide ? '#22d3ee' : '#fbbf24';
+                // Visualisasi titik landmark tangan di PiP
+                overlayCtx.fillStyle = '#38bdf8';
                 for (const pt of landmarks) {
                     overlayCtx.beginPath();
                     overlayCtx.arc(pt.x * overlayCanvas.width, pt.y * overlayCanvas.height, 3, 0, Math.PI * 2);
                     overlayCtx.fill();
                 }
+
+                // Penanda titik posisi hasil smoothing berwarna kuning (#facc15)
+                overlayCtx.fillStyle = '#facc15';
+                overlayCtx.beginPath();
+                overlayCtx.arc(smoothHandX * overlayCanvas.width, landmarks[0].y * overlayCanvas.height, 5, 0, Math.PI * 2);
+                overlayCtx.fill();
             } else {
-                prevWristY = null;
+                smoothHandX = null;
+                prevHandX = null;
             }
         }
 
@@ -1102,7 +1116,6 @@
                 player.angVel *= Math.pow(0.15, dt);
                 player.angle += player.angVel * dt;
                 // Sedikit pelurusan otomatis ke arah lintasan agar nyaman
-                // (hanya sebagian mengikuti kelokan, pemain tetap perlu menyetir)
                 const guide = riverAngle(player.z) * 0.5;
                 player.angle = guide + (player.angle - guide) * Math.pow(0.45, dt);
 
@@ -1123,7 +1136,6 @@
                 // Animasi 1 dayung tunggal (berpindah mulus antara sisi kiri & kanan)
                 player.paddleSide += (player.paddleTargetSide - player.paddleSide) * Math.min(dt * 12, 1);
                 player.swing = Math.max(0, player.swing - dt * 3.2);
-                // Ayunan: jangkau ke depan lalu tarik ke belakang
                 poseCrew(player.crew, player.paddleSide, -Math.sin(player.swing * Math.PI * 2) * 0.7);
 
                 // Update 2 AI lawan
