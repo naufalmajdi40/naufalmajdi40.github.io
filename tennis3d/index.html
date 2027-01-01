@@ -150,6 +150,31 @@
       </div>
     </div>
 
+    <!-- Panel Mini Joy-Con (Gyroscope) -->
+    <div id="joycon-pip" class="hidden fixed bottom-3 right-3 z-20 ui-panel rounded-2xl p-2.5 w-52 sm:w-56">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="jc-status-dot" class="h-2 w-2 shrink-0 rounded-full bg-amber-400"></span>
+          <span id="jc-status-text" class="truncate text-[10px] font-bold text-slate-200">Joy-Con belum terhubung</span>
+        </div>
+        <button id="btn-jc-disconnect" class="hidden shrink-0 rounded-lg bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300 hover:bg-slate-700 cursor-pointer">
+          Putus
+        </button>
+      </div>
+      <div class="flex gap-1.5">
+        <button id="btn-jc-connect" class="flex-1 rounded-lg bg-blue-600 hover:bg-blue-500 py-1.5 text-[10px] font-bold text-white cursor-pointer">
+          Hubungkan Joy-Con
+        </button>
+        <button id="btn-jc-calibrate" class="hidden flex-1 rounded-lg bg-slate-700 hover:bg-slate-600 py-1.5 text-[10px] font-bold text-white cursor-pointer">
+          Kalibrasi Tengah
+        </button>
+      </div>
+      <p id="jc-hint" class="mt-1.5 text-[9px] text-slate-400 leading-tight">
+        Tekan tombol A / R / ZR / L / ZL di Joy-Con untuk servis.
+      </p>
+      <p id="jc-error-msg" class="hidden mt-1.5 rounded-lg bg-rose-950/80 border border-rose-500/40 p-1.5 text-[9px] text-rose-200 leading-tight"></p>
+    </div>
+
     <!-- HUD Atas -->
     <div id="hud" class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4 opacity-0 transition-opacity duration-200">
       <!-- Kiri: Papan Skor -->
@@ -269,12 +294,15 @@
         <!-- Pilihan Mode Kontrol Cepat (1P) -->
         <div id="menu-ctrl-1p" class="mt-4">
           <p class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Mode Kontrol</p>
-          <div class="grid grid-cols-2 gap-2">
-            <button data-ctrl="mouse" class="ctrl-btn seg-btn active rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
-              Mouse (Ringan)
+          <div class="grid grid-cols-3 gap-1.5">
+            <button data-ctrl="mouse" class="ctrl-btn seg-btn active rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              Mouse
             </button>
-            <button data-ctrl="camera" class="ctrl-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
-              Kamera (Tangan)
+            <button data-ctrl="camera" class="ctrl-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              Kamera
+            </button>
+            <button data-ctrl="joycon" class="ctrl-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer">
+              Joy-Con
             </button>
           </div>
         </div>
@@ -368,9 +396,39 @@
           <!-- Mode Kontrol -->
           <div>
             <label class="mb-1.5 block text-xs font-semibold text-slate-300">Mode Kontrol</label>
-            <div class="grid grid-cols-2 gap-2">
-              <button data-ctrl="mouse" class="ctrl-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 cursor-pointer">Mouse (Ringan)</button>
-              <button data-ctrl="camera" class="ctrl-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 cursor-pointer">Kamera (Tangan)</button>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-ctrl="mouse" class="ctrl-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 cursor-pointer">Mouse</button>
+              <button data-ctrl="camera" class="ctrl-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 cursor-pointer">Kamera</button>
+              <button data-ctrl="joycon" class="ctrl-btn seg-btn rounded-xl border border-slate-600/60 bg-slate-800 py-2 text-xs font-semibold text-slate-200 cursor-pointer">Joy-Con</button>
+            </div>
+          </div>
+
+          <!-- Pengaturan Joy-Con (Gyroscope) -->
+          <div class="rounded-xl border border-slate-700/70 bg-slate-800/40 p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-300">Joy-Con (Gyroscope)</span>
+              <span id="settings-jc-badge" class="rounded-full bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-slate-300">Terputus</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <label for="opt-jc-sens" class="text-xs text-slate-300">Sensitivitas Gyro</label>
+              <span id="label-jc-sens" class="text-xs font-bold text-sky-400">1.4x</span>
+            </div>
+            <input id="opt-jc-sens" type="range" min="0.6" max="3.0" step="0.1" value="1.4" class="w-full accent-blue-500 cursor-pointer" />
+            <div class="flex items-center justify-between pt-0.5">
+              <span class="text-xs text-slate-300">Balik Sumbu Horizontal (X)</span>
+              <input id="opt-jc-invert-x" type="checkbox" class="h-4 w-4 accent-blue-500 cursor-pointer" />
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-slate-300">Balik Sumbu Vertikal (Y)</span>
+              <input id="opt-jc-invert-y" type="checkbox" class="h-4 w-4 accent-blue-500 cursor-pointer" />
+            </div>
+            <div class="flex gap-2 pt-1">
+              <button id="btn-jc-connect-settings" class="flex-1 rounded-lg bg-blue-600 hover:bg-blue-500 py-1.5 text-xs font-bold text-white cursor-pointer">
+                Hubungkan
+              </button>
+              <button id="btn-jc-calibrate-settings" class="flex-1 rounded-lg border border-slate-600/60 bg-slate-800 hover:bg-slate-700 py-1.5 text-xs font-semibold text-slate-200 cursor-pointer">
+                Kalibrasi Tengah
+              </button>
             </div>
           </div>
 
@@ -531,7 +589,10 @@
         control2p: 'kb_mouse', // 'kb_mouse' | 'camera2'
         handSensitivity: 1.3,
         camMirror: true,
-        camIntervalMs: 125
+        camIntervalMs: 125,
+        jcSensitivity: 1.4,
+        jcInvertX: false,
+        jcInvertY: false
       },
       medium: {
         preset: 'medium',
@@ -546,7 +607,10 @@
         control2p: 'kb_mouse',
         handSensitivity: 1.3,
         camMirror: true,
-        camIntervalMs: 95
+        camIntervalMs: 95,
+        jcSensitivity: 1.4,
+        jcInvertX: false,
+        jcInvertY: false
       },
       high: {
         preset: 'high',
@@ -561,7 +625,10 @@
         control2p: 'kb_mouse',
         handSensitivity: 1.3,
         camMirror: true,
-        camIntervalMs: 65
+        camIntervalMs: 65,
+        jcSensitivity: 1.4,
+        jcInvertX: false,
+        jcInvertY: false
       }
     };
 
@@ -812,6 +879,40 @@
     const camErrorMsg = document.getElementById('cam-error-msg');
     const btnTogglePip = document.getElementById('btn-toggle-pip');
     const btnFallbackMouse = document.getElementById('btn-fallback-mouse');
+
+    // Elemen Joy-Con PiP
+    const joyconPip = document.getElementById('joycon-pip');
+    const jcStatusDot = document.getElementById('jc-status-dot');
+    const jcStatusText = document.getElementById('jc-status-text');
+    const jcErrorMsg = document.getElementById('jc-error-msg');
+    const btnJcConnect = document.getElementById('btn-jc-connect');
+    const btnJcDisconnect = document.getElementById('btn-jc-disconnect');
+    const btnJcCalibrate = document.getElementById('btn-jc-calibrate');
+    const settingsJcBadge = document.getElementById('settings-jc-badge');
+    const optJcSens = document.getElementById('opt-jc-sens');
+    const labelJcSens = document.getElementById('label-jc-sens');
+    const optJcInvertX = document.getElementById('opt-jc-invert-x');
+    const optJcInvertY = document.getElementById('opt-jc-invert-y');
+    const btnJcConnectSettings = document.getElementById('btn-jc-connect-settings');
+    const btnJcCalibrateSettings = document.getElementById('btn-jc-calibrate-settings');
+
+    // Status utama permainan
+    const state = {
+      mode: 'menu', // 'menu' | 'playing' | 'paused' | 'point_pause' | 'gameover'
+      prevModeBeforeSettings: 'menu',
+      level: 1,
+      playerScore: 0,
+      aiScore: 0,
+      server: 'player',
+      waitingServe: true,
+      lastHitter: null,
+      bouncesOnPlayerSide: 0,
+      bouncesOnAiSide: 0,
+      aiServeTimer: 0,
+      pauseTimer: 0,
+      aiTargetX: 0,
+      aiTargetY: 0.26
+    };
 
     // Elemen Pengaturan
     const optShadow = document.getElementById('opt-shadow');
@@ -1349,9 +1450,11 @@
       const camActiveMode = isCameraActiveMode();
       btnQuickControl.textContent = is2p
         ? (gfx.control2p === 'camera2' ? 'Kamera 2T' : 'KB+Mouse')
-        : (gfx.controlMode === 'camera' ? 'Kamera' : 'Mouse');
-      btnQuickControl.classList.toggle('text-emerald-300', camActiveMode);
-      btnQuickControl.classList.toggle('text-sky-300', !camActiveMode);
+        : (gfx.controlMode === 'camera' ? 'Kamera' : (gfx.controlMode === 'joycon' ? 'Joy-Con' : 'Mouse'));
+      btnQuickControl.classList.toggle('text-emerald-300', camActiveMode || (gfx.controlMode === 'joycon' && joyconCtrl.connected));
+      btnQuickControl.classList.toggle('text-sky-300', !camActiveMode && !(gfx.controlMode === 'joycon' && joyconCtrl.connected));
+
+      joyconPip.classList.toggle('hidden', is2p || gfx.controlMode !== 'joycon');
 
       labelResScale.textContent = `${gfx.resScale.toFixed(2).replace(/\.00$/, '.0')}x`;
       optShadow.value = gfx.shadow;
@@ -1363,6 +1466,10 @@
       labelHandSens.textContent = `${Number(gfx.handSensitivity).toFixed(1)}x`;
       optCamInterval.value = String(gfx.camIntervalMs || 125);
       optCamMirror.checked = gfx.camMirror;
+      optJcSens.value = String(gfx.jcSensitivity || 1.4);
+      labelJcSens.textContent = `${Number(gfx.jcSensitivity || 1.4).toFixed(1)}x`;
+      optJcInvertX.checked = Boolean(gfx.jcInvertX);
+      optJcInvertY.checked = Boolean(gfx.jcInvertY);
     }
 
     function isCameraActiveMode() {
@@ -1659,7 +1766,9 @@
     }
 
     function setControlMode(mode) {
-      gfx.controlMode = mode === 'camera' ? 'camera' : 'mouse';
+      if (mode === 'camera') gfx.controlMode = 'camera';
+      else if (mode === 'joycon') gfx.controlMode = 'joycon';
+      else gfx.controlMode = 'mouse';
       saveSettings();
       syncSettingsUI();
       if (isCameraActiveMode()) {
@@ -1667,12 +1776,17 @@
       } else {
         stopHandCamera();
       }
+      if (gfx.matchMode === '1p' && gfx.controlMode === 'joycon') {
+        joyconCtrl.updateUI();
+      }
     }
 
     function setMatchMode(mode) {
       gfx.matchMode = mode === '2p' ? '2p' : '1p';
       saveSettings();
       syncSettingsUI();
+      updateSplitDividerLayout();
+      onResize();
       if (isCameraActiveMode()) {
         if (handCtrl.hands) {
           handCtrl.hands.setOptions({ maxNumHands: gfx.matchMode === '2p' ? 2 : 1 });
@@ -1698,23 +1812,193 @@
     }
 
     // =========================================================================
-    // 6. STATE PERMAINAN & FISIKA (SWEPT COLLISION + CLAMPED DT)
+    // 5C. PENGONTROL JOY-CON (GYROSCOPE VIA WEBHID)
     // =========================================================================
-    const state = {
-      mode: 'menu', // 'menu' | 'playing' | 'paused' | 'point_pause' | 'gameover'
-      prevModeBeforeSettings: 'menu',
-      level: Math.min(1, unlockedLevel),
-      playerScore: 0,
-      aiScore: 0,
-      server: 'player',
-      waitingServe: true,
-      pauseTimer: 0,
-      lastHitter: null,
-      bouncesOnPlayerSide: 0,
-      bouncesOnAiSide: 0,
-      aiTargetX: 0,
-      aiTargetY: 0.25,
-      aiServeTimer: 0
+    const joyconCtrl = {
+      device: null,
+      connected: false,
+      packetNum: 0,
+      side: 'unknown', // 'left' | 'right'
+      gyroX: 0,
+      gyroY: 0,
+      gyroZ: 0,
+      biasX: 0,
+      biasY: 0,
+      biasZ: 0,
+      nx: 0,
+      ny: 0,
+      prevServeBtn: false,
+      prevCalibBtn: false,
+      lastTime: 0,
+
+      updateUI(errorText = '') {
+        if (this.connected) {
+          const label = this.side === 'left' ? 'Joy-Con (L)' : 'Joy-Con (R)';
+          jcStatusText.textContent = `${label} Terhubung`;
+          jcStatusDot.className = 'h-2 w-2 shrink-0 rounded-full bg-emerald-400';
+          btnJcConnect.classList.add('hidden');
+          btnJcCalibrate.classList.remove('hidden');
+          btnJcDisconnect.classList.remove('hidden');
+          settingsJcBadge.textContent = label;
+          settingsJcBadge.className = 'rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-400/30';
+          btnJcConnectSettings.textContent = 'Putuskan';
+        } else {
+          jcStatusText.textContent = 'Joy-Con belum terhubung';
+          jcStatusDot.className = 'h-2 w-2 shrink-0 rounded-full bg-amber-400';
+          btnJcConnect.classList.remove('hidden');
+          btnJcCalibrate.classList.add('hidden');
+          btnJcDisconnect.classList.add('hidden');
+          settingsJcBadge.textContent = 'Terputus';
+          settingsJcBadge.className = 'rounded-full bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-slate-300';
+          btnJcConnectSettings.textContent = 'Hubungkan';
+        }
+        if (errorText) {
+          jcErrorMsg.textContent = errorText;
+          jcErrorMsg.classList.remove('hidden');
+        } else {
+          jcErrorMsg.classList.add('hidden');
+        }
+      },
+
+      async sendSubcommand(subcommand, data = []) {
+        if (!this.device || !this.device.opened) return;
+        const packet = new Uint8Array(10 + data.length);
+        packet[0] = this.packetNum & 0x0f;
+        this.packetNum = (this.packetNum + 1) & 0x0f;
+        // Data rumble netral
+        packet.set([0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40], 1);
+        packet[9] = subcommand;
+        for (let i = 0; i < data.length; i++) packet[10 + i] = data[i];
+        await this.device.sendReport(0x01, packet);
+      },
+
+      async connect() {
+        if (!navigator.hid) {
+          this.updateUI('Browser tidak mendukung WebHID. Gunakan Chrome/Edge terbaru.');
+          return;
+        }
+        try {
+          const devices = await navigator.hid.requestDevice({
+            filters: [
+              { vendorId: 0x057e, productId: 0x2006 }, // Joy-Con (L)
+              { vendorId: 0x057e, productId: 0x2007 }  // Joy-Con (R)
+            ]
+          });
+          if (!devices || devices.length === 0) return;
+
+          const dev = devices[0];
+          if (!dev.opened) await dev.open();
+          this.device = dev;
+          this.side = dev.productId === 0x2006 ? 'left' : 'right';
+          this.connected = true;
+          this.lastTime = performance.now();
+          this.nx = 0;
+          this.ny = 0;
+
+          dev.addEventListener('inputreport', (e) => this.handleInputReport(e));
+          navigator.hid.addEventListener('disconnect', (e) => {
+            if (e.device === this.device) this.disconnect();
+          });
+
+          // Aktifkan report penuh 0x30 + IMU (Gyroscope)
+          await this.sendSubcommand(0x03, [0x30]);
+          await this.sendSubcommand(0x40, [0x01]);
+
+          this.updateUI('');
+          syncSettingsUI();
+          showToast(`${this.side === 'left' ? 'Joy-Con (L)' : 'Joy-Con (R)'} Terhubung!`);
+        } catch (err) {
+          this.updateUI('Gagal menghubungkan Joy-Con. Pastikan sudah pairing Bluetooth.');
+        }
+      },
+
+      async disconnect() {
+        try {
+          if (this.device && this.device.opened) await this.device.close();
+        } catch (e) {}
+        this.device = null;
+        this.connected = false;
+        this.nx = 0;
+        this.ny = 0;
+        this.updateUI('');
+        syncSettingsUI();
+      },
+
+      calibrate() {
+        this.biasX = this.gyroX;
+        this.biasY = this.gyroY;
+        this.biasZ = this.gyroZ;
+        this.nx = 0;
+        this.ny = 0;
+        mouse.nx = 0;
+        mouse.ny = 0;
+        mouse.targetX = 0;
+        mouse.targetY = 0.28;
+        mouse.targetZ = HALF_L + 0.08;
+        showToast('Gyro Joy-Con dikalibrasi');
+      },
+
+      handleInputReport(event) {
+        if (event.reportId !== 0x30 || !this.connected) return;
+        const d = event.data;
+        if (d.byteLength < 24) return;
+
+        const now = performance.now();
+        const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+        this.lastTime = now;
+
+        // Baca tombol untuk servis & kalibrasi
+        const btnRight = d.getUint8(2);
+        const btnShared = d.getUint8(3);
+        const btnLeft = d.getUint8(4);
+        const serveBtn = this.side === 'right'
+          ? Boolean((btnRight & 0x08) || (btnRight & 0x40) || (btnRight & 0x80)) // A, R, ZR
+          : Boolean((btnLeft & 0x01) || (btnLeft & 0x40) || (btnLeft & 0x80));   // Down, L, ZL
+        const calibBtn = Boolean((btnShared & 0x01) || (btnShared & 0x02) || (btnShared & 0x10) || (btnShared & 0x20)); // Minus/Plus/Home/Capture
+
+        if (serveBtn && !this.prevServeBtn && state.mode === 'playing' && state.waitingServe && state.server === 'player') {
+          performPlayerServe();
+        }
+        if (calibBtn && !this.prevCalibBtn) {
+          this.calibrate();
+        }
+        this.prevServeBtn = serveBtn;
+        this.prevCalibBtn = calibBtn;
+
+        // Baca Gyroscope (int16 little-endian) dari frame IMU pertama (offset 18, 20, 22)
+        const rawGx = d.getInt16(18, true);
+        const rawGy = d.getInt16(20, true);
+        const rawGz = d.getInt16(22, true);
+        this.gyroX = rawGx;
+        this.gyroY = rawGy;
+        this.gyroZ = rawGz;
+
+        if (gfx.matchMode !== '1p' || gfx.controlMode !== 'joycon') return;
+
+        // Konversi ke rad/s perkiraan (~0.00122 rad/s per unit pada skala standar Joy-Con)
+        const scale = 0.00055 * (Number(gfx.jcSensitivity) || 1.4);
+        const deadzone = 120;
+        const gx = Math.abs(rawGx - this.biasX) > deadzone ? (rawGx - this.biasX) : 0;
+        const gy = Math.abs(rawGy - this.biasY) > deadzone ? (rawGy - this.biasY) : 0;
+        const gz = Math.abs(rawGz - this.biasZ) > deadzone ? (rawGz - this.biasZ) : 0;
+
+        // Orientasi Joy-Con berdiri seperti raket ping pong: yaw (gz) -> X, pitch (gy) -> Y
+        const signX = (this.side === 'left' ? 1 : -1) * (gfx.jcInvertX ? -1 : 1);
+        const signY = gfx.jcInvertY ? -1 : 1;
+        const dX = (gz * signX + gx * 0.25 * signX) * scale * dt;
+        const dY = (gy * signY) * scale * dt;
+
+        // Integrasi dengan redaman halus ke tengah agar bebas drift
+        const damp = Math.exp(-1.15 * dt);
+        this.nx = THREE.MathUtils.clamp(this.nx * damp + dX, -1, 1);
+        this.ny = THREE.MathUtils.clamp(this.ny * damp + dY, -1, 1);
+
+        mouse.nx = this.nx;
+        mouse.ny = this.ny;
+        mouse.targetX = THREE.MathUtils.clamp(this.nx * (HALF_W + 0.35), -HALF_W - 0.35, HALF_W + 0.35);
+        mouse.targetY = THREE.MathUtils.clamp(0.28 + this.ny * 0.36, 0.08, 0.78);
+        mouse.targetZ = THREE.MathUtils.clamp(HALF_L + 0.08 - this.ny * 0.18, HALF_L - 0.14, HALF_L + 0.28);
+      }
     };
 
     const ball = {
@@ -1754,7 +2038,9 @@
         ball.pos.set(playerPaddle.position.x, Math.max(0.24, playerPaddle.position.y + 0.04), HALF_L - 0.05);
         serveHint.textContent = gfx.matchMode === '2p'
           ? (gfx.control2p === 'camera2' ? 'Giliran P1 (Kiri): Kepal tangan kiri untuk servis' : 'Giliran P1 (Kiri): Tekan SPASI untuk servis')
-          : (gfx.controlMode === 'camera' ? 'Kepal tangan untuk servis' : 'Klik kiri untuk servis');
+          : (gfx.controlMode === 'camera'
+            ? 'Kepal tangan untuk servis'
+            : (gfx.controlMode === 'joycon' ? 'Tekan A / R / ZR / L / ZL di Joy-Con untuk servis' : 'Klik kiri untuk servis'));
         serveHint.classList.remove('opacity-0');
       } else {
         ball.pos.set(0, 0.34, -HALF_L + 0.08);
@@ -1950,6 +2236,7 @@
         return;
       }
       if (gfx.controlMode === 'camera' && handCtrl.detected) return;
+      if (gfx.controlMode === 'joycon' && joyconCtrl.connected) return;
       mouse.nx = (clientX / window.innerWidth) * 2 - 1;
       mouse.ny = -(clientY / window.innerHeight) * 2 + 1;
 
@@ -2004,8 +2291,32 @@
       if (gfx.matchMode === '2p') {
         setControl2p(gfx.control2p === 'camera2' ? 'kb_mouse' : 'camera2');
       } else {
-        setControlMode(gfx.controlMode === 'camera' ? 'mouse' : 'camera');
+        const next = gfx.controlMode === 'mouse' ? 'camera' : (gfx.controlMode === 'camera' ? 'joycon' : 'mouse');
+        setControlMode(next);
       }
+    });
+
+    // Event Joy-Con (Gyroscope)
+    btnJcConnect.addEventListener('click', () => joyconCtrl.connect());
+    btnJcDisconnect.addEventListener('click', () => joyconCtrl.disconnect());
+    btnJcCalibrate.addEventListener('click', () => joyconCtrl.calibrate());
+    btnJcConnectSettings.addEventListener('click', () => {
+      if (joyconCtrl.connected) joyconCtrl.disconnect();
+      else joyconCtrl.connect();
+    });
+    btnJcCalibrateSettings.addEventListener('click', () => joyconCtrl.calibrate());
+    optJcSens.addEventListener('input', (e) => {
+      gfx.jcSensitivity = parseFloat(e.target.value);
+      labelJcSens.textContent = `${gfx.jcSensitivity.toFixed(1)}x`;
+      saveSettings();
+    });
+    optJcInvertX.addEventListener('change', (e) => {
+      gfx.jcInvertX = e.target.checked;
+      saveSettings();
+    });
+    optJcInvertY.addEventListener('change', (e) => {
+      gfx.jcInvertY = e.target.checked;
+      saveSettings();
     });
     btnFallbackMouse.addEventListener('click', () => {
       if (gfx.matchMode === '2p') setControl2p('kb_mouse');
