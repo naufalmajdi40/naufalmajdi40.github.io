@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Balap Kano 3D - Kontrol Kamera & Keyboard</title>
+    <!-- Tailwind CSS untuk UI/HUD modern dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #0c4a6e;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        /* Mirroring untuk video webcam PiP agar gerakan terasa natural seperti cermin */
+        .mirrored {
+            transform: scaleX(-1);
+        }
+        /* Animasi pop-up indikator kayuhan */
+        @keyframes strokePop {
+            0% { transform: scale(0.8) translateY(8px); opacity: 0; }
+            30% { transform: scale(1.1) translateY(0); opacity: 1; }
+            100% { transform: scale(1) translateY(-10px); opacity: 0; }
+        }
+        .stroke-anim {
+            animation: strokePop 0.55s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-white">
+
+    <!-- Canvas 3D Fullscreen -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD Saat Bermain -->
+    <div id="hud" class="fixed inset-0 pointer-events-none hidden flex-col justify-between p-3 sm:p-5 z-10">
+        <!-- Bar Atas: Posisi, Progress, Kecepatan, Timer -->
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <!-- Posisi & Kecepatan -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="bg-slate-900/75 backdrop-blur-md border border-white/20 rounded-2xl px-3.5 py-2 shadow-lg">
+                    <div class="text-[10px] uppercase tracking-wider text-sky-300 font-semibold">Posisi</div>
+                    <div class="text-xl sm:text-2xl font-black leading-none"><span id="hud-pos">1</span><span class="text-sm text-slate-300 font-semibold">/3</span></div>
+                </div>
+                <div class="bg-slate-900/75 backdrop-blur-md border border-white/20 rounded-2xl px-3.5 py-2 shadow-lg">
+                    <div class="text-[10px] uppercase tracking-wider text-emerald-300 font-semibold">Kecepatan</div>
+                    <div class="text-xl sm:text-2xl font-black leading-none"><span id="hud-speed">0</span> <span class="text-xs font-semibold text-slate-300">m/s</span></div>
+                </div>
+            </div>
+
+            <!-- Progress Bar Tengah -->
+            <div class="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:max-w-md mx-auto bg-slate-900/75 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2 shadow-lg">
+                <div class="flex justify-between text-[11px] font-semibold mb-1">
+                    <span class="text-sky-200">Jarak ke Finish</span>
+                    <span id="hud-dist" class="text-amber-300">250 m</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-700/80 rounded-full overflow-hidden">
+                    <div id="hud-progress" class="h-full bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-400 rounded-full transition-all duration-100" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- Timer -->
+            <div class="order-2 sm:order-3 bg-slate-900/75 backdrop-blur-md border border-white/20 rounded-2xl px-3.5 py-2 shadow-lg text-right">
+                <div class="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">Waktu</div>
+                <div id="hud-timer" class="text-xl sm:text-2xl font-black font-mono leading-none">00:00.0</div>
+            </div>
+        </div>
+
+        <!-- Indikator Kayuhan Tengah -->
+        <div class="flex justify-center items-center">
+            <div id="stroke-indicator" class="hidden px-6 py-2 rounded-full font-black text-lg sm:text-2xl tracking-wide shadow-2xl border-2"></div>
+        </div>
+
+        <!-- Bar Bawah: Kontrol Touch/Keyboard Ringkas & Kamera PiP -->
+        <div class="flex items-end justify-between gap-3">
+            <!-- Tombol Kontrol Sentuh / Petunjuk Keyboard -->
+            <div class="pointer-events-auto flex items-center gap-2">
+                <button id="btn-touch-left" class="bg-slate-900/70 hover:bg-sky-600/80 active:scale-95 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold shadow-lg transition">
+                    ⬅️ Dayung Kiri <span class="hidden sm:inline text-sky-300">(A)</span>
+                </button>
+                <button id="btn-touch-both" class="bg-amber-500/85 hover:bg-amber-400 active:scale-95 text-slate-950 border border-amber-200/60 rounded-2xl px-4 py-3 text-xs sm:text-sm font-black shadow-lg transition">
+                    ⚡ TURBO <span class="hidden sm:inline">(Space)</span>
+                </button>
+                <button id="btn-touch-right" class="bg-slate-900/70 hover:bg-sky-600/80 active:scale-95 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold shadow-lg transition">
+                    Dayung Kanan ➡️ <span class="hidden sm:inline text-sky-300">(D)</span>
+                </button>
+            </div>
+
+            <!-- Status Kamera & Container PiP -->
+            <div class="pointer-events-auto flex flex-col items-end gap-2">
+                <button id="btn-cam-hud" class="bg-slate-900/75 hover:bg-slate-800 backdrop-blur-md border border-white/25 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-lg transition flex items-center gap-1.5">
+                    <span id="cam-dot" class="w-2 h-2 rounded-full bg-rose-500"></span>
+                    <span id="cam-hud-label">Aktifkan Kamera</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mini PiP Kamera (selalu di pojok kanan bawah saat aktif, di atas HUD) -->
+    <div id="pip-container" class="hidden fixed bottom-16 right-3 sm:right-5 w-36 sm:w-48 aspect-video rounded-2xl overflow-hidden border-2 border-sky-400/80 shadow-2xl bg-slate-950 z-20">
+        <video id="webcam-video" autoplay playsinline muted class="w-full h-full object-cover mirrored"></video>
+        <canvas id="webcam-overlay" class="absolute inset-0 w-full h-full mirrored pointer-events-none"></canvas>
+        <div id="pip-left-badge" class="hidden absolute top-1.5 left-1.5 bg-cyan-500/90 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded">KIRI</div>
+        <div id="pip-right-badge" class="hidden absolute top-1.5 right-1.5 bg-amber-400/90 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded">KANAN</div>
+    </div>
+
+    <!-- Layar Awal (Start Screen) -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-gradient-to-b from-sky-900/60 via-sky-950/50 to-slate-950/80 backdrop-blur-[2px]">
+        <div class="w-full max-w-lg bg-slate-900/85 backdrop-blur-xl border border-white/20 rounded-3xl p-6 sm:p-8 shadow-2xl text-center">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold uppercase tracking-wider mb-3">
+                🛶 Prototype 3D • Three.js + MediaPipe
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-2">
+                Balap Kano <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-amber-300">3D</span>
+            </h1>
+            <p class="text-sm text-slate-300 mb-5">
+                Dayung kano Anda menuju garis finish sejauh <strong class="text-white">250 meter</strong> lewati belokan, hindari batu &amp; kayu, dan kalahkan 2 perahu AI lawan!
+            </p>
+
+            <!-- Instruksi Ringkas -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left mb-6">
+                <div class="bg-slate-800/80 border border-white/10 rounded-2xl p-3.5">
+                    <div class="text-xs font-bold text-cyan-300 mb-1">📷 Kontrol Kamera (1 Tangan)</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Arahkan <b>1 tangan</b> ke sisi <b>kiri</b> atau <b>kanan</b> layar, lalu ayunkan dari <b>atas ke bawah</b> untuk mendayung di sisi tersebut.
+                    </p>
+                </div>
+                <div class="bg-slate-800/80 border border-white/10 rounded-2xl p-3.5">
+                    <div class="text-xs font-bold text-amber-300 mb-1">⌨️ Kontrol Keyboard</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Tekan <b>A / ←</b> untuk dayung kiri, <b>D / →</b> untuk dayung kanan, atau <b>Space</b> untuk kayuh bersamaan (Turbo).
+                    </p>
+                </div>
+            </div>
+
+            <!-- Pesan Status / Error Kamera -->
+            <div id="cam-status-msg" class="hidden text-xs font-medium rounded-xl px-3 py-2 mb-4 border"></div>
+
+            <!-- Tombol Aksi -->
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button id="btn-cam-start" class="flex-1 bg-slate-800 hover:bg-slate-700 border border-sky-400/50 text-sky-200 font-bold py-3.5 px-5 rounded-2xl shadow-lg transition active:scale-95 flex items-center justify-center gap-2">
+                    <span>📷</span> <span id="btn-cam-start-text">Aktifkan Kamera</span>
+                </button>
+                <button id="btn-start-race" class="flex-1 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black py-3.5 px-5 rounded-2xl shadow-lg shadow-amber-500/25 transition active:scale-95">
+                    Mulai Balapan 🏁
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Layar Selesai (Finish Screen) -->
+    <div id="finish-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="w-full max-w-md bg-slate-900/90 border border-white/20 rounded-3xl p-7 shadow-2xl text-center">
+            <div id="finish-emoji" class="text-6xl mb-2">🏆</div>
+            <h2 id="finish-title" class="text-3xl font-black text-white mb-1">Balapan Selesai!</h2>
+            <p id="finish-subtitle" class="text-sm text-sky-300 font-semibold mb-6">Anda finis di posisi #1</p>
+
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-slate-800/80 border border-white/10 rounded-2xl p-3">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Peringkat</div>
+                    <div id="finish-rank" class="text-2xl font-black text-amber-300">1 / 3</div>
+                </div>
+                <div class="bg-slate-800/80 border border-white/10 rounded-2xl p-3">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Waktu Tempuh</div>
+                    <div id="finish-time" class="text-2xl font-black font-mono text-white">00:00.0</div>
+                </div>
+            </div>
+
+            <button id="btn-play-again" class="w-full bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 text-slate-950 font-black py-3.5 px-6 rounded-2xl shadow-lg transition active:scale-95">
+                Main Lagi 🔄
+            </button>
+        </div>
+    </div>
+
+    <!-- Script Utama (ES Module untuk memuat MediaPipe Hand Landmarker dengan bersih) -->
+    <script type="module">
+        import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+        // ============================================================
+        // 1. KONFIGURASI & STATE GAME
+        // ============================================================
+        const RACE_DISTANCE = 250;       // Jarak finish dalam meter (unit Z negatif)
+        const RIVER_HALF_WIDTH = 14;     // Setengah lebar sungai (pembatas lintasan)
+        const STROKE_COOLDOWN_MS = 280;  // Cooldown antar kayuhan agar tidak dobel
+        const STROKE_DY_THRESHOLD = 0.032; // Ambang batas kecepatan vertikal tangan (atas -> bawah)
+
+        // Garis tengah sungai berkelok (lurus di area start, lalu berbelok)
+        function riverX(z) {
+            const d = -z;
+            const t = Math.min(Math.max((d - 10) / 35, 0), 1);
+            return 9 * Math.sin((d - 10) * Math.PI * 2 / 130) * t * t * (3 - 2 * t);
+        }
+        // Sudut hadap (rotasi Y) yang searah aliran sungai
+        const riverAngle = z => Math.atan((riverX(z + 0.5) - riverX(z - 0.5)));
+
+        // Rintangan: [jarak dari start (m), posisi dari tengah sungai, jenis]
+        const OBSTACLE_LAYOUT = [
+            [34, 0, 'rock'], [52, -5.5, 'log'], [70, 5, 'rock'], [84, -1.5, 'rock'],
+            [102, 4.5, 'log'], [120, -6, 'rock'], [134, 1, 'log'], [152, 6.5, 'rock'],
+            [163, -3, 'rock'], [180, -5, 'log'], [194, 3, 'rock'], [208, -1, 'log'], [226, 5, 'rock']
+        ];
+        const obstacles = [];            // { z, offset, half, circles: [{x, z, r}] }
+        let lastHitTime = 0;
+
+        let gameState = 'menu';          // 'menu' | 'racing' | 'finished'
+        let raceStartTime = 0;
+        let raceElapsedTime = 0;
+        let lastFrameTime = performance.now();
+
+        // State Pemain & Fisika
+        const player = {
+            mesh: null,
+            crew: null,
+            x: 0,
+            z: 0,
+            angle: 0,            // 0 = lurus ke depan (-Z)
+            speed: 0,
+            angVel: 0,
+            paddleSide: -1,      // -1 = kiri, 1 = kanan
+            paddleTargetSide: -1,
+            swing: 0,            // timer animasi dayung tunggal
+            tilt: 0,
+            finished: false,
+            finishTime: 0
+        };
+
+        // State 2 AI Lawan
+        const aiBoats = [];
+        const splashes = [];     // Partikel cipratan air
+
+        // State Audio (Web Audio API)
+        let audioCtx = null;
+
+        // State Webcam & MediaPipe
+        let handLandmarker = null;
+        let isCameraActive = false;
+        let lastVideoTime = -1;
+        let prevWristY = null;
+        const lastStrokeTime = { left: 0, right: 0 };
+        const strokeBuffer = { left: 0, right: 0 };
+
+        // Referensi Elemen DOM
+        const videoEl = document.getElementById('webcam-video');
+        const overlayCanvas = document.getElementById('webcam-overlay');
+        const overlayCtx = overlayCanvas.getContext('2d');
+        const pipContainer = document.getElementById('pip-container');
+        const pipLeftBadge = document.getElementById('pip-left-badge');
+        const pipRightBadge = document.getElementById('pip-right-badge');
+        const strokeIndicator = document.getElementById('stroke-indicator');
+        const startScreen = document.getElementById('start-screen');
+        const finishScreen = document.getElementById('finish-screen');
+        const hud = document.getElementById('hud');
+        const camStatusMsg = document.getElementById('cam-status-msg');
+        const btnCamStartText = document.getElementById('btn-cam-start-text');
+        const camDot = document.getElementById('cam-dot');
+        const camHudLabel = document.getElementById('cam-hud-label');
+
+        // ============================================================
+        // 2. AUDIO SINTETIS (WEB AUDIO API)
+        // ============================================================
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) audioCtx = new AudioCtx();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+        }
+
+        function playSplashSound(isTurbo = false) {
+            try {
+                ensureAudio();
+                if (!audioCtx) return;
+
+                const duration = isTurbo ? 0.32 : 0.22;
+                const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+                }
+
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(isTurbo ? 950 : 720, audioCtx.currentTime);
+                filter.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + duration);
+                filter.Q.value = 1.2;
+
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(isTurbo ? 0.32 : 0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+                noise.start();
+            } catch (e) {
+                // Abaikan error audio agar gameplay tetap lancar
+            }
+        }
+
+        function playFinishSound() {
+            try {
+                ensureAudio();
+                if (!audioCtx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.value = freq;
+                    const t = audioCtx.currentTime + idx * 0.11;
+                    gain.gain.setValueAtTime(0.18, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.46);
+                });
+            } catch (e) {}
+        }
+
+        // ============================================================
+        // 3. SETUP SCENE 3D (THREE.JS)
+        // ============================================================
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x7dd3fc);
+        scene.fog = new THREE.FogExp2(0x93c5fd, 0.0075);
+
+        const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 450);
+
+        // Pencahayaan
+        const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x166534, 0.9);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        dirLight.position.set(25, 45, 20);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.set(1024, 1024);
+        dirLight.shadow.camera.near = 5;
+        dirLight.shadow.camera.far = 150;
+        const d = 40;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        // Air Sungai dengan efek kilau/riak bergerak
+        const waterGeo = new THREE.PlaneGeometry(RIVER_HALF_WIDTH * 2.2, RACE_DISTANCE + 160, 24, 200);
+        const waterMat = new THREE.MeshStandardMaterial({
+            color: 0x0284c7,
+            roughness: 0.2,
+            metalness: 0.35,
+            flatShading: true
+        });
+        const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+        waterMesh.receiveShadow = true;
+        scene.add(waterMesh);
+
+        // Bentuk geometri lurus menjadi berkelok mengikuti riverX
+        function bendAlongRiver(geo) {
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) + riverX(pos.getZ(i)));
+            geo.computeVertexNormals();
+        }
+        waterGeo.rotateX(-Math.PI / 2);
+        waterGeo.translate(0, 0, -RACE_DISTANCE / 2 + 10);
+        bendAlongRiver(waterGeo);
+        const waterPosAttr = waterGeo.attributes.position;
+
+        // Tepian Sungai (Rumput + Pohon sederhana)
+        function createBanksAndScenery() {
+            const makeBank = x => {
+                const geo = new THREE.BoxGeometry(28, 3, RACE_DISTANCE + 160, 1, 1, 200);
+                geo.translate(x, 0.2, -RACE_DISTANCE / 2 + 10);
+                bendAlongRiver(geo);
+                return geo;
+            };
+            const bankMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.9 });
+
+            const leftBank = new THREE.Mesh(makeBank(-(RIVER_HALF_WIDTH + 14)), bankMat);
+            leftBank.receiveShadow = true;
+            scene.add(leftBank);
+
+            const rightBank = new THREE.Mesh(makeBank(RIVER_HALF_WIDTH + 14), bankMat);
+            rightBank.receiveShadow = true;
+            scene.add(rightBank);
+
+            // Pohon sederhana di sepanjang tepian
+            const trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 2.5, 6);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
+            const leafGeo = new THREE.ConeGeometry(2.2, 5.2, 7);
+            const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x15803d, flatShading: true });
+            const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x16a34a, flatShading: true });
+
+            for (let z = 15; z >= -(RACE_DISTANCE + 45); z -= 14) {
+                [-1, 1].forEach(side => {
+                    const tree = new THREE.Group();
+                    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+                    trunk.position.y = 1.25;
+                    const leaves = new THREE.Mesh(leafGeo, Math.random() > 0.5 ? leafMat1 : leafMat2);
+                    leaves.position.y = 4.6;
+                    leaves.castShadow = true;
+                    tree.add(trunk, leaves);
+
+                    const offset = RIVER_HALF_WIDTH + 3.5 + Math.random() * 11;
+                    const tz = z + (Math.random() - 0.5) * 4;
+                    tree.position.set(riverX(tz) + side * offset, 1.6, tz);
+                    const s = 0.8 + Math.random() * 0.5;
+                    tree.scale.set(s, s, s);
+                    scene.add(tree);
+                });
+            }
+
+            // Pelampung pembatas lintasan (Buoys)
+            const buoyGeo = new THREE.SphereGeometry(0.55, 10, 10);
+            const buoyMatRed = new THREE.MeshStandardMaterial({ color: 0xef4444 });
+            const buoyMatWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc });
+            for (let z = 0; z >= -RACE_DISTANCE; z -= 18) {
+                const isRed = (Math.abs(z / 18) % 2) === 0;
+                const mat = isRed ? buoyMatRed : buoyMatWhite;
+                [-RIVER_HALF_WIDTH + 1.2, RIVER_HALF_WIDTH - 1.2].forEach(xPos => {
+                    const buoy = new THREE.Mesh(buoyGeo, mat);
+                    buoy.position.set(riverX(z) + xPos, 0.15, z);
+                    scene.add(buoy);
+                });
+            }
+        }
+
+        // Model kano gaya Wii Sports Resort: lambung mulus, 1 pendayung, dayung warna-warni
+        const UP = new THREE.Vector3(0, 1, 0);
+        const toonMat = (color, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.32, metalness: 0.05 }, extra));
+
+        // Merangkai irisan penampang (sepanjang sumbu Z) menjadi permukaan mulus
+        function loft(zs, profile, mat) {
+            const verts = [], idx = [];
+            const n = profile(zs[0]).length;
+            zs.forEach(z => profile(z).forEach(p => verts.push(p[0], p[1], z)));
+            for (let i = 0; i < zs.length - 1; i++) {
+                for (let j = 0; j < n - 1; j++) {
+                    const a = i * n + j, b = a + n;
+                    idx.push(a, b, a + 1, b, b + 1, a + 1);
+                }
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+            geo.setIndex(idx);
+            geo.computeVertexNormals();
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.castShadow = true;
+            return mesh;
+        }
+
+        function range(a, b, steps) {
+            return Array.from({ length: steps + 1 }, (_, i) => a + (b - a) * i / steps);
+        }
+
+        // Silinder dari titik a ke titik b (untuk lengan dan gagang dayung)
+        function rod(a, b, radius, mat) {
+            const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+            const dir = vb.clone().sub(va);
+            const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, dir.length(), 8), mat);
+            mesh.position.copy(va).add(vb).multiplyScalar(0.5);
+            mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
+            mesh.castShadow = true;
+            return mesh;
+        }
+
+        function ball(radius, mat, x, y, z, sx = 1, sy = 1, sz = 1) {
+            const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 18, 14), mat);
+            mesh.position.set(x, y, z);
+            mesh.scale.set(sx, sy, sz);
+            mesh.castShadow = true;
+            return mesh;
+        }
+
+        function createHull(hullColor, tipColor) {
+            const hull = new THREE.Group();
+            const BOW = -3.9, STERN = 3.5;           // depan = -Z
+            const COCK_A = -1.1, COCK_B = 1.2;        // bukaan kokpit
+            const mid = (BOW + STERN) / 2, half = (STERN - BOW) / 2;
+
+            const u = z => Math.min(1, Math.abs(z - mid) / half);
+            const width = z => 0.76 * Math.pow(Math.max(0, 1 - Math.pow(u(z), 2.4)), 0.8);
+            const deckY = z => 0.52 + 0.34 * Math.pow(u(z), 4);   // ujung melengkung naik
+            const keelY = z => -0.05 + 0.55 * Math.pow(u(z), 5);
+
+            const side = { side: THREE.DoubleSide };
+            const bodyMat = toonMat(hullColor, side);
+            const tipMat = toonMat(tipColor, side);
+            const trimMat = toonMat(0xfacc15, side);
+            const innerMat = toonMat(0x172033, { side: THREE.DoubleSide, roughness: 0.7 });
+
+            // Titik pada sisi lambung: a = 0 (bibir) sampai PI/2 (lunas)
+            const skin = (z, s, a) => [
+                s * width(z) * Math.pow(Math.cos(a), 0.7),
+                deckY(z) - (deckY(z) - keelY(z)) * Math.pow(Math.sin(a), 0.85)
+            ];
+            const band = (z0, z1, a0, a1, mat, steps) => [-1, 1].forEach(s => {
+                hull.add(loft(range(z0, z1, steps), z => range(a0, a1, 6).map(a => skin(z, s, a)), mat));
+            });
+
+            [[BOW, -2.5, tipMat, 12], [-2.5, 2.55, bodyMat, 32], [2.55, STERN, tipMat, 10]].forEach(([z0, z1, mat, steps]) => {
+                band(z0, z1, 0.13, Math.PI / 2, mat, steps);
+                band(z0, z1, 0, 0.13, mat === tipMat ? tipMat : trimMat, steps);   // garis kuning di bibir
+            });
+
+            // Dek depan & belakang (sedikit cembung)
+            const deck = (z0, z1, mat) => hull.add(loft(range(z0, z1, 12), z => range(-1, 1, 8).map(k =>
+                [k * width(z), deckY(z) + 0.1 * (1 - k * k)]), mat));
+            deck(BOW, -2.5, tipMat);
+            deck(-2.5, COCK_A, trimMat);
+            deck(COCK_B, 2.55, trimMat);
+            deck(2.55, STERN, tipMat);
+
+            // Pinggiran dek, dinding & lantai kokpit
+            const zs = range(COCK_A, COCK_B, 24);
+            [-1, 1].forEach(s => {
+                hull.add(loft(zs, z => [[s * width(z), deckY(z)], [s * width(z) * 0.76, deckY(z) + 0.06]], bodyMat));
+                hull.add(loft(zs, z => [[s * width(z) * 0.76, deckY(z) + 0.06], [s * width(z) * 0.62, 0.22]], innerMat));
+                hull.add(rod([s * width(COCK_A) * 0.76, deckY(COCK_A) + 0.07, COCK_A], [s * width(0) * 0.76, deckY(0) + 0.08, 0], 0.045, innerMat));
+                hull.add(rod([s * width(0) * 0.76, deckY(0) + 0.08, 0], [s * width(COCK_B) * 0.76, deckY(COCK_B) + 0.07, COCK_B], 0.045, innerMat));
+            });
+            hull.add(loft(zs, z => [[-width(z) * 0.62, 0.22], [width(z) * 0.62, 0.22]], innerMat));
+            [COCK_A, COCK_B].forEach(z => {
+                const w = width(z);
+                hull.add(loft([z - 0.001, z + 0.001], () => [[-w * 0.76, deckY(z) + 0.07], [0, deckY(z) + 0.1], [w * 0.76, deckY(z) + 0.07]], innerMat));
+                hull.add(loft([z - 0.001, z + 0.001], () => [[-w * 0.62, 0.22], [w * 0.62, 0.22]], innerMat));
+            });
+
+            return hull;
+        }
+
+        // 1 pendayung chibi (kepala besar) lengkap dengan lengan & dayung
+        function createPaddler(shirtColor, bladeColor, hairColor) {
+            const rider = new THREE.Group();
+            const skinMat = toonMat(0xf6c7a0, { roughness: 0.55 });
+            const shirtMat = toonMat(shirtColor, { roughness: 0.5 });
+            const hairMat = toonMat(hairColor, { roughness: 0.6 });
+            const darkMat = toonMat(0x1f2937);
+
+            // Badan berbentuk lonceng + kerah putih
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 0.78, 16), shirtMat);
+            torso.position.y = 0.78;
+            torso.castShadow = true;
+            rider.add(torso);
+            rider.add(ball(0.19, shirtMat, 0, 1.16, 0, 1, 0.6, 1));
+            const collar = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 20), toonMat(0xf8fafc));
+            collar.rotation.x = Math.PI / 2;
+            collar.position.y = 1.27;
+            rider.add(collar);
+
+            // Kepala, rambut & wajah (menghadap -Z)
+            const head = new THREE.Group();
+            head.position.y = 1.66;
+            head.add(ball(0.39, skinMat, 0, 0, 0, 1, 1.04, 0.96));
+            const hair = new THREE.Mesh(new THREE.SphereGeometry(0.415, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+            hair.rotation.x = 0.55;    // miring ke belakang agar dahi terlihat
+            hair.position.y = 0.015;
+            hair.castShadow = true;
+            head.add(hair);
+            head.add(ball(0.035, darkMat, -0.13, 0.0, -0.365, 1, 1.4, 0.6));
+            head.add(ball(0.035, darkMat, 0.13, 0.0, -0.365, 1, 1.4, 0.6));
+            rider.add(head);
+
+            // Rig lengan + dayung: sumbu putar sejajar bahu, dibuat untuk sisi kanan
+            const rig = new THREE.Group();
+            rig.position.y = 1.12;
+            const top = [0.08, 0.12, -0.42], end = [1.08, -0.98, -0.42];
+            const lerp = t => top.map((v, i) => v + (end[i] - v) * t);
+            const handTop = lerp(0.08), handLow = lerp(0.52);
+            const elbowIn = [-0.3, -0.24, -0.24], elbowOut = [0.46, -0.24, -0.14];
+
+            const shaftMat = toonMat(0xfde047);
+            rig.add(rod(top, end, 0.045, shaftMat));
+            rig.add(rod([top[0] - 0.1, top[1] - 0.09, top[2]], [top[0] + 0.1, top[1] + 0.09, top[2]], 0.055, darkMat));
+            [[[-0.2, 0, 0], elbowIn, handTop], [[0.2, 0, 0], elbowOut, handLow]].forEach(([shoulder, elbow, hand]) => {
+                rig.add(rod(shoulder, elbow, 0.085, shirtMat));
+                rig.add(ball(0.085, shirtMat, ...elbow));
+                rig.add(rod(elbow, hand, 0.065, skinMat));
+                rig.add(ball(0.095, skinMat, ...hand));
+            });
+
+            // Bilah oval melebar, searah gagang
+            const dir = new THREE.Vector3(...end).sub(new THREE.Vector3(...top)).normalize();
+            const blade = ball(1, toonMat(bladeColor), ...end, 0.21, 0.4, 0.055);
+            blade.position.addScaledVector(dir, 0.26);
+            blade.quaternion.setFromUnitVectors(UP, dir);
+            rig.add(blade);
+            rider.add(rig);
+
+            return { group: rider, rig, head };
+        }
+
+        function createCanoeModel(hullColor = 0xf97316, tipColor = 0x0ea5e9, shirtColor = 0xfbbf24, bladeColor = 0x2563eb, hairColor = 0x7c2d12) {
+            const group = new THREE.Group();
+            const hull = createHull(hullColor, tipColor);
+            hull.scale.z = 0.85;     // sedikit lebih ringkas untuk 1 orang
+            hull.position.y = 0.1;   // lambung lebih tinggi di atas air agar warnanya terlihat
+            group.add(hull);
+
+            // 1 pendayung di tengah kano
+            const paddler = createPaddler(shirtColor, bladeColor, hairColor);
+            paddler.group.position.z = 0.15;
+            group.add(paddler.group);
+            const crew = [paddler];
+
+            poseCrew(crew, -1, 0);
+            return { group, crew };
+        }
+
+        // side: -1 (kiri) .. 1 (kanan); stroke: sudut ayunan dayung (radian)
+        function poseCrew(crew, side, stroke) {
+            const sx = (side < 0 ? -1 : 1) * Math.max(Math.abs(side), 0.08);
+            crew.forEach(p => {
+                p.rig.scale.x = sx;
+                p.rig.position.y = 1.12 + (1 - Math.abs(side)) * 0.6;  // dayung diangkat saat pindah sisi
+                p.rig.rotation.x = stroke;
+                p.head.rotation.z = -side * 0.08;
+            });
+        }
+
+        // Efek partikel cipratan air
+        const splashGeo = new THREE.SphereGeometry(0.16, 6, 6);
+        const splashMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.9 });
+        function spawnSplash(worldX, worldZ, count = 6) {
+            for (let i = 0; i < count; i++) {
+                const m = new THREE.Mesh(splashGeo, splashMat.clone());
+                m.position.set(worldX + (Math.random() - 0.5) * 0.4, 0.2, worldZ + (Math.random() - 0.5) * 0.4);
+                m.userData = {
+                    vx: (Math.random() - 0.5) * 3.5,
+                    vy: 2.5 + Math.random() * 2.5,
+                    vz: (Math.random() - 0.5) * 3.5 + 1.5,
+                    life: 0.45 + Math.random() * 0.2
+                };
+                scene.add(m);
+                splashes.push(m);
+            }
+        }
+
+        function createObstacles() {
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.95, flatShading: true });
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.85, flatShading: true });
+            const endMat = new THREE.MeshStandardMaterial({ color: 0xe8b878, roughness: 0.7 });
+            const foamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 });
+            const foam = (radius, x, z, sx = 1, sz = 1) => {
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.12, 6, 24), foamMat);
+                ring.rotation.x = Math.PI / 2;
+                ring.position.set(x, 0.12, z);
+                ring.scale.set(sx, sz, 1);
+                scene.add(ring);
+            };
+
+            OBSTACLE_LAYOUT.forEach(([dist, offset, type]) => {
+                const z = -dist, x = riverX(z) + offset;
+                const circles = [];
+                if (type === 'rock') {
+                    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5), rockMat);
+                    rock.position.set(x, 0.35, z);
+                    rock.scale.set(1, 0.85, 1);
+                    rock.rotation.set(dist, dist * 0.7, 0);
+                    rock.castShadow = true;
+                    scene.add(rock);
+                    foam(1.6, x, z);
+                    circles.push({ x, z, r: 1.35 });
+                } else {
+                    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 5, 10), [woodMat, endMat, endMat]);
+                    log.rotation.z = Math.PI / 2;
+                    log.position.set(x, 0.3, z);
+                    log.castShadow = true;
+                    scene.add(log);
+                    foam(1, x, z, 2.7, 0.8);
+                    [-1.9, -0.95, 0, 0.95, 1.9].forEach(dx => circles.push({ x: x + dx, z, r: 0.65 }));
+                }
+                obstacles.push({ z, offset, half: type === 'rock' ? 1.5 : 2.6, circles });
+            });
+        }
+
+        function playHitSound() {
+            try {
+                ensureAudio();
+                if (!audioCtx) return;
+                const t = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(140, t);
+                osc.frequency.exponentialRampToValueAtTime(45, t + 0.25);
+                gain.gain.setValueAtTime(0.2, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(t);
+                osc.stop(t + 0.27);
+            } catch (e) {}
+        }
+
+        // Cek tabrakan 3 titik (haluan, tengah, buritan) dan geser kano mengitari rintangan
+        function handleObstacleCollisions(now) {
+            const fx = -Math.sin(player.angle), fz = -Math.cos(player.angle);
+            let hit = false;
+            obstacles.forEach(ob => {
+                if (Math.abs(ob.z - player.z) > 6) return;
+                // Satu arah geser untuk seluruh rintangan agar kano tidak terjepit
+                const away = player.x >= riverX(ob.z) + ob.offset ? 1 : -1;
+                let push = 0;
+                ob.circles.forEach(c => {
+                    [-2.4, 0, 2.4].forEach(k => {
+                        const dx = player.x + fx * k - c.x;
+                        const dz = player.z + fz * k - c.z;
+                        const R = c.r + 0.6;
+                        if (dx * dx + dz * dz >= R * R) return;
+                        hit = true;
+                        push = Math.max(push, Math.sqrt(R * R - dz * dz) - away * dx);
+                    });
+                });
+                player.x += away * Math.min(push, 0.3);
+            });
+            if (hit && now - lastHitTime > 900) {
+                lastHitTime = now;
+                player.speed *= 0.3;
+                spawnSplash(player.x, player.z - 2, 12);
+                playHitSound();
+                showStrokeIndicator('💥 TABRAKAN!', 'bg-rose-500 text-white border-white');
+            }
+        }
+
+        // Posisi samping AI: menghindari rintangan di depannya
+        function aiTargetOffset(ai) {
+            let target = ai.startX;
+            obstacles.forEach(ob => {
+                const ahead = ai.z - ob.z;
+                const clear = ob.half + 1.3;
+                if (ahead < -4 || ahead > 18 || Math.abs(ai.startX - ob.offset) >= clear) return;
+                const options = [ob.offset - clear, ob.offset + clear].filter(o => Math.abs(o) <= 11.5);
+                target = options.sort((a, b) => Math.abs(a - ai.startX) - Math.abs(b - ai.startX))[0];
+            });
+            return target;
+        }
+
+        // Bangun dunia & perahu
+        createBanksAndScenery();
+        createObstacles();
+
+        const playerModel = createCanoeModel(0xf97316, 0x0ea5e9); // Oranye, ujung biru
+        player.mesh = playerModel.group;
+        player.crew = playerModel.crew;
+        scene.add(player.mesh);
+
+        // 2 AI Lawan
+        [
+            { x: -5.5, color: 0x2563eb, tip: 0xf8fafc, shirt: 0x38bdf8, blade: 0x22c55e, hair: 0x292524, baseSpeed: 7.4, variance: 1.6 },
+            { x: 5.5, color: 0xdc2626, tip: 0x1e293b, shirt: 0xfb7185, blade: 0xef4444, hair: 0xfcd34d, baseSpeed: 8.1, variance: 1.4 }
+        ].forEach(cfg => {
+            const m = createCanoeModel(cfg.color, cfg.tip, cfg.shirt, cfg.blade, cfg.hair);
+            m.group.position.set(cfg.x, 0, 0);
+            scene.add(m.group);
+            aiBoats.push({
+                mesh: m.group,
+                crew: m.crew,
+                startX: cfg.x,
+                offset: cfg.x,
+                x: cfg.x,
+                z: 0,
+                speed: 0,
+                baseSpeed: cfg.baseSpeed,
+                variance: cfg.variance,
+                phase: Math.random() * Math.PI * 2,
+                finished: false,
+                finishTime: 0
+            });
+        });
+
+        // ============================================================
+        // 4. LOGIKA KAYUHAN (STROKE) & INDIKATOR
+        // ============================================================
+        let indicatorTimer = null;
+        function showStrokeIndicator(text, bgClass) {
+            strokeIndicator.textContent = text;
+            strokeIndicator.className = `px-6 py-2 rounded-full font-black text-lg sm:text-2xl tracking-wide shadow-2xl border-2 stroke-anim ${bgClass}`;
+            clearTimeout(indicatorTimer);
+            indicatorTimer = setTimeout(() => {
+                strokeIndicator.classList.add('hidden');
+            }, 560);
+        }
+
+        function triggerStroke(side) {
+            // side: 'left' | 'right' | 'both'
+            if (gameState !== 'racing' || player.finished) return;
+
+            const now = performance.now();
+            if (side === 'both') {
+                player.speed = Math.min(player.speed + 5.8, 17.5);
+                player.swing = 1.0;
+                spawnSplash(player.x - 1.1, player.z, 7);
+                spawnSplash(player.x + 1.1, player.z, 7);
+                playSplashSound(true);
+                showStrokeIndicator('⚡ TURBO!', 'bg-amber-400 text-slate-950 border-white');
+                return;
+            }
+
+            if (now - lastStrokeTime[side] < STROKE_COOLDOWN_MS) return;
+            lastStrokeTime[side] = now;
+            strokeBuffer[side] = now;
+
+            // Cek jika kedua tangan mengayuh hampir bersamaan (< 180ms) -> Bonus Turbo!
+            if (Math.abs(strokeBuffer.left - strokeBuffer.right) < 180 && strokeBuffer.left > 0 && strokeBuffer.right > 0) {
+                strokeBuffer.left = 0;
+                strokeBuffer.right = 0;
+                triggerStroke('both');
+                return;
+            }
+
+            // Dorongan normal + sedikit belok
+            player.speed = Math.min(player.speed + 3.4, 14.5);
+            if (side === 'left') {
+                player.angVel -= 0.72; // Belok kanan
+                player.paddleTargetSide = -1;
+                player.swing = 1.0;
+                spawnSplash(player.x - 1.1, player.z, 6);
+                showStrokeIndicator('⬅️ KAYUH KIRI', 'bg-cyan-400 text-slate-950 border-white');
+            } else {
+                player.angVel += 0.72; // Belok kiri
+                player.paddleTargetSide = 1;
+                player.swing = 1.0;
+                spawnSplash(player.x + 1.1, player.z, 6);
+                showStrokeIndicator('KAYUH KANAN ➡️', 'bg-sky-400 text-slate-950 border-white');
+            }
+            playSplashSound(false);
+        }
+
+        // Kontrol Keyboard Cadangan
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            const k = e.key.toLowerCase();
+            if (k === 'a' || e.key === 'ArrowLeft') triggerStroke('left');
+            if (k === 'd' || e.key === 'ArrowRight') triggerStroke('right');
+            if (e.code === 'Space') {
+                if (gameState === 'racing') {
+                    e.preventDefault();
+                    triggerStroke('both');
+                }
+            }
+        });
+
+        // Kontrol Sentuh (Mobile)
+        document.getElementById('btn-touch-left').addEventListener('click', () => triggerStroke('left'));
+        document.getElementById('btn-touch-right').addEventListener('click', () => triggerStroke('right'));
+        document.getElementById('btn-touch-both').addEventListener('click', () => triggerStroke('both'));
+
+        // ============================================================
+        // 5. MEDIAPIPE HAND LANDMARKER (KONTROL KAMERA)
+        // ============================================================
+        function setCamStatus(msg, type = 'info') {
+            camStatusMsg.textContent = msg;
+            camStatusMsg.classList.remove('hidden', 'bg-emerald-500/20', 'border-emerald-400/40', 'text-emerald-200', 'bg-rose-500/20', 'border-rose-400/40', 'text-rose-200', 'bg-sky-500/20', 'border-sky-400/40', 'text-sky-200');
+            if (type === 'ok') {
+                camStatusMsg.classList.add('bg-emerald-500/20', 'border-emerald-400/40', 'text-emerald-200');
+            } else if (type === 'err') {
+                camStatusMsg.classList.add('bg-rose-500/20', 'border-rose-400/40', 'text-rose-200');
+            } else {
+                camStatusMsg.classList.add('bg-sky-500/20', 'border-sky-400/40', 'text-sky-200');
+            }
+        }
+
+        async function enableCamera() {
+            if (isCameraActive) return;
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                setCamStatus('Browser Anda tidak mendukung akses webcam. Gunakan kontrol keyboard (A/D/Space).', 'err');
+                return;
+            }
+
+            try {
+                btnCamStartText.textContent = 'Memuat AI...';
+                camHudLabel.textContent = 'Memuat...';
+                setCamStatus('Mengaktifkan webcam & memuat MediaPipe Hand Landmarker...', 'info');
+
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 320, height: 240, facingMode: 'user' },
+                    audio: false
+                });
+                videoEl.srcObject = stream;
+                await videoEl.play();
+
+                if (!handLandmarker) {
+                    const vision = await FilesetResolver.forVisionTasks(
+                        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+                    );
+                    handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                        baseOptions: {
+                            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+                            delegate: "GPU"
+                        },
+                        runningMode: "VIDEO",
+                        numHands: 1
+                    });
+                }
+
+                isCameraActive = true;
+                pipContainer.classList.remove('hidden');
+                camDot.classList.replace('bg-rose-500', 'bg-emerald-400');
+                camHudLabel.textContent = 'Kamera Aktif';
+                btnCamStartText.textContent = 'Kamera Aktif ✅';
+                setCamStatus('Kamera siap! Gerakkan 1 tangan ke kiri/kanan layar lalu ayunkan ke bawah untuk mendayung.', 'ok');
+            } catch (err) {
+                btnCamStartText.textContent = 'Aktifkan Kamera';
+                camHudLabel.textContent = 'Aktifkan Kamera';
+                if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+                    setCamStatus('Izin kamera ditolak oleh browser/preview. Pastikan izin kamera diaktifkan atau langsung gunakan keyboard (A/D/Space) & tombol sentuh!', 'err');
+                } else {
+                    setCamStatus('Kamera tidak tersedia atau gagal diakses. Tenang, Anda tetap bisa bermain dengan keyboard (A/D/Space)!', 'err');
+                }
+            }
+        }
+
+        document.getElementById('btn-cam-start').addEventListener('click', enableCamera);
+        document.getElementById('btn-cam-hud').addEventListener('click', enableCamera);
+
+        function processHandTracking() {
+            if (!isCameraActive || !handLandmarker || videoEl.readyState < 2) return;
+            const nowMs = performance.now();
+            if (videoEl.currentTime === lastVideoTime) return;
+            lastVideoTime = videoEl.currentTime;
+
+            overlayCanvas.width = videoEl.videoWidth;
+            overlayCanvas.height = videoEl.videoHeight;
+            overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+            // Gambar garis tengah pemisah zona kiri/kanan di PiP
+            overlayCtx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            overlayCtx.setLineDash([4, 4]);
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(overlayCanvas.width / 2, 0);
+            overlayCtx.lineTo(overlayCanvas.width / 2, overlayCanvas.height);
+            overlayCtx.stroke();
+            overlayCtx.setLineDash([]);
+
+            const results = handLandmarker.detectForVideo(videoEl, nowMs);
+
+            if (results.landmarks && results.landmarks.length > 0) {
+                const landmarks = results.landmarks[0]; // Hanya gunakan 1 tangan
+                const wrist = landmarks[0]; // Pergelangan tangan
+                // Karena video di-mirror di CSS, koordinat x > 0.5 berarti sisi KIRI layar pengguna
+                const isLeftSide = wrist.x > 0.5;
+                const sideKey = isLeftSide ? 'left' : 'right';
+
+                // Deteksi kecepatan ayunan vertikal ke bawah (dy positif)
+                if (prevWristY !== null) {
+                    const dy = wrist.y - prevWristY;
+                    if (dy > STROKE_DY_THRESHOLD) {
+                        triggerStroke(sideKey);
+                        // Highlight badge di PiP
+                        const badge = isLeftSide ? pipLeftBadge : pipRightBadge;
+                        badge.classList.remove('hidden');
+                        setTimeout(() => badge.classList.add('hidden'), 260);
+                    }
+                }
+                prevWristY = wrist.y;
+
+                // Gambar titik landmark tangan di overlay PiP
+                overlayCtx.fillStyle = isLeftSide ? '#22d3ee' : '#fbbf24';
+                for (const pt of landmarks) {
+                    overlayCtx.beginPath();
+                    overlayCtx.arc(pt.x * overlayCanvas.width, pt.y * overlayCanvas.height, 3, 0, Math.PI * 2);
+                    overlayCtx.fill();
+                }
+            } else {
+                prevWristY = null;
+            }
+        }
+
+        // ============================================================
+        // 6. KONTROL ALUR GAME (Start / Finish / Reset)
+        // ============================================================
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            const d = Math.floor((sec % 1) * 10);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${d}`;
+        }
+
+        function resetRace() {
+            player.x = 0;
+            player.z = 0;
+            player.angle = 0;
+            player.speed = 0;
+            player.angVel = 0;
+            player.tilt = 0;
+            player.paddleSide = -1;
+            player.paddleTargetSide = -1;
+            player.swing = 0;
+            player.finished = false;
+            player.finishTime = 0;
+            player.mesh.position.set(0, 0, 0);
+            player.mesh.rotation.set(0, 0, 0);
+            poseCrew(player.crew, -1, 0);
+
+            aiBoats.forEach(ai => {
+                ai.x = ai.startX;
+                ai.offset = ai.startX;
+                ai.z = 0;
+                ai.speed = 0;
+                ai.finished = false;
+                ai.finishTime = 0;
+                ai.mesh.position.set(ai.x, 0, 0);
+                ai.mesh.rotation.set(0, 0, 0);
+                poseCrew(ai.crew, -1, 0);
+            });
+
+            lastHitTime = 0;
+            raceElapsedTime = 0;
+            raceStartTime = performance.now();
+            gameState = 'racing';
+
+            startScreen.classList.add('hidden');
+            finishScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            hud.classList.add('flex');
+            ensureAudio();
+        }
+
+        document.getElementById('btn-start-race').addEventListener('click', resetRace);
+        document.getElementById('btn-play-again').addEventListener('click', resetRace);
+
+        function getPlayerRank() {
+            let rank = 1;
+            aiBoats.forEach(ai => {
+                if (ai.z < player.z) rank++;
+            });
+            return rank;
+        }
+
+        function finishRace() {
+            player.finished = true;
+            player.finishTime = raceElapsedTime;
+            gameState = 'finished';
+            playFinishSound();
+
+            const rank = getPlayerRank();
+            document.getElementById('finish-rank').textContent = `${rank} / 3`;
+            document.getElementById('finish-time').textContent = formatTime(player.finishTime);
+            document.getElementById('finish-subtitle').textContent = `Anda finis di posisi #${rank}!`;
+            document.getElementById('finish-emoji').textContent = rank === 1 ? '🏆' : (rank === 2 ? '🥈' : '🥉');
+
+            hud.classList.add('hidden');
+            finishScreen.classList.remove('hidden');
+        }
+
+        // ============================================================
+        // 7. LOOP ANIMASI & FISIKA
+        // ============================================================
+        function animate() {
+            requestAnimationFrame(animate);
+            const now = performance.now();
+            const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+            lastFrameTime = now;
+            const timeSec = now * 0.001;
+
+            // Proses tracking tangan MediaPipe
+            processHandTracking();
+
+            // Animasi riak air sungai
+            for (let i = 0; i < waterPosAttr.count; i++) {
+                const wx = waterPosAttr.getX(i);
+                const wz = waterPosAttr.getZ(i);
+                const wave = Math.sin(wz * 0.25 - timeSec * 2.8) * 0.09 + Math.cos(wx * 0.4 + timeSec * 1.9) * 0.06;
+                waterPosAttr.setY(i, wave);
+            }
+            waterPosAttr.needsUpdate = true;
+
+            if (gameState === 'racing') {
+                raceElapsedTime = (now - raceStartTime) / 1000;
+
+                // Fisika pemain (drag air & inersia belok)
+                player.speed *= Math.pow(0.55, dt);
+                player.angVel *= Math.pow(0.15, dt);
+                player.angle += player.angVel * dt;
+                // Sedikit pelurusan otomatis ke arah lintasan agar nyaman
+                // (hanya sebagian mengikuti kelokan, pemain tetap perlu menyetir)
+                const guide = riverAngle(player.z) * 0.5;
+                player.angle = guide + (player.angle - guide) * Math.pow(0.45, dt);
+
+                player.x -= Math.sin(player.angle) * player.speed * dt;
+                player.z -= Math.cos(player.angle) * player.speed * dt;
+
+                // Batas tepian sungai
+                const limitX = RIVER_HALF_WIDTH - 2.1;
+                handleObstacleCollisions(now);
+                const center = riverX(player.z);
+                if (player.x < center - limitX) { player.x = center - limitX; player.angVel = Math.min(player.angVel, 0); }
+                if (player.x > center + limitX) { player.x = center + limitX; player.angVel = Math.max(player.angVel, 0); }
+
+                // Bobbing & tilt kano pemain
+                player.tilt += (player.angVel * 0.25 - player.tilt) * Math.min(dt * 8, 1);
+                player.mesh.position.set(player.x, Math.sin(timeSec * 4.5) * 0.08, player.z);
+                player.mesh.rotation.set(0, player.angle, player.tilt);
+                // Animasi 1 dayung tunggal (berpindah mulus antara sisi kiri & kanan)
+                player.paddleSide += (player.paddleTargetSide - player.paddleSide) * Math.min(dt * 12, 1);
+                player.swing = Math.max(0, player.swing - dt * 3.2);
+                // Ayunan: jangkau ke depan lalu tarik ke belakang
+                poseCrew(player.crew, player.paddleSide, -Math.sin(player.swing * Math.PI * 2) * 0.7);
+
+                // Update 2 AI lawan
+                aiBoats.forEach(ai => {
+                    if (!ai.finished) {
+                        const targetSpeed = ai.baseSpeed + Math.sin(timeSec * 0.9 + ai.phase) * ai.variance;
+                        ai.speed += (targetSpeed - ai.speed) * dt * 2;
+                        ai.z -= ai.speed * dt;
+                        const prevX = ai.x;
+                        ai.offset += (aiTargetOffset(ai) - ai.offset) * Math.min(dt * 2.5, 1);
+                        ai.x = riverX(ai.z) + ai.offset;
+                        ai.mesh.position.set(ai.x, Math.sin(timeSec * 4 + ai.phase) * 0.08, ai.z);
+                        if (ai.speed > 0.5) ai.mesh.rotation.y = Math.atan((prevX - ai.x) / (ai.speed * dt));
+                        const aiSide = Math.sin(timeSec * 1.2 + ai.phase) >= 0 ? 1 : -1;
+                        poseCrew(ai.crew, aiSide, Math.sin(timeSec * 5 + ai.phase) * 0.55);
+                        if (ai.z <= -RACE_DISTANCE) {
+                            ai.finished = true;
+                            ai.finishTime = raceElapsedTime;
+                        }
+                    }
+                });
+
+                // Cek garis Finish
+                if (player.z <= -RACE_DISTANCE) {
+                    finishRace();
+                }
+
+                // Update HUD
+                const remaining = Math.max(0, RACE_DISTANCE + player.z);
+                const progressPct = Math.min(100, Math.max(0, (-player.z / RACE_DISTANCE) * 100));
+                document.getElementById('hud-pos').textContent = getPlayerRank();
+                document.getElementById('hud-speed').textContent = player.speed.toFixed(1);
+                document.getElementById('hud-dist').textContent = `${remaining.toFixed(0)} m`;
+                document.getElementById('hud-progress').style.width = `${progressPct}%`;
+                document.getElementById('hud-timer').textContent = formatTime(raceElapsedTime);
+            } else {
+                // Animasi idle di menu/finish
+                player.mesh.position.y = Math.sin(timeSec * 2.5) * 0.08;
+            }
+
+            // Update partikel cipratan air
+            for (let i = splashes.length - 1; i >= 0; i--) {
+                const s = splashes[i];
+                s.userData.life -= dt;
+                if (s.userData.life <= 0) {
+                    scene.remove(s);
+                    splashes.splice(i, 1);
+                    continue;
+                }
+                s.userData.vy -= 9.8 * dt;
+                s.position.x += s.userData.vx * dt;
+                s.position.y += s.userData.vy * dt;
+                s.position.z += s.userData.vz * dt;
+                s.material.opacity = Math.max(0, s.userData.life * 1.6);
+            }
+
+            // Kamera third-person dinamis mengikuti pemain
+            const rel = player.x - riverX(player.z);
+            const camTargetX = riverX(player.z + 11.5) + rel * 0.75;
+            const camTargetY = 6.2;
+            const camTargetZ = player.z + 11.5;
+            camera.position.x += (camTargetX - camera.position.x) * Math.min(dt * 6, 1);
+            camera.position.y += (camTargetY - camera.position.y) * Math.min(dt * 6, 1);
+            camera.position.z += (camTargetZ - camera.position.z) * Math.min(dt * 6, 1);
+            camera.lookAt(riverX(player.z - 8) + rel * 0.5, 1.2, player.z - 8);
+            // Cahaya ikut pemain agar bayangan tetap ada sepanjang lintasan
+            dirLight.position.set(player.x + 25, 45, player.z + 20);
+            dirLight.target.position.set(player.x, 0, player.z);
+            dirLight.target.updateMatrixWorld();
+
+            renderer.render(scene, camera);
+        }
+
+        // Responsif saat layar diubah ukurannya
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Mulai loop saat window selesai dimuat
+        window.onload = () => {
+            animate();
+        };
+    </script>
+</body>
+</html>
