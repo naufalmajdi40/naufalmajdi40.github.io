@@ -160,7 +160,7 @@
         <!-- 1. AR Live Camera Feed -->
         <video id="cameraFeed" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover z-0 opacity-0 transition-opacity duration-700"></video>
 
-        <!-- 2. Main Interactive Canvas (Night scene fallback, ghosts, tendrils, particles, muzzle flash) -->
+        <!-- 2. Main Interactive Canvas -->
         <canvas id="gameCanvas" class="absolute inset-0 w-full h-full z-10 block"></canvas>
 
         <!-- 3. Atmosphere Overlays -->
@@ -173,12 +173,15 @@
         <div id="lowSanityOverlay" class="hidden absolute inset-0 z-20 pointer-events-none low-sanity-pulse"></div>
         <div id="damageFlash" class="absolute inset-0 vignette-damage z-20 pointer-events-none opacity-0"></div>
 
-        <!-- 5. Brief Jump-Scare Flash Overlay -->
+        <!-- 5. Off-screen Directional Ghost Indicator Layer (di atas vignette agar tajam) -->
+        <canvas id="indicatorCanvas" class="absolute inset-0 w-full h-full z-30 pointer-events-none"></canvas>
+
+        <!-- 6. Brief Jump-Scare Flash Overlay -->
         <div id="jumpscareOverlay" class="hidden absolute inset-0 z-40 pointer-events-none flex items-center justify-center bg-black/80">
             <canvas id="jumpscareCanvas" class="w-full h-full"></canvas>
         </div>
 
-        <!-- 6. Center Tactical Horror Reticle -->
+        <!-- 7. Center Tactical Horror Reticle -->
         <div id="reticle" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none">
             <svg width="116" height="116" viewBox="0 0 116 116">
                 <circle id="reticleRing" cx="58" cy="58" r="42" fill="none" stroke="#34d399" stroke-width="1.6" stroke-dasharray="10 7" opacity="0.85"/>
@@ -197,7 +200,7 @@
             </div>
         </div>
 
-        <!-- 7. IN-GAME HUD -->
+        <!-- 8. IN-GAME HUD -->
         <div id="hud" class="hidden absolute inset-0 z-30 pointer-events-none flex flex-col justify-between p-3 sm:p-4">
 
             <!-- Top Row -->
@@ -306,7 +309,7 @@
             </div>
         </div>
 
-        <!-- 8. TITLE SCREEN (with Level Selection) -->
+        <!-- 9. TITLE SCREEN (with Level Selection) -->
         <div id="startScreen" class="absolute inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/90 backdrop-blur-md overflow-y-auto">
             <div class="w-full max-w-md horror-panel rounded-3xl p-5 sm:p-6 text-center flex flex-col items-center">
                 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-950/80 border border-red-500/60 text-red-300 text-[10px] font-mono-tech tracking-widest mb-2">
@@ -315,7 +318,7 @@
                 </div>
 
                 <h1 class="font-horror text-5xl sm:text-6xl text-red-500 blood-glow leading-none mb-2">
-                    PEMURU HANTU
+                    PEMBURU HANTU
                 </h1>
                 <p class="text-xs sm:text-sm text-gray-300 leading-relaxed mb-4">
                     Gunakan <strong>kamera & gyroscope</strong> smartphone untuk memburu arwah tersesat di 5 lokasi terkutuk. Jangan biarkan mereka mendekat!
@@ -355,7 +358,7 @@
             </div>
         </div>
 
-        <!-- 9. LEVEL CLEAR OVERLAY -->
+        <!-- 10. LEVEL CLEAR OVERLAY -->
         <div id="levelClearScreen" class="hidden absolute inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/88 backdrop-blur-md">
             <div class="w-full max-w-sm horror-panel rounded-3xl p-6 text-center border-emerald-500/70">
                 <div class="text-xs font-mono-tech text-emerald-400 tracking-widest mb-1">AREA DIBERSIHKAN</div>
@@ -383,7 +386,7 @@
             </div>
         </div>
 
-        <!-- 10. VICTORY / GAME OVER SCREEN -->
+        <!-- 11. VICTORY / GAME OVER SCREEN -->
         <div id="gameOverScreen" class="hidden absolute inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/92 backdrop-blur-md">
             <div class="w-full max-w-sm horror-panel rounded-3xl p-6 text-center border-red-600/80">
                 <div id="endBadge" class="text-xs font-mono-tech text-red-400 tracking-widest mb-1">KEWARASAN HABIS</div>
@@ -435,7 +438,6 @@
                     this.droneGain = null;
                     this.droneOsc1 = null;
                     this.droneOsc2 = null;
-                    this.heartbeatTimer = 0;
                 }
                 init() {
                     if (!this.ctx) {
@@ -460,7 +462,7 @@
 
                     this.droneOsc2 = this.ctx.createOscillator();
                     this.droneOsc2.type = 'triangle';
-                    this.droneOsc2.frequency.value = 49.5; // eerie beating dissonance
+                    this.droneOsc2.frequency.value = 49.5;
 
                     const filter = this.ctx.createBiquadFilter();
                     filter.type = 'lowpass';
@@ -628,9 +630,20 @@
             }
 
             const sfx = new HorrorAudio();
+            const bgMusic = document.getElementById('bgMusic');
+            function playBgMusic() {
+                if (!bgMusic || sfx.muted) return;
+                bgMusic.muted = sfx.muted;
+                bgMusic.play().catch(() => {});
+            }
+            function stopBgMusic() {
+                if (!bgMusic) return;
+                bgMusic.pause();
+                bgMusic.currentTime = 0;
+            }
 
             // =========================================================================
-            // 2. LEVEL DEFINITIONS (5 Escalating Indonesian Horror Locations)
+            // 2. LEVEL DEFINITIONS
             // =========================================================================
             const LEVELS = [
                 {
@@ -642,7 +655,7 @@
                     bloodMoon: false,
                     fogAlpha: 0.06,
                     pool: ['pocong', 'kuntilanak'],
-                    speedMult: 0.9,
+                    speedMult: 0.85,
                     clearText: 'Teras tua ini sunyi kembali... namun sesuatu memanggil dari lorong sekolah.'
                 },
                 {
@@ -654,7 +667,7 @@
                     bloodMoon: false,
                     fogAlpha: 0.085,
                     pool: ['kuntilanak', 'pocong', 'kuntilanak'],
-                    speedMult: 1.08,
+                    speedMult: 1.0,
                     clearText: 'Suara tawa dari ruang kelas berhenti. Lanjutkan ke kebun bambu.'
                 },
                 {
@@ -666,7 +679,7 @@
                     bloodMoon: false,
                     fogAlpha: 0.13,
                     pool: ['sundel', 'kuntilanak', 'pocong', 'sundel'],
-                    speedMult: 1.15,
+                    speedMult: 1.08,
                     clearText: 'Kabut tebal terbelah. Kuburan keramat sudah menantimu di depan.'
                 },
                 {
@@ -678,7 +691,7 @@
                     bloodMoon: true,
                     fogAlpha: 0.14,
                     pool: ['genderuwo', 'sundel', 'kuntilanak', 'pocong'],
-                    speedMult: 1.2,
+                    speedMult: 1.12,
                     clearText: 'Bulan darah memudar. Penguasa kegelapan telah bangun di puncak!'
                 },
                 {
@@ -691,7 +704,7 @@
                     bloodMoon: true,
                     fogAlpha: 0.16,
                     pool: ['kuntilanak', 'sundel', 'pocong'],
-                    speedMult: 1.25,
+                    speedMult: 1.15,
                     clearText: 'Raja Genderuwo berhasil diusir! Kau selamat dari malam terkutuk.'
                 }
             ];
@@ -700,11 +713,11 @@
             // 3. GHOST ARCHETYPES
             // =========================================================================
             const GHOST_TYPES = {
-                pocong: { name: 'POCONG', hp: 2, points: 150, speed: 0.11, damage: 14, radius: 34, color: '#d1d5db' },
-                kuntilanak: { name: 'KUNTILANAK', hp: 2, points: 200, speed: 0.13, damage: 16, radius: 36, color: '#e5e7eb' },
-                sundel: { name: 'SUNDEL BOLONG', hp: 3, points: 280, speed: 0.105, damage: 20, radius: 38, color: '#cbd5e1' },
-                genderuwo: { name: 'GENDERUWO', hp: 5, points: 400, speed: 0.088, damage: 25, radius: 48, color: '#450a0a' },
-                boss: { name: 'RAJA GENDERUWO', hp: 22, points: 2500, speed: 0.048, damage: 30, radius: 74, color: '#2b0608' }
+                pocong: { name: 'POCONG', hp: 2, points: 150, speed: 0.105, damage: 14, radius: 34, color: '#d1d5db' },
+                kuntilanak: { name: 'KUNTILANAK', hp: 2, points: 200, speed: 0.12, damage: 16, radius: 36, color: '#e5e7eb' },
+                sundel: { name: 'SUNDEL BOLONG', hp: 3, points: 280, speed: 0.10, damage: 20, radius: 38, color: '#cbd5e1' },
+                genderuwo: { name: 'GENDERUWO', hp: 5, points: 400, speed: 0.085, damage: 25, radius: 48, color: '#450a0a' },
+                boss: { name: 'RAJA GENDERUWO', hp: 22, points: 2500, speed: 0.045, damage: 30, radius: 74, color: '#2b0608' }
             };
 
             // =========================================================================
@@ -714,6 +727,8 @@
             const cameraFeed = document.getElementById('cameraFeed');
             const canvas = document.getElementById('gameCanvas');
             const ctx = canvas.getContext('2d');
+            const indicatorCanvas = document.getElementById('indicatorCanvas');
+            const iCtx = indicatorCanvas.getContext('2d');
             const radarCanvas = document.getElementById('radarCanvas');
             const rCtx = radarCanvas.getContext('2d');
             const jumpscareOverlay = document.getElementById('jumpscareOverlay');
@@ -780,11 +795,18 @@
 
             let wantCamera = true;
             let cameraActive = false;
+
+            // Gyroscope state (Rotation Matrix based - bebas gimbal lock)
             let controlMode = 'touch';
             let gyroSupported = false;
-            let rawGyroAlpha = 0;
-            let rawGyroBeta = 90;
+            let gyroListening = false;
+            let gotStandardOrientation = false;
+            let absFallbackTimer = null;
+            let needsGyroCalibrate = false;
+            let rawGyroYaw = 0;
+            let rawGyroPitch = 0;
             let gyroYawOffset = 0;
+            let gyroPitchOffset = 0;
             let viewYaw = 0;
             let viewPitch = 0;
 
@@ -802,8 +824,11 @@
             let spawnTimer = 0;
             let emfTimer = 0;
             let heartbeatAccum = 0;
+            let glitchTimer = 0;
             let lockedGhostId = null;
+            let prevLockedGhostId = null;
             let muzzleFlashAlpha = 0;
+            let currentTime = performance.now() / 1000;
 
             let ghosts = [];
             let particles = [];
@@ -850,9 +875,14 @@
                 width = window.innerWidth;
                 height = window.innerHeight;
                 dpr = Math.min(window.devicePixelRatio || 1, 2);
+
                 canvas.width = Math.floor(width * dpr);
                 canvas.height = Math.floor(height * dpr);
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                indicatorCanvas.width = Math.floor(width * dpr);
+                indicatorCanvas.height = Math.floor(height * dpr);
+                iCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
                 jumpscareCanvas.width = Math.floor(width * dpr);
                 jumpscareCanvas.height = Math.floor(height * dpr);
@@ -908,7 +938,7 @@
             }
 
             // =========================================================================
-            // 7. GYROSCOPE & TOUCH AIMING
+            // 7. GYROSCOPE (3D Rotation Matrix - Anti Gimbal Lock) & TOUCH AIMING
             // =========================================================================
             function normAngle(d) { return ((d % 360) + 360) % 360; }
             function angleDiff(a, b) {
@@ -917,36 +947,109 @@
                 if (d < -180) d += 360;
                 return d;
             }
-            function onOrientation(e) {
-                if (e.alpha === null && e.beta === null) return;
+            function updateControlBadge() {
+                toggleControlBtn.textContent = controlMode === 'gyro' ? 'KONTROL: GYRO' : 'KONTROL: SENTUH';
+            }
+
+            function computeCameraAngles(alphaDeg, betaDeg, gammaDeg) {
+                const deg2rad = Math.PI / 180;
+                const a = alphaDeg * deg2rad;
+                const b = betaDeg * deg2rad;
+                const g = gammaDeg * deg2rad;
+
+                const ca = Math.cos(a), sa = Math.sin(a);
+                const cb = Math.cos(b), sb = Math.sin(b);
+                const cg = Math.cos(g), sg = Math.sin(g);
+
+                const fx = -ca * sg - sa * sb * cg;
+                const fy = -sa * sg + ca * sb * cg;
+                const fz = -cb * cg;
+
+                const horiz = Math.hypot(fx, fy);
+                const pitch = Math.asin(Math.max(-1, Math.min(1, fz))) * (180 / Math.PI);
+                const yaw = horiz >= 0.15 ? normAngle(Math.atan2(fx, fy) * (180 / Math.PI)) : rawGyroYaw;
+                return { yaw, pitch };
+            }
+
+            function processOrientationEvent(e, isAbsoluteFallback = false) {
+                if (e.alpha === null || e.beta === null || e.gamma === null) return;
+                if (!isAbsoluteFallback) {
+                    gotStandardOrientation = true;
+                } else if (gotStandardOrientation) {
+                    return;
+                }
+
+                const { yaw, pitch } = computeCameraAngles(e.alpha, e.beta, e.gamma);
                 gyroSupported = true;
-                rawGyroAlpha = e.alpha || 0;
-                rawGyroBeta = e.beta || 90;
-                if (controlMode === 'gyro') {
-                    viewYaw = normAngle(-rawGyroAlpha + gyroYawOffset);
-                    const p = Math.max(-38, Math.min(38, (rawGyroBeta - 80) * 0.75));
-                    viewPitch = viewPitch * 0.8 + p * 0.2;
+                rawGyroYaw = yaw;
+                rawGyroPitch = pitch;
+
+                if (needsGyroCalibrate) {
+                    gyroYawOffset = rawGyroYaw;
+                    gyroPitchOffset = Math.max(-25, Math.min(25, rawGyroPitch));
+                    viewYaw = 0;
+                    viewPitch = 0;
+                    needsGyroCalibrate = false;
                 }
             }
+
+            function onOrientation(e) { processOrientationEvent(e, false); }
+            function onOrientationAbsolute(e) { processOrientationEvent(e, true); }
+
             async function requestGyro() {
+                if (gyroListening) {
+                    if (gyroSupported && 'ontouchstart' in window) controlMode = 'gyro';
+                    updateControlBadge();
+                    return;
+                }
+
                 if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
                     try {
-                        if (await DeviceOrientationEvent.requestPermission() === 'granted') {
+                        const res = await DeviceOrientationEvent.requestPermission();
+                        if (res === 'granted') {
                             window.addEventListener('deviceorientation', onOrientation, true);
+                            gyroListening = true;
                             controlMode = 'gyro';
+                        } else {
+                            controlMode = 'touch';
                         }
-                    } catch (e) { controlMode = 'touch'; }
+                    } catch (e) {
+                        controlMode = 'touch';
+                    }
                 } else if ('DeviceOrientationEvent' in window) {
                     window.addEventListener('deviceorientation', onOrientation, true);
+                    gyroListening = true;
+                    absFallbackTimer = setTimeout(() => {
+                        if (!gotStandardOrientation) {
+                            window.addEventListener('deviceorientationabsolute', onOrientationAbsolute, true);
+                        }
+                    }, 1000);
                     if ('ontouchstart' in window) controlMode = 'gyro';
+                } else {
+                    controlMode = 'touch';
                 }
-                toggleControlBtn.textContent = controlMode === 'gyro' ? 'KONTROL: GYRO' : 'KONTROL: SENTUH';
+                updateControlBadge();
+            }
+
+            function calibrateGyroNow() {
+                if (gyroSupported) {
+                    gyroYawOffset = rawGyroYaw;
+                    gyroPitchOffset = Math.max(-25, Math.min(25, rawGyroPitch));
+                    needsGyroCalibrate = false;
+                } else {
+                    needsGyroCalibrate = true;
+                }
+                viewYaw = 0;
+                viewPitch = 0;
             }
 
             let dragging = false, dragMoved = false, lx = 0, ly = 0;
             canvas.addEventListener('pointerdown', (e) => {
                 if (!isPlaying) return;
-                dragging = true; dragMoved = false; lx = e.clientX; ly = e.clientY;
+                dragging = true;
+                dragMoved = false;
+                lx = e.clientX;
+                ly = e.clientY;
             });
             window.addEventListener('pointermove', (e) => {
                 if (!dragging || !isPlaying) return;
@@ -955,27 +1058,29 @@
                     dragMoved = true;
                     if (controlMode === 'gyro' && !gyroSupported) {
                         controlMode = 'touch';
-                        toggleControlBtn.textContent = 'KONTROL: SENTUH';
+                        updateControlBadge();
                     }
                 }
                 if (controlMode === 'touch') {
                     viewYaw = normAngle(viewYaw - dx * 0.28);
                     viewPitch = Math.max(-36, Math.min(36, viewPitch + dy * 0.22));
                 }
-                lx = e.clientX; ly = e.clientY;
+                lx = e.clientX;
+                ly = e.clientY;
             });
-            window.addEventListener('pointerup', () => {
+            function endDrag(shouldShoot) {
                 if (!dragging) return;
                 dragging = false;
-                if (!dragMoved && isPlaying) fireWeapon();
-            });
+                if (shouldShoot && !dragMoved && isPlaying) fireWeapon();
+            }
+            window.addEventListener('pointerup', () => endDrag(true));
+            window.addEventListener('pointercancel', () => endDrag(false));
 
             // =========================================================================
             // 8. PROCEDURAL HORROR GHOST RENDERER
-            //    Semua hantu digambar dalam satuan lokal (100 = radius), pusat badan di (0,0)
             // =========================================================================
-            let pen = ctx;          // context yang sedang digambari
-            let flashing = false;   // kilat putih saat kena tembak
+            let pen = ctx;
+            let flashing = false;
 
             function tone(hex) {
                 if (!flashing) return hex;
@@ -1004,7 +1109,6 @@
                 g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
                 pen.fillStyle = g; pen.beginPath(); pen.arc(0, 0, 1, 0, Math.PI * 2); pen.fill(); pen.restore();
             }
-            // segmen otot/anggota badan: pangkal w1, perut wm, ujung w2
             function limb(x1, y1, x2, y2, w1, wm, w2, pal, at = 0.45) {
                 const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
                 const a = Math.atan2(dy, dx), nx = -dy / len, ny = dx / len;
@@ -1019,7 +1123,6 @@
                 const h = wm / 2 * ((-0.6 * nx - 0.8 * ny) >= 0 ? 1 : -1);
                 shape(p, lin(mx + nx * h, my + ny * h, mx - nx * h, my - ny * h, [pal.base, pal.hi, pal.base, pal.sh, pal.deep]), pal.line, 3);
             }
-            // tangan bercakar, jari mengarah ke sudut "ang"
             function claw(x, y, ang, size, pal, nail) {
                 pen.save(); pen.translate(x, y); pen.rotate(ang); pen.scale(size, size);
                 [[-0.5, 27], [-0.16, 33], [0.17, 32], [0.5, 25]].forEach(([spread, len]) => {
@@ -1058,11 +1161,9 @@
             function paintPocong(time) {
                 const cloth = lin(-62, -40, 66, 30, ['#a9a594', '#efecdc', '#cdc9b5', '#8f8b78', '#514e40']);
                 shape(POCONG_BODY, cloth, '#222019', 3.5);
-                // simpul atas
                 shape('M -13 -117 C -24 -134 -36 -148 -23 -160 C -10 -152 -8 -140 -1 -132 C 5 -148 16 -164 29 -153 C 22 -140 18 -130 13 -117 Z', cloth, '#222019', 3);
                 rope(-117, 17, time);
                 pen.save(); pen.clip(new Path2D(POCONG_BODY));
-                // bentuk tubuh di balik kain: bahu, lengan terlipat, paha, lutut
                 glow(-34, -30, 22, 16, '255,255,240', 0.55);
                 glow(30, -28, 22, 16, '255,255,240', 0.3);
                 glow(-18, 38, 15, 30, '255,255,240', 0.4);
@@ -1071,9 +1172,7 @@
                 glow(0, -50, 34, 14, '30,26,16', 0.7);
                 shape('M -50 -18 Q -40 14 -6 -6 Q 4 -12 14 -8 M 50 -18 Q 40 20 2 4 Q -8 0 -16 2', null, '#918b75', 3.5);
                 shape('M -46 -22 Q -36 6 -8 -12 M 46 -22 Q 36 12 4 -2', null, '#eeebda', 2);
-                // lipatan kain
                 shape('M -44 -34 Q -20 -26 -6 -46 M 40 -36 Q 22 -24 10 -46 M -46 24 Q -18 40 12 30 M 45 26 Q 30 36 14 52 M -32 72 Q -8 62 26 78 M -22 94 Q 0 88 18 98 M -6 112 L -14 134 M 8 112 L 14 132 M -36 -96 Q -30 -70 -20 -58 M 36 -96 Q 30 -70 20 -58', null, '#6d6957', 2.2);
-                // noda tanah dan lembap
                 glow(-28, 58, 16, 20, '92,62,30', 0.6);
                 glow(30, 4, 12, 18, '92,62,30', 0.5);
                 glow(6, 126, 40, 20, '70,48,24', 0.8);
@@ -1083,7 +1182,6 @@
                 rope(18, 49, time);
                 rope(66, 35, time);
                 rope(108, 18, time);
-                // wajah di dalam bukaan kain
                 oval(0, -84, 28, 33, '#14120e', '#4a4636', 4);
                 shape('M 0 -112 C 22 -112 24 -92 21 -80 C 18 -72 18 -66 13 -60 Q 6 -53 0 -53 Q -6 -53 -13 -60 C -18 -66 -18 -72 -21 -80 C -24 -92 -22 -112 0 -112 Z', lin(-20, -105, 22, -60, ['#bcc2ae', '#929a86', '#565d4d']), '#1b1d16', 2);
                 oval(-9.5, -88, 8, 9, '#0b0b09', null, 0, -0.25);
@@ -1122,7 +1220,6 @@
                 glow(30, 88, 22, 30, '80,56,44', 0.55); glow(-32, 104, 26, 22, '80,56,44', 0.6);
                 pen.restore();
             }
-            // lengan berlengan gaun koyak: bahu -> siku -> tangan
             function ghostArm(s, ex, ey, hx, hy, handAng, handSize, cloth, time) {
                 const fl = Math.sin(time * 3 + s * 2) * 6;
                 limb(s * 31, -36, ex, ey, 22, 20, 15, SKIN.ash);
@@ -1139,9 +1236,7 @@
                 glow(-11, -84, 13, 14, '30,10,20', 0.85); glow(11, -84, 13, 14, '30,10,20', 0.85);
                 oval(-11, -84, 7, 9, '#000000', null, 0, -0.2); oval(11, -84, 7, 9, '#000000', null, 0, 0.2);
                 shape('M -21 -95 Q -12 -101 -4 -93 M 21 -95 Q 12 -101 4 -93 M -2 -74 L -3 -70 M 2 -74 L 3 -70', null, '#55504a', 2.2);
-                // air mata darah
                 shape('M -13 -76 Q -11 -68 -14 -58 M -9 -76 L -9 -70 M 12 -76 Q 15 -69 12 -63', null, '#a3161c', 2.6);
-                // mulut menjerit
                 const open = 9 + Math.sin(time * 5) * 1.6;
                 oval(0, -60, isSundel ? 7 : 8.5, open, '#0a0204', '#5b2a2e', 2.2);
                 shape(`M -5 ${-60 - open + 3} L -3 ${-60 - open + 6} L -1 ${-60 - open + 2.5} M 1 ${-60 - open + 2.5} L 3 ${-60 - open + 6} L 5 ${-60 - open + 3}`, null, '#d9d3b8', 1.6);
@@ -1151,7 +1246,6 @@
                 const a = Math.sin(time * 2.4) * 3;
                 const ink = lin(-30, -118, 30, -30, ['#332d39', '#100d13', '#060507']);
                 if (isSundel) {
-                    // belahan samping, satu mata tertutup sebagian
                     shape(`M -10 -116 C 24 -124 42 -100 36 -66 C 34 -42 ${46 + a} -18 ${36 + a} 12 C 30 -12 20 -26 24 -52 C 22 -62 26 -72 20 -82 C 12 -84 6 -96 -10 -116 Z`, ink, '#000000', 1.5);
                     shape(`M -10 -116 C -36 -112 -38 -86 -32 -62 C -28 -40 ${-44 + a} -22 ${-34 + a} 6 C -24 -18 -18 -36 -24 -56 C -28 -78 -24 -98 -10 -116 Z`, ink, '#000000', 1.5);
                     shape(`M -6 -113 Q 14 -98 13 -78 Q 12 -58 ${20 + a} -42 M -2 -112 Q 22 -96 20 -72`, null, '#15111a', 3);
@@ -1178,7 +1272,6 @@
                 hairBack(time, 78);
                 feet(time);
                 dress(time, ['#a8a393', '#ebe6d6', '#c8c2b0', '#847e70', '#46423a'], '#242119');
-                // rongga di badan
                 glow(0, 20, 34, 42, '110,10,14', 0.9);
                 shape('M -2 -11 C 11 -6 21 4 18 17 C 22 28 14 44 3 49 C -5 44 -10 47 -14 38 C -23 30 -16 20 -19 10 C -17 -2 -9 -2 -2 -11 Z', '#070304', '#8f1a1d', 4.5);
                 ghostArm(-1, -62, 6, -60, 46 + s, 1.9, 0.9, sleeve, time);
@@ -1186,7 +1279,6 @@
                 womanFace(time, true);
                 hairFront(time, true);
                 pen.restore();
-                // satu tangan meraih ke arah pemain
                 ghostArm(1, 72, -4, 62 + s, 22, 2.2, 1.35, sleeve, time);
             }
 
@@ -1211,11 +1303,9 @@
                 const breathe = Math.sin(time * 2.6), swing = Math.sin(time * 2.6 + 1) * 5;
                 const edge = isBoss ? '#e0705a' : '#b98a76';
 
-                // rambut gimbal di belakang kepala
                 shape('M 0 -138 L 16 -124 L 38 -136 L 40 -112 L 66 -114 L 52 -90 L 76 -74 L 52 -66 L 66 -42 L 34 -46 L 0 -30 L -34 -46 L -66 -42 L -52 -66 L -76 -74 L -52 -90 L -66 -114 L -40 -112 L -38 -136 L -16 -124 Z',
                     lin(-60, -130, 60, -30, hairCol), '#000000', 2.5);
 
-                // kaki
                 for (const s of [-1, 1]) {
                     limb(s * 24, 36, s * 55, 80, 46, 56, 30, pal);
                     limb(s * 55, 80, s * 56, 116, 30, 38, 22, pal, 0.35);
@@ -1224,7 +1314,6 @@
                     fur([[s * 58, 108, Math.PI / 2, 12]], pal.line);
                 }
 
-                // badan atas bernapas
                 pen.save(); pen.translate(0, breathe * 2.2);
                 shape(BEAST_TORSO, lin(-86, -60, 88, 24, [pal.base, pal.hi, pal.base, pal.sh, pal.deep]), pal.line, 3.5);
                 pen.save(); pen.clip(new Path2D(BEAST_TORSO));
@@ -1241,7 +1330,6 @@
                 shape('M 0 -44 L 0 36', null, pal.deep, 2.8);
                 fur([[-9, -36, Math.PI / 2 + 0.5, 11], [9, -36, Math.PI / 2 - 0.5, 11], [0, -30, Math.PI / 2, 14]], pal.line);
                 if (isBoss) {
-                    // retakan bara di dada
                     const p = 0.55 + Math.sin(time * 5) * 0.25;
                     glow(0, -26, 44, 34, '255,110,20', p * 0.8);
                     shape('M 0 -45 L -5 -34 L 3 -27 L -4 -15 L 2 -4 M 3 -27 L 18 -33 L 26 -26 L 40 -29 M -4 -15 L -17 -20 L -27 -13 L -38 -18 M -5 -34 L -20 -40', null, '#ffb02e', 3.2);
@@ -1249,7 +1337,6 @@
                 pen.restore();
                 shape('M -80 -50 Q -96 -30 -78 -12', null, edge, 2.5);
 
-                // cawat
                 const cloth = isBoss ? ['#8a1230', '#4c0a24', '#1d030f'] : ['#5f4a33', '#38291b', '#171009'];
                 shape('M -40 32 L 40 32 L 46 62 L 32 56 L 30 78 L 16 66 L 6 92 L -6 70 L -18 84 L -30 62 L -46 70 Z', lin(-40, 32, 40, 90, cloth), '#0d0705', 3);
                 shape('M -24 46 L -28 60 M -6 46 L -5 68 M 14 46 L 18 60', null, '#0d0705', 2);
@@ -1257,7 +1344,6 @@
                 oval(0, 42, 11, 12, tone(isBoss ? '#ffd24a' : '#b9ad8f'), '#140c05', 2.5);
                 oval(0, 42, 4.5, 5, tone(isBoss ? '#c1121f' : '#3a2c1c'));
 
-                // lengan
                 for (const s of [-1, 1]) {
                     const ex = s * 112, ey = 2 + swing * 0.5 * s, hx = s * 101, hy = 52 + swing * s;
                     limb(s * 74, -36, ex, ey, 36, 50, 30, pal, 0.55);
@@ -1274,7 +1360,6 @@
                     claw(hx, hy + 6, Math.PI / 2 - s * 0.12, 1.05, pal, '#e4d9b4');
                 }
 
-                // kalung
                 if (isBoss) {
                     shape('M -38 -55 Q 0 -20 38 -55', null, '#6b4406', 8);
                     shape('M -38 -55 Q 0 -20 38 -55', null, '#ffd24a', 4);
@@ -1283,7 +1368,6 @@
                     glow(-3, -40, 5, 5, '255,255,255', 0.8);
                 }
 
-                // kepala
                 for (const s of [-1, 1]) {
                     shape(`M ${s * 30} -86 L ${s * 58} -100 L ${s * 44} -72 L ${s * 31} -66 Z`, lin(s * 30, -90, s * 58, -90, [pal.base, pal.sh]), pal.line, 2.5);
                     if (isBoss) horn(s, 14, -106, 36, -166, 12);
@@ -1291,54 +1375,62 @@
                 }
                 shape('M 0 -116 C 26 -116 38 -100 36 -82 L 40 -66 C 36 -46 20 -32 0 -32 C -20 -32 -36 -46 -40 -66 L -36 -82 C -38 -100 -26 -116 0 -116 Z', lin(-36, -110, 40, -40, [pal.hi, pal.base, pal.base, pal.sh, pal.deep]), pal.line, 3.5);
                 shape('M -37 -70 Q -34 -54 -22 -44', null, edge, 2);
-                // alis tebal
                 shape('M -34 -93 Q -18 -101 0 -84 Q 18 -101 34 -93 L 31 -83 Q 16 -87 0 -76 Q -16 -87 -31 -83 Z', lin(0, -100, 0, -76, [pal.sh, pal.deep]), pal.line, 2.5);
                 if (isBoss) shape('M -20 -104 L -14 -118 L -7 -106 L 0 -124 L 7 -106 L 14 -118 L 20 -104 Q 0 -110 -20 -104 Z', lin(-20, -120, 20, -104, ['#fff0b0', '#e0a81e', '#8a5a08']), '#221400', 2);
-                // mata menyala
                 for (const s of [-1, 1]) {
                     glow(s * 18, -78, 20, 13, isBoss ? '255,150,20' : '255,30,30', 0.85);
                     shape(`M ${s * 29} -84 L ${s * 7} -76 Q ${s * 16} -69 ${s * 26} -74 Z`, isBoss ? '#ffc21c' : '#ff2a2a', '#1a0000', 1.5);
                     shape(`M ${s * 17} -79 L ${s * 16} -73`, null, '#210000', 2.4);
                 }
-                // hidung
                 shape('M -7 -76 Q -15 -62 -9 -59 Q 0 -55 9 -59 Q 15 -62 7 -76 Z', lin(-10, -75, 10, -58, [pal.hi, pal.base, pal.sh]), pal.deep, 2);
                 oval(-6, -60, 3, 2.2, '#0c0404'); oval(6, -60, 3, 2.2, '#0c0404');
-                // mulut & taring
                 const jaw = Math.max(0, Math.sin(time * 3.2)) * 3;
                 shape(`M -27 -54 Q 0 -60 27 -54 Q 22 ${-35 + jaw} 0 ${-34 + jaw} Q -22 ${-35 + jaw} -27 -54 Z`, '#25040a', pal.line, 2.5);
                 glow(0, -40 + jaw, 14, 6, '190,30,40', 0.9);
                 shape('M -21 -55 L -17 -44 L -13 -56 M -9 -56 L -6 -50 L -3 -57 M 3 -57 L 6 -50 L 9 -56 M 13 -56 L 17 -44 L 21 -55', tone('#f3ead0'), '#3a2a18', 1.2);
                 shape(`M -19 ${-38 + jaw} L -17 -52 L -11 ${-36 + jaw} Z M 19 ${-38 + jaw} L 17 -52 L 11 ${-36 + jaw} Z`, tone('#f3ead0'), '#3a2a18', 1.2);
-                // janggut
                 shape(`M -22 ${-36 + jaw} L -15 ${-18 + jaw} L -9 ${-29 + jaw} L 0 ${-12 + jaw} L 9 ${-29 + jaw} L 15 ${-18 + jaw} L 22 ${-36 + jaw} Q 0 ${-28 + jaw} -22 ${-36 + jaw} Z`, lin(0, -36, 0, -12, hairCol), '#000000', 2);
                 pen.restore();
             }
             function lerpN(a, b, t) { return a + (b - a) * t; }
 
-            // pusat & radius kepala tiap hantu, dipakai untuk close-up jumpscare
             const HEAD = { pocong: [-86, 36], kuntilanak: [-80, 35], sundel: [-80, 35], genderuwo: [-74, 46], boss: [-82, 50] };
 
+            function getGhostVisualOffset(g, time) {
+                const t = time + g.phase;
+                if (g.type === 'pocong') {
+                    return -Math.pow(Math.abs(Math.sin(t * 2.2)), 1.6) * 10;
+                }
+                if (g.type === 'kuntilanak') {
+                    return Math.sin(t * 2.1) * 5;
+                }
+                if (g.type === 'sundel') {
+                    return Math.sin(t * 1.9) * 4;
+                }
+                return Math.sin(t * 1.5) * 3;
+            }
+
             function drawHorrorGhost(g, x, y, scale, time, targetCtx = ctx, isScare = false) {
-                const twitchX = (g.hitFlash > 0 || Math.random() < (g.distance < 0.45 ? 0.14 : 0.04))
-                    ? (Math.random() - 0.5) * 14 * scale : 0;
-                const twitchY = isScare ? 0 : Math.sin(time * (g.type === 'kuntilanak' ? 7 : 3.5) + g.phase) * 8 * scale;
-                const hopY = !isScare && g.type === 'pocong' ? -Math.abs(Math.sin(time * 5 + g.phase)) * 26 * scale : 0;
+                const twitchX = (!isScare && g.hitFlash > 0)
+                    ? (Math.random() - 0.5) * 6 * scale : 0;
                 const r = g.radius * scale;
 
                 pen = targetCtx;
                 flashing = !isScare && g.hitFlash > 0;
 
                 pen.save();
-                pen.translate(x + twitchX, y + twitchY + hopY);
+                if (!isScare && g.phaseAlphaTimer > 0) {
+                    pen.globalAlpha = 0.58;
+                }
+                pen.translate(x + twitchX, y);
                 let unit = r / 100;
                 if (isScare) {
                     const [hy, hr] = HEAD[g.type];
-                    unit = 34 * scale / hr;           // kepala memenuhi layar
+                    unit = 34 * scale / hr;
                     pen.translate(0, -hy * unit * (g.type === 'genderuwo' || g.type === 'boss' ? 0.9 : 1));
                 }
                 pen.scale(unit, unit);
 
-                // Dark Aura
                 const beast = g.type === 'genderuwo' || g.type === 'boss';
                 const aura = pen.createRadialGradient(0, 0, 10, 0, 0, 210);
                 aura.addColorStop(0, flashing ? 'rgba(255,255,255,0.9)' : (beast ? 'rgba(185,28,28,0.65)' : 'rgba(16,185,129,0.28)'));
@@ -1348,7 +1440,6 @@
                 pen.arc(0, 0, 210, 0, Math.PI * 2);
                 pen.fill();
 
-                // Bayangan merah ganda saat dekat / boss
                 if (!isScare && (g.distance < 0.48 || g.type === 'boss' || g.hitFlash > 0)) {
                     glow(8, -4, 100, 160, '220,38,38', 0.38);
                 }
@@ -1361,6 +1452,242 @@
 
                 pen.restore();
                 flashing = false;
+            }
+
+            // =========================================================================
+            // 8B. OFF-SCREEN DIRECTIONAL INDICATORS (Panah Penunjuk Arah)
+            // =========================================================================
+            function spreadEdgeGroup(items, minGap, minPos, maxPos, axis) {
+                if (items.length <= 1) return;
+                items.sort((a, b) => a[axis] - b[axis]);
+                for (let i = 1; i < items.length; i++) {
+                    if (items[i][axis] - items[i - 1][axis] < minGap) {
+                        items[i][axis] = items[i - 1][axis] + minGap;
+                    }
+                }
+                const overflow = items[items.length - 1][axis] - maxPos;
+                if (overflow > 0) {
+                    items[items.length - 1][axis] = maxPos;
+                    for (let i = items.length - 2; i >= 0; i--) {
+                        if (items[i + 1][axis] - items[i][axis] < minGap) {
+                            items[i][axis] = Math.max(minPos, items[i + 1][axis] - minGap);
+                        }
+                    }
+                }
+                items.forEach(item => {
+                    item[axis] = Math.max(minPos, Math.min(maxPos, item[axis]));
+                });
+            }
+
+            function drawOffscreenIndicators(time) {
+                iCtx.clearRect(0, 0, width, height);
+                if (!isPlaying || ghosts.length === 0) return;
+
+                const marginX = width < 520 ? 28 : 36;
+                const topPad = Math.min(148, height * 0.33);
+                const botPad = Math.min(148, height * 0.33);
+                const minEdgeY = topPad;
+                const maxEdgeY = Math.max(topPad + 1, height - botPad);
+
+                const bossVisible = !bossHud.classList.contains('hidden');
+                const safeTopY = Math.min(bossVisible ? 156 : 82, height * 0.25);
+                const safeBotY = Math.max(height * 0.72, height - 48);
+
+                let minVertX = Math.max(170, width * 0.24);
+                let maxVertX = Math.min(width - 140, width * 0.76);
+                if (minVertX > maxVertX) {
+                    minVertX = width / 2;
+                    maxVertX = width / 2;
+                }
+
+                const groups = { left: [], right: [], top: [], bottom: [] };
+                let closestLeft = 1, closestRight = 1;
+
+                for (const g of ghosts) {
+                    const pos = projectGhost(g, time);
+                    const absDx = Math.abs(pos.dx);
+                    const isHorizOff = absDx >= FOV_X * 0.46;
+                    const isVertOff = pos.y < 18 || pos.y > height - 18;
+                    if (!isHorizOff && !isVertOff) continue;
+
+                    const isBoss = g.type === 'boss';
+                    const isClose = g.distance < 0.5;
+                    const isDanger = g.distance < 0.32;
+
+                    if (isHorizOff) {
+                        const side = pos.dx >= 0 ? 1 : -1;
+                        if (side === -1) closestLeft = Math.min(closestLeft, g.distance);
+                        else closestRight = Math.min(closestRight, g.distance);
+
+                        const normY = Math.max(-1, Math.min(1, -pos.dy / (FOV_Y * 0.85)));
+                        const midY = (minEdgeY + maxEdgeY) / 2;
+                        const idealY = midY + normY * ((maxEdgeY - minEdgeY) / 2);
+                        const tilt = Math.max(-0.42, Math.min(0.42, -pos.dy * 0.02));
+                        const angle = side === 1 ? tilt : Math.PI - tilt;
+                        const fade = Math.min(1, Math.max(0.32, (absDx - FOV_X * 0.42) / 10));
+
+                        groups[side === 1 ? 'right' : 'left'].push({
+                            g,
+                            group: side === 1 ? 'right' : 'left',
+                            x: side === 1 ? width - marginX : marginX,
+                            y: idealY,
+                            angle,
+                            side,
+                            isBoss,
+                            isClose,
+                            isDanger,
+                            absDx,
+                            fade,
+                            label: isBoss ? `BOSS ${Math.round(absDx)}°` : `${Math.round(absDx)}°`
+                        });
+                    } else {
+                        const isTop = pos.dy >= 0;
+                        const clampedX = Math.max(minVertX, Math.min(maxVertX, pos.x));
+                        const fade = Math.min(1, Math.max(0.4, (Math.abs(pos.dy) - FOV_Y * 0.42) / 8));
+
+                        groups[isTop ? 'top' : 'bottom'].push({
+                            g,
+                            group: isTop ? 'top' : 'bottom',
+                            x: clampedX,
+                            y: isTop ? safeTopY : safeBotY,
+                            angle: isTop ? -Math.PI / 2 : Math.PI / 2,
+                            side: 0,
+                            isBoss,
+                            isClose,
+                            isDanger,
+                            absDx,
+                            fade,
+                            label: isBoss ? 'BOSS' : (isTop ? 'ATAS' : 'BAWAH')
+                        });
+                    }
+                }
+
+                // Sebarkan panah agar tidak bertumpuk di sisi yang sama
+                spreadEdgeGroup(groups.left, 48, minEdgeY, maxEdgeY, 'y');
+                spreadEdgeGroup(groups.right, 48, minEdgeY, maxEdgeY, 'y');
+                spreadEdgeGroup(groups.top, 60, minVertX, maxVertX, 'x');
+                spreadEdgeGroup(groups.bottom, 60, minVertX, maxVertX, 'x');
+
+                // Edge glow tipis saat ada hantu mendekat di kiri / kanan
+                if (closestLeft < 0.58) {
+                    const strength = Math.min(0.42, (0.58 - closestLeft) * 0.95) * (0.75 + 0.25 * Math.sin(time * (closestLeft < 0.34 ? 14 : 6)));
+                    const lg = iCtx.createLinearGradient(0, 0, 72, 0);
+                    lg.addColorStop(0, `rgba(220, 38, 38, ${strength})`);
+                    lg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+                    iCtx.fillStyle = lg;
+                    iCtx.fillRect(0, 0, 72, height);
+                }
+                if (closestRight < 0.58) {
+                    const strength = Math.min(0.42, (0.58 - closestRight) * 0.95) * (0.75 + 0.25 * Math.sin(time * (closestRight < 0.34 ? 14 : 6)));
+                    const rg = iCtx.createLinearGradient(width, 0, width - 72, 0);
+                    rg.addColorStop(0, `rgba(220, 38, 38, ${strength})`);
+                    rg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+                    iCtx.fillStyle = rg;
+                    iCtx.fillRect(width - 72, 0, 72, height);
+                }
+
+                // Gambar panah (yang paling dekat & boss di lapisan paling atas)
+                const all = [...groups.left, ...groups.right, ...groups.top, ...groups.bottom];
+                all.sort((a, b) => (a.isBoss ? 1 : 0) - (b.isBoss ? 1 : 0) || b.g.distance - a.g.distance);
+
+                for (const ind of all) {
+                    const pulseSpeed = ind.isDanger ? 14 : (ind.isClose ? 8 : 3.8);
+                    const pulse = 0.5 + 0.5 * Math.sin(time * pulseSpeed + ind.g.phase);
+                    const bounce = (ind.isDanger ? 6 : 4) * Math.sin(time * pulseSpeed + ind.g.phase);
+
+                    const drawX = ind.x + Math.cos(ind.angle) * bounce;
+                    const drawY = ind.y + Math.sin(ind.angle) * bounce;
+
+                    const mainColor = ind.isBoss
+                        ? '#fbbf24'
+                        : (ind.isDanger ? (pulse > 0.5 ? '#ffffff' : '#ff2e2e') : (ind.isClose ? '#ff4444' : '#ef4444'));
+                    const glowRgb = ind.isBoss ? '251,191,36' : '239,68,68';
+                    const arrowScale = ind.isBoss ? 1.24 : (ind.isDanger ? 1.15 : (ind.isClose ? 1.06 : 0.94));
+
+                    iCtx.save();
+                    iCtx.globalAlpha = ind.fade * (0.76 + pulse * 0.24);
+
+                    // Aura lembut di belakang panah
+                    const rg = iCtx.createRadialGradient(drawX, drawY, 2, drawX, drawY, 28 * arrowScale);
+                    rg.addColorStop(0, `rgba(${glowRgb}, ${ind.isClose || ind.isBoss ? 0.55 : 0.3})`);
+                    rg.addColorStop(1, `rgba(${glowRgb}, 0)`);
+                    iCtx.fillStyle = rg;
+                    iCtx.beginPath();
+                    iCtx.arc(drawX, drawY, 28 * arrowScale, 0, Math.PI * 2);
+                    iCtx.fill();
+
+                    // Chevron penunjuk arah
+                    iCtx.save();
+                    iCtx.translate(drawX, drawY);
+                    iCtx.rotate(ind.angle);
+                    iCtx.scale(arrowScale, arrowScale);
+                    iCtx.lineJoin = 'round';
+                    iCtx.lineCap = 'round';
+
+                    // Chevron belakang ganda saat dekat / boss
+                    if (ind.isClose || ind.isBoss) {
+                        iCtx.beginPath();
+                        iCtx.moveTo(-14, -8);
+                        iCtx.lineTo(-4, 0);
+                        iCtx.lineTo(-14, 8);
+                        iCtx.strokeStyle = 'rgba(0,0,0,0.85)';
+                        iCtx.lineWidth = 5;
+                        iCtx.stroke();
+                        iCtx.strokeStyle = ind.isBoss ? '#f59e0b' : mainColor;
+                        iCtx.globalAlpha = ind.fade * (0.45 + pulse * 0.45);
+                        iCtx.lineWidth = 2.6;
+                        iCtx.stroke();
+                        iCtx.globalAlpha = ind.fade * (0.8 + pulse * 0.2);
+                    }
+
+                    // Chevron utama (bentuk panah taktis solid dengan outline gelap)
+                    iCtx.beginPath();
+                    iCtx.moveTo(-7, -11);
+                    iCtx.lineTo(10, 0);
+                    iCtx.lineTo(-7, 11);
+                    iCtx.lineTo(-3, 0);
+                    iCtx.closePath();
+                    iCtx.fillStyle = mainColor;
+                    iCtx.strokeStyle = 'rgba(0,0,0,0.92)';
+                    iCtx.lineWidth = 3;
+                    iCtx.stroke();
+                    iCtx.fill();
+
+                    // Inti berlian kecil untuk boss
+                    if (ind.isBoss) {
+                        iCtx.fillStyle = '#fef3c7';
+                        iCtx.beginPath();
+                        iCtx.arc(-2, 0, 2.1, 0, Math.PI * 2);
+                        iCtx.fill();
+                    }
+                    iCtx.restore();
+
+                    // Label derajat / arah di sisi dalam panah
+                    let lx = drawX, ly = drawY;
+                    iCtx.textAlign = 'center';
+                    iCtx.textBaseline = 'middle';
+                    if (ind.group === 'left') {
+                        lx = drawX + 20;
+                        iCtx.textAlign = 'left';
+                    } else if (ind.group === 'right') {
+                        lx = drawX - 20;
+                        iCtx.textAlign = 'right';
+                    } else if (ind.group === 'top') {
+                        ly = drawY + 20;
+                    } else {
+                        ly = drawY - 20;
+                    }
+
+                    const labelText = ind.isDanger ? `! ${ind.label}` : ind.label;
+                    iCtx.font = '700 10px "JetBrains Mono", monospace';
+                    iCtx.lineWidth = 3.5;
+                    iCtx.strokeStyle = 'rgba(0,0,0,0.92)';
+                    iCtx.strokeText(labelText, lx, ly);
+                    iCtx.fillStyle = ind.isBoss ? '#fde68a' : (ind.isDanger ? '#fecaca' : '#f3f4f6');
+                    iCtx.fillText(labelText, lx, ly);
+
+                    iCtx.restore();
+                }
             }
 
             // =========================================================================
@@ -1386,19 +1713,31 @@
                 }, 320);
             }
 
-            function spawnGhost(forceType = null) {
+            function spawnGhost(forceType = null, nearFront = false) {
                 const lvl = LEVELS[currentLevelIdx];
                 if (!forceType && ghosts.length >= lvl.maxConcurrent) return;
                 const typeKey = forceType || lvl.pool[Math.floor(Math.random() * lvl.pool.length)];
                 const def = GHOST_TYPES[typeKey];
 
-                const offset = typeKey === 'boss' ? 12 : (Math.random() > 0.5 ? 1 : -1) * (28 + Math.random() * 140);
+                const side = Math.random() > 0.5 ? 1 : -1;
+                const offset = typeKey === 'boss'
+                    ? 10
+                    : nearFront
+                        ? side * (15 + Math.random() * 20)
+                        : side * (28 + Math.random() * 115);
+
+                const spawnYaw = normAngle(viewYaw + offset);
+                const spawnPitch = typeKey === 'boss'
+                    ? Math.max(-10, Math.min(10, viewPitch))
+                    : Math.max(-20, Math.min(20, viewPitch + (Math.random() - 0.5) * 16));
+
                 ghosts.push({
                     id: nextGhostId++,
                     type: typeKey,
                     name: def.name,
-                    yaw: normAngle(viewYaw + offset),
-                    pitch: typeKey === 'boss' ? 0 : (Math.random() - 0.5) * 26,
+                    yaw: spawnYaw,
+                    targetYaw: spawnYaw,
+                    pitch: spawnPitch,
                     distance: typeKey === 'boss' ? 0.88 : 1.0,
                     hp: def.hp,
                     maxHp: def.hp,
@@ -1409,7 +1748,8 @@
                     color: def.color,
                     phase: Math.random() * Math.PI * 2,
                     hitFlash: 0,
-                    teleportTimer: 2.2 + Math.random() * 2.0
+                    phaseAlphaTimer: 0,
+                    teleportTimer: typeKey === 'boss' ? 7.0 : 5.5
                 });
                 if (typeKey === 'genderuwo' || typeKey === 'boss') sfx.playGrowl();
             }
@@ -1457,6 +1797,16 @@
                 updateHUD();
             }
 
+            function projectGhost(g, time = currentTime) {
+                const dx = angleDiff(g.yaw, viewYaw);
+                const dy = g.pitch - viewPitch;
+                const x = width / 2 + (dx / (FOV_X / 2)) * (width / 2);
+                const scale = 0.52 + (1 - g.distance) * 1.55;
+                const baseY = height / 2 - (dy / (FOV_Y / 2)) * (height / 2);
+                const y = baseY + getGhostVisualOffset(g, time) * scale;
+                return { x, y, scale, dx, dy, inFront: Math.abs(dx) < FOV_X * 0.72 };
+            }
+
             function fireWeapon() {
                 if (!isPlaying || isReloading) return;
                 if (ammo <= 0) { startReload(); return; }
@@ -1479,7 +1829,7 @@
                         shotsHit++;
                         g.hp -= 1;
                         g.hitFlash = 0.16;
-                        const pos = projectGhost(g);
+                        const pos = projectGhost(g, currentTime);
 
                         if (g.hp <= 0) {
                             score += g.points;
@@ -1513,15 +1863,6 @@
                 }
             }
 
-            function projectGhost(g) {
-                const dx = angleDiff(g.yaw, viewYaw);
-                const dy = g.pitch - viewPitch;
-                const x = width / 2 + (dx / (FOV_X / 2)) * (width / 2);
-                const y = height / 2 - (dy / (FOV_Y / 2)) * (height / 2);
-                const scale = 0.52 + (1 - g.distance) * 1.55;
-                return { x, y, scale, inFront: Math.abs(dx) < FOV_X * 0.72 };
-            }
-
             function startLevel(idx) {
                 currentLevelIdx = idx;
                 const lvl = LEVELS[idx];
@@ -1531,7 +1872,10 @@
                 levelKills = 0;
                 ammo = MAX_AMMO;
                 isReloading = false;
-                spawnTimer = 0.6;
+                lockedGhostId = null;
+                prevLockedGhostId = null;
+                glitchTimer = 0;
+                spawnTimer = 0.8;
                 nvOverlay.classList.toggle('blood-moon', Boolean(lvl.bloodMoon));
 
                 startScreen.classList.add('hidden');
@@ -1541,17 +1885,20 @@
                 reticle.classList.remove('hidden');
                 isPlaying = true;
 
-                if (lvl.isBoss) spawnGhost('boss');
-                else spawnGhost(lvl.pool[0]);
+                if (lvl.isBoss) spawnGhost('boss', true);
+                else spawnGhost(lvl.pool[0], true);
+                playBgMusic();
                 updateHUD();
             }
 
             function completeLevel() {
                 isPlaying = false;
+                iCtx.clearRect(0, 0, width, height);
                 sfx.playLevelClear();
+                stopBgMusic();
                 hud.classList.add('hidden');
                 reticle.classList.add('hidden');
-                document.getElementById('bgMusic').stop()
+
                 const lvl = LEVELS[currentLevelIdx];
                 if (lvl.id >= unlockedLevel && lvl.id < LEVELS.length) {
                     unlockedLevel = lvl.id + 1;
@@ -1581,6 +1928,8 @@
 
             function showEndScreen() {
                 isPlaying = false;
+                iCtx.clearRect(0, 0, width, height);
+                stopBgMusic();
                 hud.classList.add('hidden');
                 reticle.classList.add('hidden');
                 lowSanityOverlay.classList.add('hidden');
@@ -1594,7 +1943,6 @@
                 document.getElementById('finalLevel').textContent = LEVELS[currentLevelIdx].id;
                 document.getElementById('finalBanished').textContent = totalBanished;
                 gameOverScreen.classList.remove('hidden');
-                document.getElementById('bgMusic').play()
             }
 
             // =========================================================================
@@ -1605,11 +1953,28 @@
                 const dt = Math.min(0.05, (now - lastTime) / 1000);
                 lastTime = now;
                 const time = now / 1000;
+                currentTime = time;
                 const lvl = LEVELS[currentLevelIdx];
+
+                if (controlMode === 'gyro' && gyroSupported && !needsGyroCalibrate) {
+                    const targetYaw = normAngle(rawGyroYaw - gyroYawOffset);
+                    const targetPitch = Math.max(-38, Math.min(38, rawGyroPitch - gyroPitchOffset));
+                    const dYaw = angleDiff(targetYaw, viewYaw);
+                    const dPitch = targetPitch - viewPitch;
+
+                    const effDYaw = Math.abs(dYaw) < 0.08 ? 0 : dYaw;
+                    const effDPitch = Math.abs(dPitch) < 0.08 ? 0 : dPitch;
+
+                    const moveMag = Math.hypot(effDYaw, effDPitch);
+                    const rate = moveMag > 8 ? 16 : 9;
+                    const alpha = 1 - Math.exp(-rate * dt);
+
+                    viewYaw = normAngle(viewYaw + effDYaw * alpha);
+                    viewPitch = viewPitch + effDPitch * alpha;
+                }
 
                 ctx.clearRect(0, 0, width, height);
 
-                // Fallback dark haunted forest / night background
                 if (!cameraActive) {
                     const g = ctx.createLinearGradient(0, 0, 0, height);
                     g.addColorStop(0, lvl.bloodMoon ? '#140305' : '#02080a');
@@ -1618,7 +1983,6 @@
                     ctx.fillStyle = g;
                     ctx.fillRect(0, 0, width, height);
 
-                    // Eerie moon
                     const moonDx = angleDiff(18, viewYaw);
                     if (Math.abs(moonDx) < FOV_X * 0.8) {
                         const mx = width / 2 + (moonDx / (FOV_X / 2)) * (width / 2);
@@ -1629,7 +1993,6 @@
                         ctx.fill();
                     }
 
-                    // Stars
                     stars.forEach(s => {
                         const dx = angleDiff(s.yaw, viewYaw);
                         if (Math.abs(dx) > FOV_X * 0.7) return;
@@ -1640,7 +2003,6 @@
                     });
                 }
 
-                // Drifting fog layer
                 mistParticles.forEach(m => {
                     m.x += m.vx * dt;
                     if (m.x - m.r > width) m.x = -m.r;
@@ -1660,13 +2022,14 @@
                         if (reloadTimer <= 0) { isReloading = false; ammo = MAX_AMMO; updateHUD(); }
                     }
 
+                    if (glitchTimer > 0) glitchTimer = Math.max(0, glitchTimer - dt);
+
                     spawnTimer -= dt;
                     if (spawnTimer <= 0) {
                         spawnGhost();
                         spawnTimer = lvl.spawnInterval;
                     }
 
-                    // Heartbeat sound when HP <= 35
                     if (hp <= 35) {
                         heartbeatAccum -= dt;
                         if (heartbeatAccum <= 0) {
@@ -1675,9 +2038,10 @@
                         }
                     }
 
-                    // Ghost updates & sorting
-                    ghosts.sort((a, b) => b.distance - a.distance);
+                    prevLockedGhostId = lockedGhostId;
                     lockedGhostId = null;
+
+                    ghosts.sort((a, b) => b.distance - a.distance);
                     let bestDist = 999;
                     let closestDist = 1;
 
@@ -1685,16 +2049,26 @@
                         const g = ghosts[i];
                         g.distance -= g.speed * dt;
                         if (g.hitFlash > 0) g.hitFlash -= dt;
+                        if (g.phaseAlphaTimer > 0) g.phaseAlphaTimer -= dt;
                         if (g.distance < closestDist) closestDist = g.distance;
 
-                        // Sundel Bolong & Boss periodic teleport-glitch
+                        const yawErr = angleDiff(g.targetYaw, g.yaw);
+                        if (Math.abs(yawErr) > 0.2) {
+                            g.yaw = normAngle(g.yaw + yawErr * Math.min(1, dt * 4.5));
+                        }
+
                         if (g.type === 'sundel' || g.type === 'boss') {
                             g.teleportTimer -= dt;
                             if (g.teleportTimer <= 0) {
-                                g.yaw = normAngle(viewYaw + (Math.random() > 0.5 ? 1 : -1) * (15 + Math.random() * 65));
-                                g.teleportTimer = g.type === 'boss' ? 3.8 : 2.6;
-                                glitchOverlay.style.opacity = '0.6';
-                                setTimeout(() => { glitchOverlay.style.opacity = '0'; }, 120);
+                                if (g.id === prevLockedGhostId || g.hitFlash > 0) {
+                                    g.teleportTimer = 1.2;
+                                } else {
+                                    const side = Math.random() > 0.5 ? 1 : -1;
+                                    g.targetYaw = normAngle(viewYaw + side * (16 + Math.random() * 24));
+                                    g.phaseAlphaTimer = 0.55;
+                                    g.teleportTimer = g.type === 'boss' ? 7.0 : 5.5;
+                                    glitchTimer = 0.14;
+                                }
                             }
                         }
 
@@ -1702,8 +2076,9 @@
                             hp -= g.damage;
                             triggerJumpScare(g);
                             if (g.type === 'boss') {
-                                g.distance = 0.82; // Boss retreats after lunging
-                                g.yaw = normAngle(viewYaw + 60);
+                                g.distance = 0.82;
+                                const side = Math.random() > 0.5 ? 1 : -1;
+                                g.targetYaw = normAngle(viewYaw + side * 28);
                             } else {
                                 ghosts.splice(i, 1);
                             }
@@ -1718,31 +2093,43 @@
                             continue;
                         }
 
-                        const pos = projectGhost(g);
+                        const pos = projectGhost(g, time);
                         if (pos.inFront) {
                             drawHorrorGhost(g, pos.x, pos.y, pos.scale, time);
-                            const d = Math.hypot(pos.x - width / 2, pos.y - height / 2);
-                            const rad = g.radius * pos.scale * 1.4 + 20;
-                            if (d < rad && d < bestDist) { bestDist = d; lockedGhostId = g.id; }
+                            const hitCenterY = pos.y - g.radius * pos.scale * 0.12;
+                            const rx = g.radius * pos.scale * 1.45 + 24;
+                            const ry = g.radius * pos.scale * 1.75 + 28;
+                            const nx = (pos.x - width / 2) / rx;
+                            const ny = (hitCenterY - height / 2) / ry;
+                            const normDist = nx * nx + ny * ny;
+                            if (normDist <= 1.0 && normDist < bestDist) {
+                                bestDist = normDist;
+                                lockedGhostId = g.id;
+                            }
                         }
                     }
 
-                    // EMF static & subtle glitch when ghosts close
+                    // Render panah penunjuk arah untuk hantu di luar sudut pandang
+                    drawOffscreenIndicators(time);
+
                     emfTimer -= dt;
                     if (emfTimer <= 0 && ghosts.length > 0) {
                         sfx.playEmfStatic(1 - closestDist);
                         emfTimer = Math.max(0.28, closestDist * 1.6);
                     }
-                    if (closestDist < 0.38) glitchOverlay.style.opacity = String(0.18 + (0.38 - closestDist));
-                    else if (glitchOverlay.style.opacity !== '0.6') glitchOverlay.style.opacity = '0';
+                    if (glitchTimer > 0) {
+                        glitchOverlay.style.opacity = '0.55';
+                    } else if (closestDist < 0.38) {
+                        glitchOverlay.style.opacity = String(0.18 + (0.38 - closestDist));
+                    } else {
+                        glitchOverlay.style.opacity = '0';
+                    }
 
-                    // Reticle state
                     reticleRing.setAttribute('stroke', lockedGhostId !== null ? '#f87171' : '#34d399');
                     reticleDot.setAttribute('fill', lockedGhostId !== null ? '#fbbf24' : '#ef4444');
                     lockLabel.classList.toggle('hidden', lockedGhostId === null);
                     shootBtn.classList.toggle('locked', lockedGhostId !== null);
 
-                    // Radar draw
                     const rw = radarCanvas.width / dpr, rh = radarCanvas.height / dpr;
                     const cx = rw / 2, cy = rh / 2, mr = Math.min(cx, cy) - 6;
                     rCtx.clearRect(0, 0, rw, rh);
@@ -1755,16 +2142,16 @@
                         rCtx.arc(cx + Math.cos(rad) * dist, cy + Math.sin(rad) * dist, g.type === 'boss' ? 5 : 3.2, 0, Math.PI * 2);
                         rCtx.fill();
                     });
+                } else {
+                    iCtx.clearRect(0, 0, width, height);
                 }
 
-                // Muzzle flash
                 if (muzzleFlashAlpha > 0) {
                     ctx.fillStyle = `rgba(255, 220, 180, ${muzzleFlashAlpha * 0.35})`;
                     ctx.fillRect(0, 0, width, height);
                     muzzleFlashAlpha -= dt * 7;
                 }
 
-                // Particles
                 for (let i = particles.length - 1; i >= 0; i--) {
                     const p = particles[i];
                     p.life -= dt;
@@ -1776,7 +2163,6 @@
                 }
                 ctx.globalAlpha = 1;
 
-                // Popups
                 for (let i = popups.length - 1; i >= 0; i--) {
                     const pop = popups[i];
                     pop.life -= dt;
@@ -1802,9 +2188,8 @@
                 await requestGyro();
                 await setupCamera();
                 score = 0; hp = 100; totalBanished = 0; shotsFired = 0; shotsHit = 0;
-                gyroYawOffset = rawGyroAlpha; viewYaw = 0; viewPitch = 0;
+                calibrateGyroNow();
                 startLevel(selectedLevel - 1);
-                document.getElementById('bgMusic').play()
             });
             nextLevelBtn.addEventListener('click', () => {
                 hp = Math.min(100, hp + 30);
@@ -1815,21 +2200,36 @@
                 startLevel(currentLevelIdx);
             });
             backToMenuBtn.addEventListener('click', () => {
+                stopBgMusic();
+                iCtx.clearRect(0, 0, width, height);
                 gameOverScreen.classList.add('hidden');
                 renderLevelSelector();
                 startScreen.classList.remove('hidden');
             });
             shootBtn.addEventListener('click', (e) => { e.stopPropagation(); fireWeapon(); });
             reloadBtn.addEventListener('click', (e) => { e.stopPropagation(); startReload(); });
-            toggleControlBtn.addEventListener('click', (e) => {
+            toggleControlBtn.addEventListener('click', async (e) => {
                 e.stopPropagation();
-                controlMode = controlMode === 'gyro' ? 'touch' : 'gyro';
-                if (controlMode === 'gyro') gyroYawOffset = viewYaw + rawGyroAlpha;
-                toggleControlBtn.textContent = controlMode === 'gyro' ? 'KONTROL: GYRO' : 'KONTROL: SENTUH';
+                if (controlMode === 'gyro') {
+                    controlMode = 'touch';
+                } else {
+                    if (!gyroListening) {
+                        await requestGyro();
+                    }
+                    controlMode = 'gyro';
+                    if (gyroSupported) {
+                        gyroYawOffset = normAngle(rawGyroYaw - viewYaw);
+                        gyroPitchOffset = Math.max(-25, Math.min(25, rawGyroPitch - viewPitch));
+                        needsGyroCalibrate = false;
+                    } else {
+                        needsGyroCalibrate = true;
+                    }
+                }
+                updateControlBadge();
             });
             resetYawBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                gyroYawOffset = rawGyroAlpha; viewYaw = 0; viewPitch = 0;
+                calibrateGyroNow();
             });
             toggleCameraStart.addEventListener('click', () => {
                 wantCamera = !wantCamera;
@@ -1838,6 +2238,10 @@
             function toggleMute() {
                 const next = !sfx.muted;
                 sfx.setMuted(next);
+                if (bgMusic) {
+                    bgMusic.muted = next;
+                    if (!next && isPlaying) bgMusic.play().catch(() => {});
+                }
                 toggleAudioStart.textContent = next ? 'AUDIO: OFF' : 'AUDIO: ON';
                 muteBtnHud.textContent = next ? 'SUARA: OFF' : 'SUARA: ON';
             }
