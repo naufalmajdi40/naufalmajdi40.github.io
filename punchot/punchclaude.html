@@ -202,6 +202,7 @@
   .t-btn.p-left { background: linear-gradient(180deg, #1ea7ff, #1d4ed8); }
   .t-btn.p-guard { background: linear-gradient(180deg, #7c6f52, #4b4230); flex: .82; }
   .t-btn.p-right { background: linear-gradient(180deg, #ff6b35, #c81e1e); }
+  .t-btn.p-dodge { background: linear-gradient(180deg, #34d399, #059669); flex: .58; font-size: 15px; }
   .t-btn.p-jurus { flex: .78; border-radius: 99px; background: linear-gradient(180deg, #ffe14a, #cc7a00); color: #1f1200; opacity: .42; pointer-events: none; }
   .t-btn.p-jurus.ready { opacity: 1; pointer-events: auto; box-shadow: 0 0 18px rgba(255,207,58,.9), 0 4px 0 #704000; }
   .t-btn:active, .t-btn.pressed { transform: translateY(4px); filter: brightness(1.18); box-shadow: 0 1px 0 rgba(0,0,0,.45); }
@@ -275,8 +276,8 @@
         <div class="lvl-scroll"><div class="lvl-grid" id="lvlGrid"></div></div>
         <div class="stats-box" id="statsBox"></div>
         <ul class="tips-mini" id="mTips">
-          <li><b>Keyboard:</b> <b>A/←</b> kiri, <b>D/→</b> kanan, <b>Spasi</b> guard, <b>W/↑/E</b> ⭐ Jurus, <b>G</b> grafis, <b>M</b> ponsel, <b>Enter</b> mulai.</li>
-          <li><b>Tips:</b> Pukul saat tanda <span style="color:#ff5b5b;font-weight:700">!</span> merah untuk <b>COUNTER</b>. Waspadai <span style="color:#ffcf3a;font-weight:700">?</span> kuning (Tipuan/Feint di LV 6+).</li>
+          <li><b>Keyboard:</b> <b>A/←</b> kiri, <b>D/→</b> kanan, <b>Q/C</b> hindar kiri/kanan, <b>Spasi</b> guard, <b>W/↑/E</b> ⭐ Jurus, <b>G</b> grafis, <b>M</b> ponsel, <b>Enter</b> mulai.</li>
+          <li><b>Tips:</b> Geser <b>kedua tangan berbarengan</b> ke kiri/kanan untuk <b>HINDAR!</b> Pukul saat tanda <span style="color:#ff5b5b;font-weight:700">!</span> merah untuk <b>COUNTER</b>. Waspadai <span style="color:#ffcf3a;font-weight:700">?</span> kuning (Tipuan/Feint di LV 6+).</li>
         </ul>
         <div class="btns">
           <button id="btnNext" class="cta gold" style="display:none">▶ Level Berikutnya</button>
@@ -362,10 +363,12 @@
 
   <!-- Kontrol Jempol Mode Ponsel -->
   <div id="touchDock">
+    <button id="tDL" type="button" class="t-btn p-dodge" aria-label="Hindar Kiri">⏪<span class="sub">Q</span></button>
     <button id="tL" type="button" class="t-btn p-left">👊 KIRI<span class="sub">JAB</span></button>
     <button id="tG" type="button" class="t-btn p-guard">🛡 GUARD<span class="sub">TAHAN</span></button>
     <button id="tJ" type="button" class="t-btn p-jurus">⭐<span class="sub">JURUS</span></button>
     <button id="tR" type="button" class="t-btn p-right">👊 KANAN<span class="sub">CROSS</span></button>
+    <button id="tDR" type="button" class="t-btn p-dodge" aria-label="Hindar Kanan">⏩<span class="sub">C</span></button>
   </div>
 
   <!-- Panel Kamera Ringan (Hanya Kedua Tangan) -->
@@ -400,7 +403,7 @@
         <button id="btnStopCam" type="button" class="pill-btn danger" style="display:none">⏹ Matikan</button>
       </div>
       <div style="font-size:11.5px;color:#a4a4bc;line-height:1.45;">
-        Lingkaran <b style="color:#00e5ff">biru muda = kiri</b>, <b style="color:#ff9f1a">oranye = kanan</b> (tebal = ✊ kepalan). Rapatkan kedua kepalan = Guard. Kombo kiri-kanan cepat saat punya bintang ★ = <b>Star Punch</b>.
+        Lingkaran <b style="color:#00e5ff">biru muda = kiri</b>, <b style="color:#ff9f1a">oranye = kanan</b> (tebal = ✊ kepalan). Rapatkan kedua kepalan = Guard. <b>Geser kedua tangan berbarengan</b> ke kiri/kanan = <b>⏪/⏩ HINDAR!</b>
       </div>
     </div>
   </div>
@@ -470,6 +473,7 @@ function noise(dur, vol = .18, bp = 0) {
 }
 const sfx = {
   whoosh: () => noise(.1, .08, 950),
+  dodge: () => { noise(.14, .1, 1400); tone(320, .16, 'sine', .12, 220); },
   hit: () => { tone(138, .14, 'square', .22, -85); noise(.09, .18); },
   block: () => tone(240, .08, 'triangle', .22, -40),
   hurt: () => { tone(90, .26, 'sawtooth', .24, -46); noise(.15, .26); },
@@ -535,12 +539,12 @@ function computeStats(lvlNum) {
 // ================= State Permainan =================
 const G = {
   levelIdx: 0, filterCat: 'all', state: 'menu', round: 1, timeLeft: 60, stateT: 0, clock: 0,
-  shake: 0, hitstop: 0, hurtFlash: 0, speedLineT: 0, poisonT: 0, wrapT: 0,
+  shake: 0, hitstop: 0, hurtFlash: 0, dodgeFlash: 0, speedLineT: 0, poisonT: 0, wrapT: 0,
   result: null, endText: '', bell: false, menuShown: true, paused: false,
   crowdMode: 'idle', crowdModeT: 0, pHpTrail: 100, oHpTrail: 100,
   ropeShake: 0, camZoom: 0, counters: 0, starPunches: 0, jurusCounters: 0
 };
-const P = { hp: 100, hearts: 8, stars: 0, guard: false, stagger: 0, heartT: 0, punch: { L: null, R: null }, lastHit: { side: null, t: -9 }, guardSeen: -9 };
+const P = { hp: 100, hearts: 8, stars: 0, guard: false, stagger: 0, heartT: 0, punch: { L: null, R: null }, lastHit: { side: null, t: -9 }, guardSeen: -9, dodge: null, dodgeCd: 0, dodgeX: 0, dodgeTilt: 0 };
 const O = {
   hp: 100, maxHp: 100, meter: 0, state: 'idle', t: 0, side: 'L', windDur: .94, idleDur: 1.2, guardDur: 1.1, stunDur: 1,
   combo: 0, impact: false, hitT: 0, hitSide: 1, hatPop: 0, hatVel: null, feint: false, enraged: false,
@@ -922,6 +926,7 @@ function startRound() {
   G.timeLeft = 60; G.state = 'intro'; G.stateT = 0; G.bell = false;
   if (G.round > 1) { P.hp = Math.min(100, P.hp + 20); O.hp = Math.min(O.maxHp, O.hp + Math.round(O.maxHp * .1)); }
   P.hearts = 8; P.stagger = 0; P.punch = { L: null, R: null }; P.heartT = 0;
+  P.dodge = null; P.dodgeCd = 0; P.dodgeX = 0; P.dodgeTilt = 0;
   O.state = 'idle'; O.t = 0; O.idleDur = 1.0; O.combo = 0; O.hitT = 0; O.hatPop = 0; O.hatVel = null; O.feint = false;
 }
 function finish(result, text) {
@@ -956,6 +961,14 @@ function showMenu() {
 
 function triggerStarPunch() { if (G.paused || G.state !== 'fight' || P.stars <= 0 || P.stagger > 0) return; P.punch.L = { t: 0, resolved: true }; P.punch.R = { t: 0, resolved: false, forceStar: true }; sfx.whoosh(); }
 function tryPunch(side) { if (G.paused || G.state !== 'fight' || P.stagger > 0 || P.punch[side]) return; P.punch[side] = { t: 0, resolved: false, forceStar: false }; sfx.whoosh(); try { navigator.vibrate?.(12); } catch (e) {} }
+function tryDodge(dir) {
+  if (G.paused || G.state !== 'fight' || P.stagger > 0 || P.dodge || P.dodgeCd > 0) return;
+  P.dodge = { dir, t: 0, dur: .42, evaded: false };
+  P.dodgeCd = .52;
+  sfx.dodge();
+  fxText(dir === 'L' ? '⏪ HINDAR!' : '⏩ HINDAR!', viewW / 2 + (dir === 'L' ? -95 : 95), viewH * .58, '#34d399', 26);
+  try { navigator.vibrate?.(18); } catch (e) {}
+}
 
 function resolvePunch(side, forceStar = false) {
   const now = G.clock, st = computeStats(G.levelIdx + 1), sy = st.style;
@@ -1008,6 +1021,23 @@ function resolvePunch(side, forceStar = false) {
 }
 
 function hurtPlayer(dmg, chip, label = 'AUH!', effect = null) {
+  if (P.dodge && P.dodge.t < P.dodge.dur * .88) {
+    if (!P.dodge.evaded) {
+      P.dodge.evaded = true;
+      P.stars = Math.min(3, P.stars + 1);
+      P.hearts = Math.min(8, P.hearts + 1);
+      G.dodgeFlash = .28;
+      G.speedLineT = .32;
+      G.hitstop = .035;
+      G.crowdMode = 'hype'; G.crowdModeT = 1.6;
+      sfx.star();
+      fxText('HINDAR! +★', viewW / 2, viewH * .52, '#34d399', 36);
+      if (O.state === 'attack' || O.state === 'jurusExec') {
+        O.state = 'recover'; O.t = 0;
+      }
+    }
+    return;
+  }
   const guarded = P.guard || (G.clock - P.guardSeen < .18);
   P.hearts = Math.max(0, P.hearts - 1);
   if (guarded) { sfx.block(); fxText('BLOK', viewW / 2, viewH * .68, '#9cc8ff', 28); P.hp = Math.max(0, P.hp - chip); }
@@ -1089,7 +1119,7 @@ const punchK = s => { const p = P.punch[s]; if (!p) return 0; return p.t < .09 ?
 function update(dt) {
   if (G.paused) return;
   if (G.hitstop > 0) { G.hitstop -= dt; return; }
-  G.shake = Math.max(0, G.shake - dt); G.hurtFlash = Math.max(0, G.hurtFlash - dt); G.speedLineT = Math.max(0, G.speedLineT - dt);
+  G.shake = Math.max(0, G.shake - dt); G.hurtFlash = Math.max(0, G.hurtFlash - dt); G.dodgeFlash = Math.max(0, G.dodgeFlash - dt); G.speedLineT = Math.max(0, G.speedLineT - dt);
   G.crowdModeT = Math.max(0, G.crowdModeT - dt); G.poisonT = Math.max(0, G.poisonT - dt); G.wrapT = Math.max(0, G.wrapT - dt);
   G.ropeShake = Math.max(0, G.ropeShake - dt * 2.2); G.camZoom = Math.max(0, G.camZoom - dt * 1.4);
   if (G.crowdModeT <= 0) G.crowdMode = (O.state === 'windup' || O.state === 'jurusWind') ? 'shock' : 'idle';
@@ -1110,6 +1140,19 @@ function update(dt) {
   if (G.state === 'roundEnd') { if (G.stateT >= 2.1) { G.round++; startRound(); } return; }
   if (G.state === 'over') { if (O.state === 'ko') O.t += dt; if (G.stateT > 2.5 && !G.menuShown) showMenu(); return; }
   G.timeLeft -= dt; if (P.stagger > 0) P.stagger -= dt;
+  if (P.dodgeCd > 0) P.dodgeCd = Math.max(0, P.dodgeCd - dt);
+  if (P.dodge) {
+    P.dodge.t += dt;
+    const p = clamp(P.dodge.t / P.dodge.dur, 0, 1);
+    const wave = Math.sin(p * Math.PI);
+    const sg = P.dodge.dir === 'L' ? -1 : 1;
+    P.dodgeX = sg * 1.18 * wave;
+    P.dodgeTilt = -sg * .14 * wave;
+    if (P.dodge.t >= P.dodge.dur) { P.dodge = null; P.dodgeX = 0; P.dodgeTilt = 0; }
+  } else {
+    P.dodgeX = lerp(P.dodgeX, 0, Math.min(1, dt * 14));
+    P.dodgeTilt = lerp(P.dodgeTilt, 0, Math.min(1, dt * 14));
+  }
   P.heartT += dt; if (P.heartT > 3) { P.heartT = 0; P.hearts = Math.min(8, P.hearts + 1); }
   for (const s of ['L', 'R']) { const p = P.punch[s]; if (!p) continue; p.t += dt; if (!p.resolved && p.t >= .09) { p.resolved = true; resolvePunch(s, p.forceStar); } if (p.t >= .32) P.punch[s] = null; }
   updateOpp(dt);
@@ -1125,8 +1168,11 @@ function animate3D(dt) {
   ropeMeshes.forEach((r, i) => { r.position.y = r.userData.baseY + Math.sin(t * 26 + i) * .055 * G.ropeShake; });
   beamGroup.visible = GFX.shadow;
   const mob = isMobileView();
-  camera.position.set((G.shake > 0 ? rand(-1, 1) * G.shake * .22 : 0) + Math.sin(t * 1.1) * .06, (mob ? 2.52 : 2.38) + (G.shake > 0 ? rand(-1, 1) * G.shake * .16 : 0), (mob ? 6.05 : 5.3) - G.camZoom * .9);
-  camera.lookAt(0, 1.48, -.35);
+  camera.position.set(P.dodgeX * .58 + (G.shake > 0 ? rand(-1, 1) * G.shake * .22 : 0) + Math.sin(t * 1.1) * .06, (mob ? 2.52 : 2.38) + (G.shake > 0 ? rand(-1, 1) * G.shake * .16 : 0), (mob ? 6.05 : 5.3) - G.camZoom * .9);
+  camera.lookAt(P.dodgeX * .22, 1.48, -.35);
+  camera.rotation.z += P.dodgeTilt;
+  playerGroup.position.x = P.dodgeX;
+  playerGroup.rotation.z = P.dodgeTilt * 1.8;
   if (oppRoot && oppParts.torso) {
     const hitK = clamp(O.hitT / .26, 0, 1);
     oppRoot.rotation.set(0, 0, 0); oppRoot.position.set(st === 'ufo' ? Math.sin(t * 1.8) * .85 : 0, 0, -1.25);
@@ -1201,6 +1247,7 @@ function renderHUD() {
     c.restore();
   }
   if (G.hurtFlash > 0) { c.fillStyle = `rgba(255,0,0,${G.hurtFlash * .75})`; c.fillRect(0, 0, w, h); }
+  if (G.dodgeFlash > 0) { c.fillStyle = `rgba(52,211,153,${G.dodgeFlash * .45})`; c.fillRect(0, 0, w, h); }
   if (G.menuShown) return;
 
   const pad = Math.max(12, w * .03), barW = Math.min(310, (w - pad * 2 - 96) / 2), st = computeStats(G.levelIdx + 1);
@@ -1238,7 +1285,9 @@ const trk = {
   L: { t: new Float64Array(BUF_N), s: new Float64Array(BUF_N), f: new Uint8Array(BUF_N), idx: 0, count: 0, cx: .5, lastSeen: -9, lastPunch: -9 },
   R: { t: new Float64Array(BUF_N), s: new Float64Array(BUF_N), f: new Uint8Array(BUF_N), idx: 0, count: 0, cx: .5, lastSeen: -9, lastPunch: -9 }
 };
-const gesture = { guardT: -9 };
+const gesture = { guardT: -9, dodgeBannerT: -9, dodgeDir: '' };
+const midHist = [];
+let lastDodgeDetect = -9;
 const sq = (ax, ay, bx, by) => { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; };
 const TIPS = [8, 12, 16, 20], PIPS = [6, 10, 14, 18];
 
@@ -1314,7 +1363,28 @@ function pollHands(nowMs) {
   }
   if (lIdx >= 0) { trk.L.cx = lCx; trk.L.lastSeen = t; checkPunch('L', trk.L, t, lSize, lFist); }
   if (rIdx >= 0) { trk.R.cx = rCx; trk.R.lastSeen = t; checkPunch('R', trk.R, t, rSize, rFist); }
-  if (lIdx >= 0 && rIdx >= 0 && lFist && rFist && Math.abs(lCx - rCx) < .22) gesture.guardT = t;
+  if (lIdx >= 0 && rIdx >= 0) {
+    if (lFist && rFist && Math.abs(lCx - rCx) < .22) gesture.guardT = t;
+    const midX = (lCx + rCx) * .5, sep = Math.abs(rCx - lCx);
+    midHist.push({ t, lCx, rCx, midX, sep });
+    while (midHist.length && t - midHist[0].t > .26) midHist.shift();
+    if (t - lastDodgeDetect > .55 && midHist.length >= 2) {
+      const old = midHist[0], age = t - old.t;
+      if (age >= .06) {
+        const dL = lCx - old.lCx, dR = rCx - old.rCx, dSep = Math.abs(sep - old.sep);
+        const thr = .085;
+        if (dSep < .14 && dL > thr && dR > thr) {
+          lastDodgeDetect = t; gesture.dodgeBannerT = t; gesture.dodgeDir = 'R';
+          tryDodge('R'); midHist.length = 0;
+        } else if (dSep < .14 && dL < -thr && dR < -thr) {
+          lastDodgeDetect = t; gesture.dodgeBannerT = t; gesture.dodgeDir = 'L';
+          tryDodge('L'); midHist.length = 0;
+        }
+      }
+    }
+  } else {
+    midHist.length = 0;
+  }
 
   // Overlay Minimalis: hanya 2 lingkaran tebal (kerangka jari opsional)
   octx.clearRect(0, 0, ov.width, ov.height);
@@ -1326,7 +1396,16 @@ function pollHands(nowMs) {
     if (showSkel) for (let i = 0; i < lm.length; i++) { octx.beginPath(); octx.arc(lm[i].x * ov.width, lm[i].y * ov.height, 2.4, 0, 6.283); octx.fill(); }
   };
   drawSlot(lIdx, lSize, lFist, '#00e5ff'); drawSlot(rIdx, rSize, rFist, '#ff9f1a');
-  $('hst').textContent = `Kiri: ${lIdx < 0 ? '—' : lFist ? '✊' : '🖐'} · Kanan: ${rIdx < 0 ? '—' : rFist ? '✊' : '🖐'}`;
+  const dBanner = (t - gesture.dodgeBannerT < .55) ? (gesture.dodgeDir === 'L' ? ' · ⏪ HINDAR KIRI' : ' · ⏩ HINDAR KANAN') : '';
+  if (dBanner) {
+    octx.save(); octx.scale(-1, 1);
+    octx.font = '900 18px system-ui, sans-serif'; octx.textAlign = 'center';
+    octx.fillStyle = '#34d399'; octx.strokeStyle = '#000'; octx.lineWidth = 4;
+    const lbl = gesture.dodgeDir === 'L' ? '⏪ HINDAR KIRI' : '⏩ HINDAR KANAN';
+    octx.strokeText(lbl, -ov.width / 2, 26); octx.fillText(lbl, -ov.width / 2, 26);
+    octx.restore();
+  }
+  $('hst').textContent = `Kiri: ${lIdx < 0 ? '—' : lFist ? '✊' : '🖐'} · Kanan: ${rIdx < 0 ? '—' : rFist ? '✊' : '🖐'}${dBanner}`;
 }
 
 // ================= UI & Wiring =================
@@ -1416,6 +1495,7 @@ wrapEl.addEventListener('dragleave', () => wrapEl.classList.remove('dragover'));
 wrapEl.addEventListener('drop', e => { e.preventDefault(); wrapEl.classList.remove('dragover'); handleCrowdFile(e.dataTransfer?.files?.[0]); });
 
 const bindHold = (id, fnDown, fnUp) => { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('pressed'); fnDown(); }); const up = () => { el.classList.remove('pressed'); if (fnUp) fnUp(); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up); };
+bindHold('tDL', () => tryDodge('L')); bindHold('tDR', () => tryDodge('R'));
 bindHold('tL', () => tryPunch('L')); bindHold('tR', () => tryPunch('R')); bindHold('tG', () => keys.add(' '), () => keys.delete(' ')); bindHold('tJ', () => triggerStarPunch());
 
 window.addEventListener('keydown', e => {
@@ -1426,6 +1506,8 @@ window.addEventListener('keydown', e => {
   if (G.paused) return;
   if (k === 'a' || k === 'arrowleft') { tryPunch('L'); e.preventDefault(); }
   else if (k === 'd' || k === 'arrowright') { tryPunch('R'); e.preventDefault(); }
+  else if (k === 'q') { tryDodge('L'); e.preventDefault(); }
+  else if (k === 'c') { tryDodge('R'); e.preventDefault(); }
   else if (k === 'w' || k === 'arrowup' || k === 'e') { triggerStarPunch(); e.preventDefault(); }
   else if (k === ' ') { keys.add(' '); e.preventDefault(); }
   else if (k === 'enter' && G.menuShown) { startMatch(); e.preventDefault(); }
