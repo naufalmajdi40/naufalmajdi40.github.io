@@ -88,16 +88,25 @@
         <!-- Bar Bawah: Kontrol Touch/Keyboard Ringkas & Kamera PiP -->
         <div class="flex items-end justify-between gap-3">
             <!-- Tombol Kontrol Sentuh / Petunjuk Keyboard -->
-            <div class="pointer-events-auto flex items-center gap-2">
-                <button id="btn-touch-left" class="bg-slate-900/70 hover:bg-sky-600/80 active:scale-95 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold shadow-lg transition">
-                    ⬅️ Dayung Kiri <span class="hidden sm:inline text-sky-300">(A)</span>
-                </button>
-                <button id="btn-touch-both" class="bg-amber-500/85 hover:bg-amber-400 active:scale-95 text-slate-950 border border-amber-200/60 rounded-2xl px-4 py-3 text-xs sm:text-sm font-black shadow-lg transition">
-                    ⚡ TURBO <span class="hidden sm:inline">(Space)</span>
-                </button>
-                <button id="btn-touch-right" class="bg-slate-900/70 hover:bg-sky-600/80 active:scale-95 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold shadow-lg transition">
-                    Dayung Kanan ➡️ <span class="hidden sm:inline text-sky-300">(D)</span>
-                </button>
+            <div class="pointer-events-auto flex flex-col gap-1.5">
+                <div class="flex items-center gap-2">
+                    <button id="btn-touch-left" class="bg-slate-900/70 hover:bg-sky-600/80 active:scale-95 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold shadow-lg transition">
+                        ⬅️ Dayung Kiri <span class="hidden sm:inline text-sky-300">(A)</span>
+                    </button>
+                    <button id="btn-touch-both" class="bg-amber-500/85 hover:bg-amber-400 active:scale-95 text-slate-950 border border-amber-200/60 rounded-2xl px-4 py-3 text-xs sm:text-sm font-black shadow-lg transition">
+                        ⚡ TURBO <span class="hidden sm:inline">(Space)</span>
+                    </button>
+                    <button id="btn-touch-right" class="bg-slate-900/70 hover:bg-sky-600/80 active:scale-95 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold shadow-lg transition">
+                        Dayung Kanan ➡️ <span class="hidden sm:inline text-sky-300">(D)</span>
+                    </button>
+                </div>
+                <div class="hidden sm:flex items-center gap-2 bg-slate-950/65 border border-white/15 rounded-xl px-3 py-1.5 text-[11px] text-sky-100">
+                    <span class="font-bold text-amber-300">Ritme:</span>
+                    <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="hud-rhythm-bar" class="h-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-400 transition-all duration-150" style="width: 0%;"></div>
+                    </div>
+                    <span id="hud-rhythm-label" class="font-mono text-[10px] text-emerald-300">0%</span>
+                </div>
             </div>
 
             <!-- Status Kamera & Container PiP -->
@@ -111,18 +120,23 @@
     </div>
 
     <!-- Mini PiP Kamera (selalu di pojok kanan bawah saat aktif, di atas HUD) -->
-    <div id="pip-container" class="hidden fixed bottom-16 right-3 sm:right-5 w-36 sm:w-48 aspect-video rounded-2xl overflow-hidden border-2 border-sky-400/80 shadow-2xl bg-slate-950 z-20">
+    <div id="pip-container" class="hidden fixed bottom-20 right-3 sm:right-5 w-44 sm:w-60 aspect-video rounded-2xl overflow-hidden border-2 border-sky-400/80 shadow-2xl bg-slate-950 z-20">
         <video id="webcam-video" autoplay playsinline muted class="w-full h-full object-cover mirrored"></video>
         <canvas id="webcam-overlay" class="absolute inset-0 w-full h-full mirrored pointer-events-none"></canvas>
-        <div id="pip-left-badge" class="hidden absolute top-1.5 left-1.5 bg-cyan-500/90 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded">KIRI</div>
-        <div id="pip-right-badge" class="hidden absolute top-1.5 right-1.5 bg-amber-400/90 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded">KANAN</div>
+        <div id="pip-left-badge" class="hidden absolute top-1.5 left-1.5 bg-cyan-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded shadow">KIRI → KANAN</div>
+        <div id="pip-right-badge" class="hidden absolute top-1.5 right-1.5 bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded shadow">KANAN → KIRI</div>
+        <div class="absolute bottom-0 inset-x-0 bg-slate-950/75 px-2 py-1 flex items-center justify-between text-[9px] font-semibold">
+            <span class="text-cyan-300">KIRI</span>
+            <span id="pip-cadence-text" class="text-amber-300 font-mono">RITME 0%</span>
+            <span class="text-amber-300">KANAN</span>
+        </div>
     </div>
 
     <!-- Layar Awal (Start Screen) -->
     <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-gradient-to-b from-sky-900/60 via-sky-950/50 to-slate-950/80 backdrop-blur-[2px]">
         <div class="w-full max-w-lg bg-slate-900/85 backdrop-blur-xl border border-white/20 rounded-3xl p-6 sm:p-8 shadow-2xl text-center">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold uppercase tracking-wider mb-3">
-                🛶 Prototype 3D • Three.js + MediaPipe
+                🛶 Prototype 3D • Wii Sports Resort Style
             </div>
             <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-2">
                 Balap Kano <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-amber-300">3D</span>
@@ -134,15 +148,15 @@
             <!-- Instruksi Ringkas -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left mb-6">
                 <div class="bg-slate-800/80 border border-white/10 rounded-2xl p-3.5">
-                    <div class="text-xs font-bold text-cyan-300 mb-1">📷 Kontrol Kamera (Geser Tangan)</div>
+                    <div class="text-xs font-bold text-cyan-300 mb-1">📷 Kontrol Kamera (2 Tangan)</div>
                     <p class="text-xs text-slate-300 leading-relaxed">
-                        Geser tangan ke <b>kanan</b> untuk dayung kanan, atau geser ke <b>kiri</b> untuk dayung kiri.
+                        <b>Tangan kiri</b> sapu ke belakang = dorong &amp; <b>belok kanan</b>. <b>Tangan kanan</b> sapu ke belakang = dorong &amp; <b>belok kiri</b>. Tahan di sisi untuk <i>lean</i> halus, atau <b>kedua tangan</b> bersamaan = <b>Turbo</b>!
                     </p>
                 </div>
                 <div class="bg-slate-800/80 border border-white/10 rounded-2xl p-3.5">
                     <div class="text-xs font-bold text-amber-300 mb-1">⌨️ Kontrol Keyboard</div>
                     <p class="text-xs text-slate-300 leading-relaxed">
-                        Tekan <b>A / ←</b> untuk dayung kiri, <b>D / →</b> untuk dayung kanan, atau <b>Space</b> untuk kayuh bersamaan (Turbo).
+                        Tekan <b>A / ←</b> untuk dayung kiri (belok kanan), <b>D / →</b> untuk dayung kanan (belok kiri), atau <b>Space</b> untuk kayuh bersamaan (Turbo).
                     </p>
                 </div>
             </div>
@@ -196,9 +210,11 @@
         const RACE_DISTANCE = 250;         // Jarak finish dalam meter (unit Z negatif)
         const RIVER_HALF_WIDTH = 14;       // Setengah lebar sungai (pembatas lintasan)
         const STROKE_COOLDOWN_MS = 280;    // Cooldown antar kayuhan agar tidak dobel
-        const STROKE_DX_THRESHOLD = 0.032; // Ambang batas kecepatan geser horizontal setelah smoothing
-        const HAND_SMOOTHING = 0.35;       // Faktor EMA (Exponential Moving Average)
-        const DEADZONE_DX = 0.008;         // Abaikan getaran mikro di bawah nilai ini
+        const STROKE_DX_THRESHOLD = 0.024; // Ambang batas sapuan horizontal per tangan
+        const STROKE_DY_THRESHOLD = 0.022; // Ambang batas tarikan ke bawah/belakang
+        const HAND_SMOOTHING = 0.38;       // Faktor EMA (Exponential Moving Average)
+        const DEADZONE_MOVE = 0.006;         // Abaikan getaran mikro di bawah nilai ini
+        const LEAN_STEER_STRENGTH = 0.42;  // Kemudi halus saat menahan tangan di kiri/kanan
 
         // Garis tengah sungai berkelok (lurus di area start, lalu berbelok)
         function riverX(z) {
@@ -251,8 +267,11 @@
         let handLandmarker = null;
         let isCameraActive = false;
         let lastVideoTime = -1;
-        let smoothHandX = null;
-        let prevHandX = null;
+        const handTrackers = {
+            left: { smoothX: null, smoothY: null, prevX: null, prevY: null, arc: [], lastStrokeAt: 0, lean: 0 },
+            right: { smoothX: null, smoothY: null, prevX: null, prevY: null, arc: [], lastStrokeAt: 0, lean: 0 }
+        };
+        const rhythmState = { lastSide: null, lastStrokeMs: 0, meter: 0 };
         const lastStrokeTime = { left: 0, right: 0 };
         const strokeBuffer = { left: 0, right: 0 };
 
@@ -819,8 +838,9 @@
 
             const now = performance.now();
             if (side === 'both') {
-                player.speed = Math.min(player.speed + 5.8, 17.5);
+                player.speed = Math.min(player.speed + 6.2, 18.0);
                 player.swing = 1.0;
+                rhythmState.meter = Math.min(100, rhythmState.meter + 15);
                 spawnSplash(player.x - 1.1, player.z, 7);
                 spawnSplash(player.x + 1.1, player.z, 7);
                 playSplashSound(true);
@@ -832,28 +852,39 @@
             lastStrokeTime[side] = now;
             strokeBuffer[side] = now;
 
-            // Cek jika kedua tangan mengayuh hampir bersamaan (< 180ms) -> Bonus Turbo!
-            if (Math.abs(strokeBuffer.left - strokeBuffer.right) < 180 && strokeBuffer.left > 0 && strokeBuffer.right > 0) {
+            // Cek jika kedua tangan mengayuh hampir bersamaan (< 210ms) -> Bonus Turbo!
+            if (Math.abs(strokeBuffer.left - strokeBuffer.right) < 210 && strokeBuffer.left > 0 && strokeBuffer.right > 0) {
                 strokeBuffer.left = 0;
                 strokeBuffer.right = 0;
                 triggerStroke('both');
                 return;
             }
 
-            // Dorongan normal + sedikit belok
-            player.speed = Math.min(player.speed + 3.4, 14.5);
+            // Ritme bergantian (kiri-kanan-kiri) membangun momentum & kecepatan ekstra
+            let rhythmBonus = 0;
+            if (rhythmState.lastSide && rhythmState.lastSide !== side && (now - rhythmState.lastStrokeMs) < 1150) {
+                rhythmState.meter = Math.min(100, rhythmState.meter + 26);
+                rhythmBonus = (rhythmState.meter / 100) * 1.65;
+            } else {
+                rhythmState.meter = Math.max(12, rhythmState.meter - 10);
+            }
+            rhythmState.lastSide = side;
+            rhythmState.lastStrokeMs = now;
+
+            // Dorongan normal + ritme + belok khas kano (dayung kiri -> belok kanan, dayung kanan -> belok kiri)
+            player.speed = Math.min(player.speed + 3.3 + rhythmBonus, 16.2);
             if (side === 'left') {
-                player.angVel -= 0.72; // Belok kanan
+                player.angVel -= 0.78; // Dayung kiri mendorong haluan ke KANAN
                 player.paddleTargetSide = -1;
                 player.swing = 1.0;
                 spawnSplash(player.x - 1.1, player.z, 6);
-                showStrokeIndicator('⬅️ KAYUH KIRI', 'bg-cyan-400 text-slate-950 border-white');
+                showStrokeIndicator(rhythmBonus > 0.6 ? '🌊 RITME KIRI → KANAN' : '⬅️ DAYUNG KIRI (→)', 'bg-cyan-400 text-slate-950 border-white');
             } else {
-                player.angVel += 0.72; // Belok kiri
+                player.angVel += 0.78; // Dayung kanan mendorong haluan ke KIRI
                 player.paddleTargetSide = 1;
                 player.swing = 1.0;
                 spawnSplash(player.x + 1.1, player.z, 6);
-                showStrokeIndicator('KAYUH KANAN ➡️', 'bg-sky-400 text-slate-950 border-white');
+                showStrokeIndicator(rhythmBonus > 0.6 ? '🌊 RITME KANAN → KIRI' : 'DAYUNG KANAN (←) ➡️', 'bg-sky-400 text-slate-950 border-white');
             }
             playSplashSound(false);
         }
@@ -921,7 +952,7 @@
                             delegate: "GPU"
                         },
                         runningMode: "VIDEO",
-                        numHands: 1
+                        numHands: 2
                     });
                 }
 
@@ -930,7 +961,7 @@
                 camDot.classList.replace('bg-rose-500', 'bg-emerald-400');
                 camHudLabel.textContent = 'Kamera Aktif';
                 btnCamStartText.textContent = 'Kamera Aktif ✅';
-                setCamStatus('Kamera siap! Geser tangan ke kanan untuk dayung kanan, atau ke kiri untuk dayung kiri.', 'ok');
+                setCamStatus('Kamera 2-tangan siap! Sapu tangan kiri ke belakang untuk belok kanan, tangan kanan untuk belok kiri.', 'ok');
             } catch (err) {
                 btnCamStartText.textContent = 'Aktifkan Kamera';
                 camHudLabel.textContent = 'Aktifkan Kamera';
@@ -942,8 +973,31 @@
             }
         }
 
-        document.getElementById('btn-cam-start').addEventListener('click', enableCamera);
-        document.getElementById('btn-cam-hud').addEventListener('click', enableCamera);
+        function drawHandSkeleton(landmarks, color, isSmoothed) {
+            const connections = [
+                [0, 1], [1, 2], [2, 3], [3, 4],
+                [0, 5], [5, 6], [6, 7], [7, 8],
+                [5, 9], [9, 10], [10, 11], [11, 12],
+                [9, 13], [13, 14], [14, 15], [15, 16],
+                [13, 17], [17, 18], [18, 19], [19, 20],
+                [0, 17]
+            ];
+            overlayCtx.strokeStyle = color;
+            overlayCtx.lineWidth = isSmoothed ? 2.2 : 1.5;
+            for (const [a, b] of connections) {
+                const pa = landmarks[a], pb = landmarks[b];
+                overlayCtx.beginPath();
+                overlayCtx.moveTo(pa.x * overlayCanvas.width, pa.y * overlayCanvas.height);
+                overlayCtx.lineTo(pb.x * overlayCanvas.width, pb.y * overlayCanvas.height);
+                overlayCtx.stroke();
+            }
+            overlayCtx.fillStyle = '#ffffff';
+            for (const pt of landmarks) {
+                overlayCtx.beginPath();
+                overlayCtx.arc(pt.x * overlayCanvas.width, pt.y * overlayCanvas.height, 2.2, 0, Math.PI * 2);
+                overlayCtx.fill();
+            }
+        }
 
         function processHandTracking() {
             if (!isCameraActive || !handLandmarker || videoEl.readyState < 2) return;
@@ -955,58 +1009,118 @@
             overlayCanvas.height = videoEl.videoHeight;
             overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
+            // Zona kiri & kanan di overlay PiP
+            const midX = overlayCanvas.width * 0.5;
+            overlayCtx.fillStyle = 'rgba(34, 211, 238, 0.08)';
+            overlayCtx.fillRect(0, 0, midX, overlayCanvas.height);
+            overlayCtx.fillStyle = 'rgba(251, 191, 36, 0.08)';
+            overlayCtx.fillRect(midX, 0, midX, overlayCanvas.height);
+            overlayCtx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            overlayCtx.setLineDash([4, 4]);
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(midX, 0);
+            overlayCtx.lineTo(midX, overlayCanvas.height);
+            overlayCtx.stroke();
+            overlayCtx.setLineDash([]);
+
             const results = handLandmarker.detectForVideo(videoEl, nowMs);
+            const activeSides = { left: false, right: false };
 
             if (results.landmarks && results.landmarks.length > 0) {
-                const landmarks = results.landmarks[0]; // 1 tangan
-                const rawX = landmarks[0].x;
+                // Petakan setiap tangan ke sisi layar pengguna setelah kompensasi mirror (x > 0.5 = kiri)
+                const entries = results.landmarks.map((landmarks, idx) => {
+                    const wrist = landmarks[0];
+                    const handedness = results.handednesses?.[idx]?.[0]?.categoryName;
+                    let side = wrist.x > 0.5 ? 'left' : 'right';
+                    if (handedness === 'Left' || handedness === 'Right') {
+                        // Di tampilan mirror, label MediaPipe 'Left' sering sesuai sisi kanan pengguna,
+                        // jadi utamakan zona layar jika 2 tangan berseberangan.
+                        side = wrist.x > 0.5 ? 'left' : 'right';
+                    }
+                    return { landmarks, side, wrist };
+                });
 
-                // Exponential Moving Average (EMA) untuk menghaluskan koordinat X
-                if (smoothHandX === null) {
-                    smoothHandX = rawX;
-                    prevHandX = rawX;
-                } else {
-                    smoothHandX = smoothHandX + (rawX - smoothHandX) * HAND_SMOOTHING;
-                }
+                entries.forEach(({ landmarks, side, wrist }) => {
+                    activeSides[side] = true;
+                    const tr = handTrackers[side];
+                    const rawX = wrist.x;
+                    const rawY = wrist.y;
 
-                if (prevHandX !== null) {
-                    const dx = smoothHandX - prevHandX;
+                    if (tr.smoothX === null) {
+                        tr.smoothX = rawX;
+                        tr.smoothY = rawY;
+                        tr.prevX = rawX;
+                        tr.prevY = rawY;
+                    } else {
+                        tr.smoothX += (rawX - tr.smoothX) * HAND_SMOOTHING;
+                        tr.smoothY += (rawY - tr.smoothY) * HAND_SMOOTHING;
+                    }
 
-                    // Abaikan getaran kecil (deadzone)
-                    if (Math.abs(dx) > DEADZONE_DX) {
-                        // Karena video di-mirror (CSS scaleX(-1)):
-                        // Tangan bergerak ke KANAN layar -> wrist.x mengecil (dx < 0)
-                        // Tangan bergerak ke KIRI layar  -> wrist.x membesar (dx > 0)
-                        if (dx < -STROKE_DX_THRESHOLD) {
-                            triggerStroke('right');
-                            pipRightBadge.classList.remove('hidden');
-                            setTimeout(() => pipRightBadge.classList.add('hidden'), 260);
-                        } else if (dx > STROKE_DX_THRESHOLD) {
-                            triggerStroke('left');
-                            pipLeftBadge.classList.remove('hidden');
-                            setTimeout(() => pipLeftBadge.classList.add('hidden'), 260);
+                    const dx = tr.smoothX - tr.prevX;
+                    const dy = tr.smoothY - tr.prevY;
+                    const absDx = Math.abs(dx);
+                    const absDy = Math.abs(dy);
+
+                    // Simpan jejak busur kayuhan (paddle sweep arc)
+                    tr.arc.push({ x: tr.smoothX, y: tr.smoothY, t: nowMs });
+                    tr.arc = tr.arc.filter(p => nowMs - p.t < 420);
+
+                    // Lean/steer halus saat tangan ditahan di sisi luar zona
+                    const edgeOffset = side === 'left' ? Math.max(0, tr.smoothX - 0.62) : Math.max(0, 0.38 - tr.smoothX);
+                    tr.lean = Math.min(1, edgeOffset * 3.2);
+
+                    if (absDx > DEADZONE_MOVE || absDy > DEADZONE_MOVE) {
+                        // Sapuan ke belakang (horizontal menjauhi tengah + tarikan ke bawah)
+                        const backSweep = side === 'left' ? (dx > STROKE_DX_THRESHOLD) : (dx < -STROKE_DX_THRESHOLD);
+                        const pullDown = dy > STROKE_DY_THRESHOLD;
+                        const strongSweep = absDx > STROKE_DX_THRESHOLD * 1.45;
+
+                        if ((backSweep && (pullDown || absDx > absDy * 0.7)) || (pullDown && strongSweep)) {
+                            tr.lastStrokeAt = nowMs;
+                            triggerStroke(side);
+                            const badge = side === 'left' ? pipLeftBadge : pipRightBadge;
+                            badge.classList.remove('hidden');
+                            setTimeout(() => badge.classList.add('hidden'), 280);
                         }
                     }
-                }
-                prevHandX = smoothHandX;
 
-                // Visualisasi titik landmark tangan di PiP
-                overlayCtx.fillStyle = '#38bdf8';
-                for (const pt of landmarks) {
+                    tr.prevX = tr.smoothX;
+                    tr.prevY = tr.smoothY;
+
+                    const color = side === 'left' ? '#22d3ee' : '#fbbf24';
+                    drawHandSkeleton(landmarks, color, true);
+
+                    // Gambar busur kayuhan
+                    if (tr.arc.length > 1) {
+                        overlayCtx.strokeStyle = color;
+                        overlayCtx.lineWidth = 3;
+                        overlayCtx.beginPath();
+                        tr.arc.forEach((pt, i) => {
+                            const px = pt.x * overlayCanvas.width;
+                            const py = pt.y * overlayCanvas.height;
+                            if (i === 0) overlayCtx.moveTo(px, py);
+                            else overlayCtx.lineTo(px, py);
+                        });
+                        overlayCtx.stroke();
+                    }
+
+                    // Anchor dot hasil smoothing
+                    overlayCtx.fillStyle = '#facc15';
                     overlayCtx.beginPath();
-                    overlayCtx.arc(pt.x * overlayCanvas.width, pt.y * overlayCanvas.height, 3, 0, Math.PI * 2);
+                    overlayCtx.arc(tr.smoothX * overlayCanvas.width, tr.smoothY * overlayCanvas.height, 5.5, 0, Math.PI * 2);
                     overlayCtx.fill();
-                }
-
-                // Penanda titik posisi hasil smoothing berwarna kuning (#facc15)
-                overlayCtx.fillStyle = '#facc15';
-                overlayCtx.beginPath();
-                overlayCtx.arc(smoothHandX * overlayCanvas.width, landmarks[0].y * overlayCanvas.height, 5, 0, Math.PI * 2);
-                overlayCtx.fill();
-            } else {
-                smoothHandX = null;
-                prevHandX = null;
+                });
             }
+
+            // Reset tracker untuk tangan yang tidak terdeteksi
+            (['left', 'right']).forEach(side => {
+                if (!activeSides[side]) {
+                    handTrackers[side].smoothX = null;
+                    handTrackers[side].smoothY = null;
+                    handTrackers[side].prevX = null;
+                    handTrackers[side].lean = 0;
+                }
+            });
         }
 
         // ============================================================
@@ -1110,10 +1224,10 @@
 
             if (gameState === 'racing') {
                 raceElapsedTime = (now - raceStartTime) / 1000;
-
-                // Fisika pemain (drag air & inersia belok)
+                // Fisika pemain (drag air, inersia belok, & lean steering halus)
                 player.speed *= Math.pow(0.55, dt);
-                player.angVel *= Math.pow(0.15, dt);
+                const leanSteer = (handTrackers.left.lean - handTrackers.right.lean) * LEAN_STEER_STRENGTH;
+                player.angVel = (player.angVel + leanSteer * dt) * Math.pow(0.15, dt);
                 player.angle += player.angVel * dt;
                 // Sedikit pelurusan otomatis ke arah lintasan agar nyaman
                 const guide = riverAngle(player.z) * 0.5;
@@ -1162,6 +1276,16 @@
                 if (player.z <= -RACE_DISTANCE) {
                     finishRace();
                 }
+
+                // Peluruhan meter ritme bergantian
+                rhythmState.meter = Math.max(0, rhythmState.meter - dt * 14);
+                const rhythmPct = Math.round(rhythmState.meter);
+                const rhythmBar = document.getElementById('hud-rhythm-bar');
+                const rhythmLabel = document.getElementById('hud-rhythm-label');
+                const pipCadence = document.getElementById('pip-cadence-text');
+                if (rhythmBar) rhythmBar.style.width = `${rhythmPct}%`;
+                if (rhythmLabel) rhythmLabel.textContent = `${rhythmPct}%`;
+                if (pipCadence) pipCadence.textContent = `RITME ${rhythmPct}%`;
 
                 // Update HUD
                 const remaining = Math.max(0, RACE_DISTANCE + player.z);
