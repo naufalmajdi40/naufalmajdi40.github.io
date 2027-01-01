@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tinju Kamera</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0b10; color: #e8e8ee; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding-bottom: 24px; }
+  #wrap { width: min(960px, 100vw); position: relative; }
+  canvas#game { width: 100%; display: block; background: #000; aspect-ratio: 16/9; }
+  #menu { position: absolute; inset: 0; background: rgba(0,0,0,.78); display: flex; align-items: center; justify-content: center; padding: 12px; }
+  #menu.hidden { display: none; }
+  .card { max-width: 520px; text-align: center; }
+  .card h1 { margin: 0 0 8px; font: 900 40px Impact, "Arial Black", sans-serif; letter-spacing: 1px; color: #ffcf3a; text-shadow: 0 3px 0 #7a1d1d; }
+  .card p { margin: 6px 0; color: #cfcfda; line-height: 1.45; font-size: 15px; }
+  .card ul { text-align: left; margin: 10px auto; padding-left: 20px; color: #cfcfda; font-size: 14px; line-height: 1.5; }
+  .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  button { font: 700 16px system-ui, sans-serif; padding: 12px 20px; border-radius: 10px; border: 0; cursor: pointer; background: #e8362f; color: #fff; }
+  button:hover { filter: brightness(1.1); }
+  button.ghost { background: #2a2a36; color: #ddd; }
+  button:disabled { opacity: .5; cursor: wait; }
+  #mErr { color: #ff8a80; min-height: 1.2em; font-size: 14px; }
+  #panel { width: min(960px, 100vw); display: flex; gap: 16px; padding: 14px 12px 0; flex-wrap: wrap; }
+  #camBox { position: relative; width: 240px; height: 180px; background: #15151d; border-radius: 10px; overflow: hidden; flex: none; border: 1px solid #2c2c3a; }
+  #camBox video, #camBox canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #camPh { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #777; font-size: 13px; text-align: center; padding: 10px; }
+  #side { flex: 1; min-width: 260px; }
+  #hst { font: 600 18px system-ui, sans-serif; margin-bottom: 10px; }
+  label { font-size: 14px; color: #bbb; display: flex; align-items: center; gap: 10px; }
+  input[type=range] { accent-color: #e8362f; width: 160px; }
+  .tips { margin: 10px 0 0; padding-left: 18px; color: #a8a8b8; font-size: 13px; line-height: 1.55; }
+</style>
+</head>
+<body>
+
+<div id="wrap">
+  <canvas id="game"></canvas>
+  <div id="menu">
+    <div class="card">
+      <h1 id="mTitle">🥊 TINJU KAMERA</h1>
+      <p id="mText">Kendalikan petinju dengan kedua tangan di depan webcam.</p>
+      <ul id="mList">
+        <li><b>Genggam</b> kedua tangan (✊) di depan dada.</li>
+        <li><b>Dorong kepalan kiri</b> ke arah kamera = pukulan kiri. <b>Kepalan kanan</b> = pukulan kanan.</li>
+        <li><b>Guard:</b> rapatkan kedua kepalan di depan wajah.</li>
+        <li>Pukul saat lawan bersiap (<span style="color:#ff6b6b">tanda ! merah</span>) = <b>COUNTER</b> + bintang. Kombo kiri-kanan saat punya bintang = <b>STAR PUNCH</b>.</li>
+        <li>Keyboard: <b>A / ←</b> kiri, <b>D / →</b> kanan, <b>Spasi</b> guard.</li>
+      </ul>
+      <div class="btns">
+        <button id="btnCam">📷 Mulai dengan kamera</button>
+        <button id="btnKey" class="ghost">⌨️ Mulai dengan keyboard</button>
+      </div>
+      <p id="mErr"></p>
+    </div>
+  </div>
+</div>
+
+<div id="panel">
+  <div id="camBox">
+    <video id="cam" playsinline muted></video>
+    <canvas id="camOv"></canvas>
+    <div id="camPh">Kamera belum aktif</div>
+  </div>
+  <div id="side">
+    <div id="hst">Kiri: — · Kanan: —</div>
+    <label>Sensitivitas pukulan <input type="range" id="sens" min="1" max="10" value="5"> <span id="sensV">5</span></label>
+    <ul class="tips">
+      <li>Duduk/berdiri ±1 meter dari kamera, kedua tangan dan bahu terlihat, cahaya cukup terang.</li>
+      <li>Kalau pukulan sulit terdeteksi, naikkan sensitivitas. Kalau sering "pukul sendiri", turunkan.</li>
+      <li>Titik warna: <span style="color:#00e5ff">biru muda = tangan kiri</span>, <span style="color:#ff9f1a">oranye = tangan kanan</span>. Lingkaran tebal = kepalan terdeteksi.</li>
+    </ul>
+  </div>
+</div>
+
+<script type="module">
+// ================= Util =================
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+const W = 960, H = 540;
+const cv = $('game'); cv.width = W; cv.height = H;
+const ctx = cv.getContext('2d');
+
+// ================= Audio =================
+let actx = null;
+function audio() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } return actx; }
+function tone(freq, dur, type = 'sine', vol = .2, slide = 0) {
+  const a = audio(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = freq;
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), a.currentTime + dur);
+  g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + dur);
+  o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + dur);
+}
+function noise(dur, vol = .2) {
+  const a = audio(); if (!a) return;
+  const n = Math.floor(a.sampleRate * dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = a.createBufferSource(), g = a.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g).connect(a.destination); s.start();
+}
+const sfx = {
+  whoosh: () => noise(.12, .07),
+  hit: () => { tone(130, .15, 'square', .22, -80); noise(.1, .2); },
+  block: () => tone(220, .08, 'triangle', .2),
+  hurt: () => { tone(95, .3, 'sawtooth', .28, -50); noise(.15, .3); },
+  bell: () => { tone(880, .9, 'sine', .22); tone(1320, .6, 'sine', .1); },
+  star: () => tone(1000, .15, 'square', .1, 500),
+  ko: () => tone(320, .9, 'sawtooth', .22, -260)
+};
+
+// ================= State =================
+const G = { state: 'menu', round: 1, timeLeft: 60, stateT: 0, clock: 0, shake: 0, hurtFlash: 0, result: null, endText: '', bell: false, menuShown: true };
+const P = { hp: 100, hearts: 8, stars: 0, guard: false, stagger: 0, heartT: 0, punch: { L: null, R: null }, lastHit: { side: null, t: -9 }, guardSeen: -9 };
+const O = { hp: 100, state: 'idle', t: 0, side: 'L', windDur: .85, idleDur: 1.2, guardDur: 1.2, stunDur: 1, combo: 0, impact: false, hitT: 0, hitSide: 1 };
+const FX = [];
+const CFG = { thresh: 1.25 };
+const keys = new Set();
+
+function fxText(text, x, y, color = '#fff', size = 34) { FX.push({ k: 't', text, x, y, t: 0, life: .95, color, size }); }
+function fxBurst(x, y, color = '#fff6c8', big = 1) { FX.push({ k: 'b', x, y, t: 0, life: .3, color, big }); }
+
+// ================= Game logic =================
+function startMatch() {
+  audio()?.resume?.();
+  P.hp = 100; O.hp = 100; P.stars = 0; G.round = 1; G.result = null;
+  startRound();
+  $('menu').classList.add('hidden');
+  G.menuShown = false;
+}
+function startRound() {
+  G.timeLeft = 60; G.state = 'intro'; G.stateT = 0; G.bell = false;
+  if (G.round > 1) { P.hp = Math.min(100, P.hp + 25); O.hp = Math.min(100, O.hp + 15); }
+  P.hearts = 8; P.stagger = 0; P.punch = { L: null, R: null }; P.heartT = 0;
+  O.state = 'idle'; O.t = 0; O.idleDur = 1.3; O.combo = 0; O.hitT = 0;
+}
+function endRound() {
+  if (G.round >= 3) {
+    if (P.hp > O.hp) finish('win', 'MENANG ANGKA');
+    else if (P.hp < O.hp) finish('lose', 'KALAH ANGKA');
+    else finish('draw', 'SERI');
+  } else { G.state = 'roundEnd'; G.stateT = 0; sfx.bell(); }
+}
+function finish(result, text) {
+  G.state = 'over'; G.result = result; G.endText = text; G.stateT = 0; G.menuShown = false;
+  if (result === 'win' && O.hp <= 0) { O.state = 'ko'; O.t = 0; }
+  sfx.ko();
+}
+function showMenu() {
+  G.menuShown = true;
+  const r = G.result;
+  $('mTitle').textContent = r === 'win' ? '🏆 KAMU MENANG!' : r === 'lose' ? '💀 KAMU KALAH' : '🤝 SERI';
+  $('mText').textContent = G.endText + ' — mau coba lagi?';
+  $('mList').style.display = 'none';
+  $('btnCam').textContent = camOn ? '🔁 Main lagi' : '📷 Mulai dengan kamera';
+  $('menu').classList.remove('hidden');
+}
+
+function tryPunch(side) {
+  if (G.state !== 'fight' || P.stagger > 0 || P.punch[side]) return;
+  P.punch[side] = { t: 0, resolved: false };
+  sfx.whoosh();
+}
+function gainStar() { P.stars = Math.min(3, P.stars + 1); sfx.star(); fxText('★', 300, 120, '#ffd24a', 40); }
+function setStun(d) { O.state = 'stunned'; O.t = 0; O.stunDur = d; }
+
+function resolvePunch(side) {
+  const now = G.clock;
+  const x = side === 'L' ? 455 : 505, y = 150 + rand(-10, 20);
+  const star = P.stars > 0 && P.lastHit.side && P.lastHit.side !== side && now - P.lastHit.t < .45;
+  P.lastHit = { side, t: now };
+  if (O.state === 'ko') return;
+  if (O.state === 'guard' && !star) {
+    sfx.block(); fxBurst(x, y, '#9cc8ff', .6); fxText('BLOK', x, y - 40, '#9cc8ff', 26);
+    P.hearts = Math.max(0, P.hearts - 1); return;
+  }
+  let dmg = 4, label = '';
+  const st = O.state;
+  if (st === 'windup') { dmg = 9; label = 'COUNTER!'; gainStar(); setStun(1.2); }
+  else if (st === 'recover' || st === 'stunned') dmg = 7;
+  else if (st === 'attack') dmg = 6;
+  if (star) { dmg = 10 + P.stars * 10; label = 'STAR PUNCH!'; P.stars = 0; setStun(2.2); G.shake = .4; }
+  if (P.hearts <= 0) dmg *= .5;
+  O.hp = Math.max(0, O.hp - dmg);
+  O.hitT = .25; O.hitSide = side === 'L' ? 1 : -1;
+  sfx.hit(); fxBurst(x, y, star ? '#ffd24a' : '#fff6c8', star ? 1.7 : 1);
+  if (label) fxText(label, 480, 70, star ? '#ffd24a' : '#ff7b5c', 40);
+  if (O.hp <= 0) finish('win', 'K.O.!');
+}
+
+function startWindup(side, dur) { O.state = 'windup'; O.t = 0; O.side = side; O.windDur = dur; }
+function toIdle() { O.state = 'idle'; O.t = 0; O.idleDur = rand(.7, 1.6) * (1 - .12 * (G.round - 1)); }
+function chooseAction() {
+  const r = Math.random();
+  const wind = [.85, .72, .6][G.round - 1];
+  if (r < .66) {
+    startWindup(Math.random() < .5 ? 'L' : 'R', wind);
+    O.combo = G.round >= 2 && Math.random() < .3 * (G.round - 1) ? 1 : 0;
+  } else { O.state = 'guard'; O.t = 0; O.guardDur = rand(1, 1.8); }
+}
+function hurtPlayer(d) { P.hp = Math.max(0, P.hp - d); if (P.hp <= 0) finish('lose', 'K.O.!'); }
+function opponentImpact() {
+  const guarded = P.guard || (G.clock - P.guardSeen < .18);
+  P.hearts = Math.max(0, P.hearts - 1);
+  if (guarded) {
+    sfx.block(); fxText('BLOK', 480, 420, '#9cc8ff', 30);
+    hurtPlayer(P.hearts <= 0 ? 4 : 1);
+  } else {
+    sfx.hurt(); G.shake = .35; G.hurtFlash = .3; P.stagger = .35;
+    fxText('AUH!', 480, 400, '#ff6b6b', 36);
+    hurtPlayer(12 + (G.round - 1) * 2);
+  }
+}
+function updateOpp(dt) {
+  O.t += dt; if (O.hitT > 0) O.hitT -= dt;
+  switch (O.state) {
+    case 'idle': if (O.t >= O.idleDur) chooseAction(); break;
+    case 'windup': if (O.t >= O.windDur) { O.state = 'attack'; O.t = 0; O.impact = false; } break;
+    case 'attack':
+      if (!O.impact && O.t >= .1) { O.impact = true; opponentImpact(); }
+      if (O.t >= .22) { O.state = 'recover'; O.t = 0; } break;
+    case 'recover':
+      if (O.t >= .75) {
+        if (O.combo > 0) { O.combo--; startWindup(O.side === 'L' ? 'R' : 'L', .55); } else toIdle();
+      } break;
+    case 'guard': if (O.t >= O.guardDur) toIdle(); break;
+    case 'stunned': if (O.t >= O.stunDur) toIdle(); break;
+  }
+}
+
+function update(dt) {
+  G.shake = Math.max(0, G.shake - dt); G.hurtFlash = Math.max(0, G.hurtFlash - dt);
+  for (let i = FX.length - 1; i >= 0; i--) { FX[i].t += dt; if (FX[i].t > FX[i].life) FX.splice(i, 1); }
+  const kbGuard = keys.has(' ');
+  const gGuard = G.clock - gesture.guardT < .2;
+  P.guard = kbGuard || gGuard;
+  if (P.guard) P.guardSeen = G.clock;
+  if (G.state === 'menu') return;
+  G.stateT += dt;
+  if (G.state === 'intro') {
+    if (!G.bell && G.stateT > .1) { G.bell = true; sfx.bell(); }
+    if (G.stateT >= 2.3) { G.state = 'fight'; G.stateT = 0; }
+    return;
+  }
+  if (G.state === 'roundEnd') {
+    if (G.stateT >= 2.6) { G.round++; startRound(); }
+    return;
+  }
+  if (G.state === 'over') {
+    if (O.state === 'ko') O.t += dt;
+    if (G.stateT > 3 && !G.menuShown) showMenu();
+    return;
+  }
+  // fight
+  G.timeLeft -= dt;
+  if (P.stagger > 0) P.stagger -= dt;
+  P.heartT += dt; if (P.heartT > 3) { P.heartT = 0; P.hearts = Math.min(8, P.hearts + 1); }
+  for (const s of ['L', 'R']) {
+    const p = P.punch[s]; if (!p) continue;
+    p.t += dt;
+    if (!p.resolved && p.t >= .09) { p.resolved = true; resolvePunch(s); }
+    if (p.t >= .32) P.punch[s] = null;
+  }
+  if (G.state === 'fight') updateOpp(dt);
+  if (G.state === 'fight' && G.timeLeft <= 0) { G.timeLeft = 0; endRound(); }
+}
+
+// ================= Input: keyboard =================
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === 'a' || k === 'arrowleft') { tryPunch('L'); e.preventDefault(); }
+  else if (k === 'd' || k === 'arrowright') { tryPunch('R'); e.preventDefault(); }
+  else if (k === ' ') { keys.add(' '); e.preventDefault(); }
+});
+window.addEventListener('keyup', e => { if (e.key === ' ') keys.delete(' '); });
+const sens = $('sens');
+sens.addEventListener('input', () => { $('sensV').textContent = sens.value; CFG.thresh = 1.40 - .03 * Number(sens.value); });
+sens.addEventListener('change', () => sens.blur());
+CFG.thresh = 1.40 - .03 * Number(sens.value);
+
+// ================= Input: kamera + tangan =================
+const video = $('cam'), ov = $('camOv'), octx = ov.getContext('2d');
+let landmarker = null, camOn = false, lastVT = -1;
+const TIPS = [8, 12, 16, 20], PIPS = [6, 10, 14, 18];
+const trk = { L: { hist: [], cx: .5, t: -9, lastPunch: -9 }, R: { hist: [], cx: .5, t: -9, lastPunch: -9 } };
+const gesture = { guardT: -9 };
+const hst = $('hst'); let lastHst = '';
+function setHst(s) { if (s !== lastHst) { hst.textContent = s; lastHst = s; } }
+
+async function enableCamera() {
+  const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fileset = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  const opts = d => ({
+    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: d },
+    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5
+  });
+  try { landmarker = await vision.HandLandmarker.createFromOptions(fileset, opts('GPU')); }
+  catch (e) { landmarker = await vision.HandLandmarker.createFromOptions(fileset, opts('CPU')); }
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+  video.srcObject = stream; await video.play();
+  ov.width = video.videoWidth; ov.height = video.videoHeight;
+  $('camPh').style.display = 'none';
+  camOn = true;
+}
+
+function detectPunch(slot, h, t) {
+  const tr = trk[slot];
+  tr.hist.push({ t, size: h.size, fist: h.fist });
+  while (tr.hist.length && t - tr.hist[0].t > .5) tr.hist.shift();
+  if (t - tr.lastPunch < .45 || !h.fist) return;
+  let base = Infinity, n = 0, fists = 0;
+  for (const e of tr.hist) {
+    const age = t - e.t;
+    if (age <= .35 && age >= .03) { base = Math.min(base, e.size); n++; if (e.fist) fists++; }
+  }
+  if (n < 3 || fists / n < .6) return;
+  if (h.size / base >= CFG.thresh) { tr.lastPunch = t; tryPunch(slot); }
+}
+
+function processHands(lms, t) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const hands = lms.map(lm => {
+    const pt = i => ({ x: lm[i].x * vw, y: lm[i].y * vh });
+    const w = pt(0);
+    const size = (dist(w, pt(9)) + dist(pt(5), pt(17))) / 2 / vh;
+    let curled = 0;
+    for (let i = 0; i < 4; i++) if (dist(pt(TIPS[i]), w) < dist(pt(PIPS[i]), w)) curled++;
+    return { lm, cx: 1 - lm[9].x, size, fist: curled >= 3 };
+  });
+  const slots = { L: null, R: null };
+  if (hands.length >= 2) {
+    hands.sort((a, b) => a.cx - b.cx);
+    slots.L = hands[0]; slots.R = hands[hands.length - 1];
+  } else if (hands.length === 1) {
+    const h = hands[0];
+    const dl = (t - trk.L.t < .5) ? Math.abs(h.cx - trk.L.cx) : 9;
+    const dr = (t - trk.R.t < .5) ? Math.abs(h.cx - trk.R.cx) : 9;
+    const s = (dl < 9 || dr < 9) ? (dl <= dr ? 'L' : 'R') : (h.cx < .5 ? 'L' : 'R');
+    slots[s] = h;
+  }
+  for (const s of ['L', 'R']) {
+    const tr = trk[s], h = slots[s];
+    if (h) { tr.cx = h.cx; tr.t = t; detectPunch(s, h, t); }
+    else if (t - tr.t > .3) tr.hist.length = 0;
+  }
+  if (slots.L && slots.R && slots.L.fist && slots.R.fist && Math.abs(slots.L.cx - slots.R.cx) < .22) gesture.guardT = t;
+
+  // overlay
+  octx.clearRect(0, 0, ov.width, ov.height);
+  for (const s of ['L', 'R']) {
+    const h = slots[s]; if (!h) continue;
+    const col = s === 'L' ? '#00e5ff' : '#ff9f1a';
+    octx.fillStyle = col; octx.strokeStyle = col;
+    for (const p of h.lm) { octx.beginPath(); octx.arc(p.x * ov.width, p.y * ov.height, 3, 0, 7); octx.fill(); }
+    octx.lineWidth = h.fist ? 7 : 2;
+    octx.beginPath(); octx.arc(h.lm[9].x * ov.width, h.lm[9].y * ov.height, h.size * ov.height * .95, 0, 7); octx.stroke();
+  }
+  const f = h => !h ? '—' : h.fist ? '✊' : '🖐';
+  setHst(`Kiri: ${f(slots.L)} · Kanan: ${f(slots.R)}${t - gesture.guardT < .2 ? ' · 🛡 GUARD' : ''}`);
+}
+function pollHands() {
+  if (!camOn || !landmarker || video.readyState < 2) return;
+  if (video.currentTime === lastVT) return;
+  lastVT = video.currentTime;
+  let res; try { res = landmarker.detectForVideo(video, performance.now()); } catch (e) { return; }
+  processHands(res.landmarks || [], performance.now() / 1000);
+}
+
+// ================= Gambar: latar =================
+const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
+(function () {
+  const c = bg.getContext('2d'), rnd = mulberry(7);
+  let g = c.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, '#0d0b08'); g.addColorStop(1, '#2a2210');
+  c.fillStyle = g; c.fillRect(0, 0, W, 260);
+  for (let row = 0; row < 10; row++) {
+    const y = 14 + row * 24;
+    for (let x = -10; x < W + 20; x += 16) {
+      const jx = x + rnd() * 10 + (row % 2) * 8, jy = y + rnd() * 6, r = 7 + rnd() * 3;
+      const sh = 20 + Math.floor(rnd() * 30) + row * 3;
+      c.fillStyle = `rgb(${sh + 20},${sh + 12},${sh - 6})`; c.beginPath(); c.arc(jx, jy, r, 0, 7); c.fill();
+      c.fillStyle = `rgb(${sh + 6},${sh},${sh - 12})`; c.beginPath(); c.ellipse(jx, jy + 14, r * 1.4, 10, 0, 0, 7); c.fill();
+    }
+  }
+  g = c.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,.25)');
+  c.fillStyle = g; c.fillRect(0, 0, W, 260);
+  // lantai ring
+  g = c.createLinearGradient(0, 250, 0, H); g.addColorStop(0, '#3b2f14'); g.addColorStop(1, '#705826');
+  c.fillStyle = '#2b2111'; c.fillRect(0, 246, W, 14);
+  c.fillStyle = g; c.fillRect(0, 260, W, H - 260);
+  c.strokeStyle = 'rgba(210,180,100,.35)'; c.lineWidth = 6;
+  c.beginPath(); c.ellipse(W / 2, 440, 430, 105, 0, 0, 7); c.stroke();
+  c.fillStyle = 'rgba(210,180,100,.25)';
+  c.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 22 : 50; c.lineTo(W / 2 + Math.cos(a) * r * 1.8, 440 + Math.sin(a) * r * .45); }
+  c.closePath(); c.fill();
+  // tali ring
+  for (const y of [100, 145, 190, 235]) {
+    c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 6; c.beginPath(); c.moveTo(0, y + 3); c.lineTo(W, y + 3); c.stroke();
+    c.strokeStyle = '#c9c9d2'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+  }
+  // sorot lampu
+  g = c.createRadialGradient(W / 2, 260, 20, W / 2, 260, 460); g.addColorStop(0, 'rgba(255,225,150,.16)'); g.addColorStop(1, 'rgba(255,225,150,0)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+})();
+
+// ================= Gambar: bantu =================
+function ell(x, y, rx, ry, fill, stroke, lw) {
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 3; ctx.stroke(); }
+}
+function star5(x, y, r, color) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+}
+function heart(x, y, s, color) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.beginPath();
+  ctx.moveTo(0, 12); ctx.bezierCurveTo(-26, -6, -14, -24, 0, -10); ctx.bezierCurveTo(14, -24, 26, -6, 0, 12);
+  ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#1a0d2b'; ctx.stroke(); ctx.restore();
+}
+function drawGlove(x, y, s, col, dark, o = {}) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (o.glow) { ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 28 * o.glow; }
+  ctx.fillStyle = '#ececf0'; ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(-17, 16, 34, 20, 6); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ell(0, 0, 32, 30, col, '#111', 3.5);
+  ell(-10, -10, 15, 9, 'rgba(255,255,255,.35)');
+  ctx.beginPath(); ctx.ellipse((o.thumb || 1) * 27, 8, 11, 17, (o.thumb || 1) * .5, 0, 7); ctx.fillStyle = dark; ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.strokeStyle = dark; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-18, 2); ctx.lineTo(16, 2); ctx.stroke();
+  ctx.restore();
+}
+function limb(x1, y1, x2, y2, bendX, bendY, skin, w) {
+  const ex = (x1 + x2) / 2 + bendX, ey = (y1 + y2) / 2 + bendY;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#1a0f08'; ctx.lineWidth = w + 6;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(ex, ey, x2, y2); ctx.stroke();
+  ctx.strokeStyle = skin; ctx.lineWidth = w;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(ex, ey, x2, y2); ctx.stroke();
+}
+
+// ================= Gambar: lawan =================
+function oppGlove(side) {
+  const sg = side === 'L' ? -1 : 1;
+  let x = sg * 78, y = -165 + Math.sin(G.clock * 3.2 + (sg > 0 ? 1 : 0)) * 5, s = 1, glow = 0;
+  switch (O.state) {
+    case 'guard': x = sg * 20; y = -290; s = 1.05; break;
+    case 'windup':
+      if (O.side === side) { const k = ease(O.t / .25); x = lerp(x, sg * 128, k); y = lerp(y, -300, k); s = lerp(1, 1.1, k); glow = 1; }
+      else { x = sg * 40; y = -235; } break;
+    case 'attack':
+      if (O.side === side) { const k = ease(O.t / .1); x = lerp(sg * 128, sg * 30, k); y = lerp(-300, -65, k); s = lerp(1.1, 2.4, k); }
+      else { x = sg * 40; y = -235; } break;
+    case 'recover':
+      if (O.side === side) { const k = ease(O.t / .7); x = lerp(sg * 30, sg * 80, k); y = lerp(-65, -150, k); s = lerp(2.4, 1.1, k); }
+      else { x = sg * 50; y = -200; } break;
+    case 'stunned': x = sg * 95; y = -120 + Math.sin(G.clock * 8) * 3; s = .95; break;
+    case 'ko': x = sg * 100; y = -140; break;
+  }
+  return { x, y, s, glow, sg };
+}
+function drawOpponent() {
+  const t = G.clock, hitK = clamp(O.hitT / .25, 0, 1);
+  const skin = '#d9a06b', skinD = '#b97d4c', line = '#1a0f08';
+  ctx.save();
+  ctx.translate(480, 405);
+  ctx.scale(.82, .82);
+  if (O.state === 'ko') { const k = ease(O.t / 1.1); ctx.rotate(-k * 1.5); ctx.translate(0, k * 25); }
+  ctx.translate(Math.sin(t * 1.7) * 9, 0);
+  let rot = Math.sin(t * 1.7) * .02 + O.hitSide * .10 * hitK;
+  if (O.state === 'windup') rot += (O.side === 'L' ? .09 : -.09) * ease(O.t / .25);
+  if (O.state === 'attack') rot += (O.side === 'L' ? -.12 : .12);
+  // kaki
+  for (const sg of [-1, 1]) {
+    ctx.fillStyle = skin; ctx.strokeStyle = line; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(sg * 27 - 19, -125, 38, 112, 14); ctx.fill(); ctx.stroke();
+    ell(sg * 29, -10, 32, 15, '#22222e', line, 3);
+    ctx.fillStyle = '#eee'; ctx.fillRect(sg * 29 - 20, -16, 40, 5);
+  }
+  ctx.translate(0, -140); ctx.rotate(rot); ctx.translate(0, 140);
+  ctx.translate(0, Math.sin(t * 3.2) * 3);
+  // celana
+  ctx.beginPath(); ctx.moveTo(-62, -200); ctx.lineTo(62, -200); ctx.lineTo(72, -108); ctx.lineTo(8, -92); ctx.lineTo(0, -122); ctx.lineTo(-8, -92); ctx.lineTo(-72, -108); ctx.closePath();
+  ctx.fillStyle = '#6a2ab8'; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#f5f5f5'; ctx.fillRect(-62, -210, 124, 16); ctx.strokeRect(-62, -210, 124, 16);
+  ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.moveTo(-66, -190); ctx.lineTo(-58, -190); ctx.lineTo(-66, -110); ctx.lineTo(-72, -110); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(66, -190); ctx.lineTo(58, -190); ctx.lineTo(66, -110); ctx.lineTo(72, -110); ctx.closePath(); ctx.fill();
+  // torso
+  ctx.beginPath(); ctx.moveTo(-70, -262); ctx.quadraticCurveTo(-88, -230, -62, -195); ctx.lineTo(62, -195); ctx.quadraticCurveTo(88, -230, 70, -262); ctx.quadraticCurveTo(0, -288, -70, -262); ctx.closePath();
+  ctx.fillStyle = skin; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = 3; ctx.stroke();
+  ctx.strokeStyle = skinD; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(-28, -240, 26, .2, 2.9); ctx.stroke(); ctx.beginPath(); ctx.arc(28, -240, 26, .2 + 0, 2.9 - 0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -238); ctx.lineTo(0, -200); ctx.stroke();
+  for (const y of [-222, -208]) { ctx.beginPath(); ctx.moveTo(-18, y); ctx.lineTo(-6, y); ctx.moveTo(6, y); ctx.lineTo(18, y); ctx.stroke(); }
+  // lengan
+  const gl = { L: oppGlove('L'), R: oppGlove('R') };
+  for (const s of ['L', 'R']) { const g = gl[s]; limb(g.sg * 66, -255, g.x, g.y, g.sg * 22, 38, skin, 24); }
+  // kepala
+  const hx = O.hitSide * 18 * hitK + (O.state === 'stunned' ? Math.sin(t * 3) * 10 : 0);
+  const hy = -315 + (O.state === 'stunned' ? 8 : 0);
+  const tilt = O.state === 'stunned' ? Math.sin(t * 3) * .22 : O.hitSide * .12 * hitK;
+  ell(0, -278, 17, 20, skin, line, 3);
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(tilt);
+  ell(-39, 2, 8, 13, skinD, line, 3); ell(39, 2, 8, 13, skinD, line, 3);
+  ell(0, 0, 38, 44, skin, line, 3.5);
+  ell(-12, -28, 14, 7, 'rgba(255,255,255,.28)');
+  const angry = O.state === 'windup' || O.state === 'attack';
+  ctx.strokeStyle = '#2a160a'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (angry) { ctx.moveTo(-28, -18); ctx.lineTo(-7, -8); ctx.moveTo(28, -18); ctx.lineTo(7, -8); }
+  else { ctx.moveTo(-28, -14); ctx.lineTo(-8, -15); ctx.moveTo(28, -14); ctx.lineTo(8, -15); }
+  ctx.stroke();
+  if (O.state === 'stunned' || O.state === 'ko') {
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
+    for (const sg of [-1, 1]) { const ex = sg * 15; ctx.beginPath(); ctx.moveTo(ex - 7, -9); ctx.lineTo(ex + 7, 5); ctx.moveTo(ex + 7, -9); ctx.lineTo(ex - 7, 5); ctx.stroke(); }
+  } else {
+    const squint = hitK > .3 ? 2 : 8;
+    for (const sg of [-1, 1]) { ell(sg * 15, -3, 9, squint, '#fff', line, 2.5); ell(sg * 15 + (sg * -1), -1 + (squint < 5 ? 0 : 2), 3.5, Math.min(3.5, squint), '#111'); }
+  }
+  if (O.hp < 55) ell(-15, -1, 12, 9, 'rgba(110,40,140,.5)');
+  if (O.hp < 30) ell(16, 1, 11, 8, 'rgba(110,40,140,.45)');
+  ell(0, 7, 6, 8, '#c98a55');
+  ctx.fillStyle = '#2a160a'; ctx.beginPath(); ctx.moveTo(-22, 17); ctx.quadraticCurveTo(-11, 9, 0, 16); ctx.quadraticCurveTo(11, 9, 22, 17); ctx.quadraticCurveTo(11, 24, 0, 20); ctx.quadraticCurveTo(-11, 24, -22, 17); ctx.fill();
+  if (O.state === 'stunned' || hitK > .2) ell(0, 30, 9, 7, '#3a0e0e', line, 2);
+  else if (angry) { ctx.fillStyle = '#fff'; ctx.fillRect(-11, 25, 22, 7); ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.strokeRect(-11, 25, 22, 7); }
+  else { ctx.strokeStyle = '#3a1a0e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-8, 29); ctx.lineTo(8, 29); ctx.stroke(); }
+  ctx.restore();
+  // sarung tangan
+  for (const s of ['L', 'R']) { const g = gl[s]; drawGlove(g.x, g.y, g.s, '#f0b82a', '#c8901a', { glow: g.glow ? (.6 + .4 * Math.sin(t * 40)) : 0, thumb: -g.sg }); }
+  // bintang pusing
+  if (O.state === 'stunned') for (let i = 0; i < 4; i++) { const a = t * 4 + i * 1.57; star5(hx + Math.cos(a) * 52, hy - 55 + Math.sin(a) * 12, 9, '#ffd24a'); }
+  // tanda bahaya
+  if (O.state === 'windup' && Math.sin(t * 40) > -.2) {
+    ctx.font = '900 54px Impact, "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.fillStyle = '#ff3b3b';
+    ctx.strokeText('!', (O.side === 'L' ? -1 : 1) * 70, -355); ctx.fillText('!', (O.side === 'L' ? -1 : 1) * 70, -355);
+  }
+  ctx.restore();
+}
+
+// ================= Gambar: pemain (dari belakang) =================
+function punchK(side) {
+  const p = P.punch[side]; if (!p) return 0;
+  const t = p.t;
+  if (t < .09) return ease(t / .09);
+  if (t < .14) return 1;
+  return 1 - ease((t - .14) / .18);
+}
+function drawPlayer() {
+  const t = G.clock, skin = '#c98e5e', line = '#1a0f08';
+  ctx.save();
+  const stg = P.stagger > 0 ? Math.sin(t * 70) * 8 * (P.stagger / .35) : 0;
+  ctx.translate(stg, Math.sin(t * 2.4) * 3 + (P.guard ? 10 : 0));
+  // bahu + kaos tanpa lengan
+  ell(388, 545, 50, 34, skin, line, 3); ell(572, 545, 50, 34, skin, line, 3);
+  ell(480, 610, 200, 100, '#20232f', line, 3);
+  ctx.strokeStyle = '#2d6cdf'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(480, 610, 200, 100, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+  // leher + kepala
+  ell(480, 538, 32, 30, skin, line, 3);
+  ell(428, 498, 10, 15, '#b67d4f', line, 3); ell(532, 498, 10, 15, '#b67d4f', line, 3);
+  ell(480, 496, 52, 58, skin, line, 3);
+  ell(480, 484, 55, 52, '#17110e', line, 3);
+  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 3;
+  for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(480 + i * 13, 440); ctx.quadraticCurveTo(480 + i * 18, 470, 480 + i * 15, 505); ctx.stroke(); }
+  // sarung tangan
+  const idle = { L: [388, 448], R: [572, 448] }, grd = { L: [438, 392], R: [522, 392] }, tgt = { L: [448, 258], R: [512, 258] };
+  for (const s of ['L', 'R']) {
+    const base = P.guard ? grd[s] : idle[s], k = punchK(s);
+    const bob = Math.sin(t * 3 + (s === 'L' ? 0 : 1.3)) * 4;
+    const x = lerp(base[0], tgt[s][0], k), y = lerp(base[1] + bob, tgt[s][1], k), sc = lerp(1.15, .55, k);
+    const sg = s === 'L' ? -1 : 1;
+    limb(sg * 92 + 480, 545, x, y + 12 * sc, sg * 30 * (1 - k), 40 * (1 - k), skin, 30);
+    drawGlove(x, y, sc, '#2d6cdf', '#1d4fae', { thumb: -sg });
+  }
+  if (P.guard) { ctx.strokeStyle = 'rgba(150,200,255,.5)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(480, 400, 110, 60, 0, Math.PI, 2 * Math.PI); ctx.stroke(); }
+  ctx.restore();
+}
+
+// ================= HUD =================
+function bar(x, y, w, h, frac, color, flip) {
+  ctx.save();
+  ctx.fillStyle = '#0d0d12'; ctx.beginPath(); ctx.roundRect(x - 4, y - 4, w + 8, h + 8, 9); ctx.fill();
+  ctx.fillStyle = '#3a1414'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 5); ctx.fill();
+  const fw = w * clamp(frac, 0, 1);
+  if (fw > 0) { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(flip ? x + w - fw : x, y, fw, h, 5); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.beginPath(); ctx.roundRect(flip ? x + w - fw : x, y, fw, h / 2.2, 5); ctx.fill(); }
+  ctx.restore();
+}
+function portrait(x, y, kind) {
+  ctx.save();
+  ell(x, y, 36, 36, '#4a5166', '#d6d6e0', 4);
+  ctx.beginPath(); ctx.arc(x, y, 31, 0, 7); ctx.clip();
+  ctx.fillStyle = '#2c3246'; ctx.fillRect(x - 40, y - 40, 80, 80);
+  ell(x, y + 3, 19, 23, kind === 'p' ? '#e0a877' : '#d9a06b', '#111', 2);
+  if (kind === 'p') { ell(x, y - 9, 21, 15, '#17110e'); ell(x - 8, y + 1, 3, 2.5, '#111'); ell(x + 8, y + 1, 3, 2.5, '#111'); }
+  else { ell(x - 8, y, 3.5, 3, '#111'); ell(x + 8, y, 3.5, 3, '#111'); ctx.fillStyle = '#2a160a'; ctx.beginPath(); ctx.ellipse(x, y + 12, 10, 4, 0, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+function fmtTime(s) { s = Math.ceil(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function drawHUD() {
+  portrait(58, 48, 'p'); portrait(W - 58, 48, 'o');
+  bar(104, 46, 290, 22, P.hp / 100, '#e0312b', false);
+  bar(W - 104 - 290, 46, 290, 22, O.hp / 100, '#e0312b', true);
+  for (let i = 0; i < 3; i++) star5(122 + i * 34, 26, 13, i < P.stars ? '#ffd24a' : '#3a3a44');
+  // tengah
+  ctx.textAlign = 'center';
+  ctx.font = '700 15px Impact, "Arial Black", sans-serif'; ctx.fillStyle = '#ff9a3c'; ctx.fillText('ROUND ' + G.round, W / 2, 20);
+  heart(432, 54, 1.1, '#8a3fd1');
+  ctx.font = '900 20px Impact, "Arial Black", sans-serif'; ctx.fillStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeStyle = '#1a0d2b';
+  ctx.strokeText(P.hearts, 432, 56); ctx.fillText(P.hearts, 432, 56);
+  ctx.font = '900 34px Impact, "Arial Black", sans-serif'; ctx.fillStyle = '#5ab0ff'; ctx.strokeStyle = '#06182e'; ctx.lineWidth = 5;
+  ctx.strokeText(fmtTime(G.timeLeft), 506, 64); ctx.fillText(fmtTime(G.timeLeft), 506, 64);
+  ctx.font = 'italic 900 28px Impact, "Arial Black", sans-serif'; ctx.fillStyle = '#ff3b3b'; ctx.strokeStyle = '#300'; ctx.lineWidth = 5;
+  ctx.strokeText('VS.', W / 2, 96); ctx.fillText('VS.', W / 2, 96);
+  if (P.hearts <= 0 && G.state === 'fight') { ctx.font = '700 16px system-ui'; ctx.fillStyle = '#ff9c9c'; ctx.fillText('LELAH! pukulan melemah', W / 2, 120); }
+}
+function banner(text, sub, color) {
+  const k = 1 + .35 * (1 - ease(G.stateT / .25));
+  ctx.save(); ctx.translate(W / 2, H / 2 - 10); ctx.scale(k, k); ctx.textAlign = 'center';
+  ctx.font = '900 92px Impact, "Arial Black", sans-serif'; ctx.lineJoin = 'round'; ctx.lineWidth = 12; ctx.strokeStyle = '#000'; ctx.strokeText(text, 0, 0);
+  ctx.fillStyle = color; ctx.fillText(text, 0, 0);
+  if (sub) { ctx.font = '700 22px system-ui, sans-serif'; ctx.lineWidth = 5; ctx.strokeText(sub, 0, 36); ctx.fillStyle = '#fff'; ctx.fillText(sub, 0, 36); }
+  ctx.restore();
+}
+function drawFX() {
+  for (const f of FX) {
+    const k = f.t / f.life;
+    if (f.k === 'b') {
+      ctx.save(); ctx.translate(f.x, f.y); ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.color; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r1 = 14 + 20 * k * f.big, r2 = 26 + 60 * k * f.big; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); ctx.stroke(); }
+      ctx.restore();
+    } else {
+      ctx.save(); ctx.globalAlpha = 1 - k * k; ctx.textAlign = 'center'; ctx.font = `900 ${f.size}px Impact, "Arial Black", sans-serif`;
+      ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round'; const y = f.y - 40 * ease(k);
+      ctx.strokeText(f.text, f.x, y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, y); ctx.restore();
+    }
+  }
+}
+
+function render() {
+  ctx.save();
+  if (G.shake > 0) ctx.translate(rand(-1, 1) * G.shake * 16, rand(-1, 1) * G.shake * 16);
+  ctx.drawImage(bg, 0, 0);
+  drawOpponent();
+  drawFX();
+  drawPlayer();
+  ctx.restore();
+  if (G.hurtFlash > 0) { ctx.fillStyle = `rgba(255,0,0,${G.hurtFlash * .8})`; ctx.fillRect(0, 0, W, H); }
+  drawHUD();
+  if (G.menuShown) { /* menu menutupi layar */ }
+  else if (G.state === 'intro') G.stateT < 1.6 ? banner('ROUND ' + G.round, null, '#ff9a3c') : banner('FIGHT!', null, '#ffd24a');
+  else if (G.state === 'roundEnd') banner('WAKTU HABIS', 'Ronde ' + (G.round + 1) + ' segera dimulai', '#5ab0ff');
+  else if (G.state === 'over') banner(G.endText, null, G.result === 'win' ? '#ffd24a' : G.result === 'lose' ? '#ff5b5b' : '#ddd');
+}
+
+// ================= Loop =================
+let last = performance.now();
+function frame(ts) {
+  const dt = Math.min(.05, (ts - last) / 1000); last = ts;
+  G.clock = ts / 1000;
+  pollHands();
+  update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ================= Tombol =================
+$('btnKey').addEventListener('click', () => startMatch());
+$('btnCam').addEventListener('click', async () => {
+  const b = $('btnCam'), err = $('mErr'); err.textContent = '';
+  if (!camOn) {
+    b.disabled = true; b.textContent = 'Memuat kamera & model…';
+    try { await enableCamera(); }
+    catch (e) {
+      console.error(e);
+      err.textContent = 'Kamera/model gagal dimuat: ' + (e && e.message ? e.message : e) + '. Pastikan izin kamera diberikan dan internet aktif (atau main dengan keyboard).';
+      b.disabled = false; b.textContent = '📷 Coba lagi'; return;
+    }
+    b.disabled = false;
+  }
+  startMatch();
+});
+</script>
+</body>
+</html>

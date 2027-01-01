@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tinju Arcade: Kamera & Keyboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@600;800&display=swap" rel="stylesheet">
+    <!-- MediaPipe Hands & Camera Utils CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d0a07;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .font-arcade {
+            font-family: 'Bangers', cursive;
+            letter-spacing: 0.08em;
+        }
+        /* Ring Arena Background */
+        .ring-arena {
+            background: radial-gradient(circle at 50% 30%, #2a1d15 0%, #0d0907 65%, #050302 100%);
+            position: relative;
+        }
+        .crowd-bg {
+            background-image:
+                radial-gradient(circle, rgba(255,210,150,0.08) 2px, transparent 3px),
+                radial-gradient(circle, rgba(255,255,255,0.05) 3px, transparent 4px);
+            background-size: 28px 28px, 46px 46px;
+            background-position: 0 0, 14px 14px;
+            opacity: 0.7;
+        }
+        .ring-canvas {
+            background: radial-gradient(ellipse at 50% 80%, #8b6d3f 0%, #5c4627 45%, #3a2b17 100%);
+            box-shadow: inset 0 20px 50px rgba(0,0,0,0.85);
+            border-top: 4px solid #2b1f10;
+        }
+        .ring-rope {
+            height: 6px;
+            background: linear-gradient(180deg, #e5e7eb 0%, #9ca3af 50%, #4b5563 100%);
+            box-shadow: 0 3px 6px rgba(0,0,0,0.6);
+        }
+        /* Screen Shake Animation */
+        @keyframes shake {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            20% { transform: translate(-10px, 6px) rotate(-1deg); }
+            40% { transform: translate(10px, -6px) rotate(1deg); }
+            60% { transform: translate(-8px, -4px) rotate(0deg); }
+            80% { transform: translate(8px, 4px) rotate(1deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+        .shake {
+            animation: shake 0.25s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        /* Punch Impact Pop */
+        @keyframes popText {
+            0% { transform: translate(-50%, -50%) scale(0.4) rotate(-8deg); opacity: 1; }
+            50% { transform: translate(-50%, -65%) scale(1.25) rotate(6deg); opacity: 1; }
+            100% { transform: translate(-50%, -85%) scale(1.0) rotate(-3deg); opacity: 0; }
+        }
+        .pop-effect {
+            animation: popText 0.55s ease-out forwards;
+        }
+        /* Opponent Telegraph Glow */
+        @keyframes telegraphGlow {
+            0%, 100% { filter: drop-shadow(0 0 8px #facc15); transform: scale(1.02); }
+            50% { filter: drop-shadow(0 0 22px #ef4444); transform: scale(1.08); }
+        }
+        .telegraph-active {
+            animation: telegraphGlow 0.22s infinite;
+        }
+        /* Idle Breathing */
+        @keyframes idleBob {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-7px); }
+        }
+        .opponent-idle {
+            animation: idleBob 1.3s ease-in-out infinite;
+        }
+        /* Player Gloves Transition */
+        .glove {
+            transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1);
+            transform-origin: bottom center;
+        }
+        .glove-left-punch {
+            transform: translate(110px, -165px) scale(0.72) rotate(18deg) !important;
+        }
+        .glove-right-punch {
+            transform: translate(-110px, -165px) scale(0.72) rotate(-18deg) !important;
+        }
+        .glove-block-left {
+            transform: translate(55px, -85px) scale(1.05) rotate(12deg) !important;
+        }
+        .glove-block-right {
+            transform: translate(-55px, -85px) scale(1.05) rotate(-12deg) !important;
+        }
+        /* Player Dodge Animations */
+        .player-wrapper {
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .dodge-left {
+            transform: translate(-50%, 0) translateX(-75px) rotate(-10deg) !important;
+        }
+        .dodge-right {
+            transform: translate(-50%, 0) translateX(75px) rotate(10deg) !important;
+        }
+        .dodge-duck {
+            transform: translate(-50%, 48px) scale(0.94) !important;
+        }
+        /* Custom Arcade Button */
+        .btn-arcade {
+            box-shadow: 0 5px 0 rgba(0,0,0,0.6), inset 0 2px 0 rgba(255,255,255,0.3);
+            transition: all 0.08s ease;
+        }
+        .btn-arcade:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.6);
+        }
+        /* Mirrored PiP Video */
+        .mirror-view {
+            transform: scaleX(-1);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between overflow-hidden">
+
+    <!-- MAIN GAME CONTAINER -->
+    <div id="gameContainer" class="relative w-full h-full flex flex-col ring-arena overflow-hidden">
+
+        <!-- TOP HUD -->
+        <header class="relative z-30 w-full px-3 pt-2 pb-1 sm:px-6 sm:pt-3 flex items-center justify-between gap-2 bg-gradient-to-b from-black/90 to-transparent">
+            <!-- Player Side -->
+            <div class="flex items-center gap-2 sm:gap-3 w-[38%]">
+                <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-slate-800 border-2 border-slate-300 shadow-lg flex items-center justify-center shrink-0 overflow-hidden">
+                    <!-- Simple Player SVG Portrait -->
+                    <svg viewBox="0 0 64 64" class="w-full h-full">
+                        <rect width="64" height="64" fill="#1e293b"/>
+                        <circle cx="32" cy="34" r="18" fill="#eab38c"/>
+                        <path d="M14 28 C14 14, 50 14, 50 28 C46 20, 18 20, 14 28 Z" fill="#1f2937"/>
+                        <rect x="23" y="30" width="5" height="4" rx="1" fill="#111"/>
+                        <rect x="36" y="30" width="5" height="4" rx="1" fill="#111"/>
+                        <path d="M26 42 Q32 45 38 42" stroke="#7c2d12" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                        <path d="M12 58 Q32 46 52 58 L52 64 L12 64 Z" fill="#111827"/>
+                    </svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex justify-between items-end mb-0.5">
+                        <span class="text-[10px] sm:text-xs font-extrabold tracking-wider text-emerald-400 truncate">DARAH PEMAIN</span>
+                        <span id="playerHpText" class="text-[10px] sm:text-xs font-bold text-white">100</span>
+                    </div>
+                    <div class="w-full h-3.5 sm:h-4 bg-gray-900 rounded-full border-2 border-gray-400 overflow-hidden p-[1px]">
+                        <div id="playerHpBar" class="h-full bg-gradient-to-r from-red-500 via-yellow-400 to-emerald-500 rounded-full transition-all duration-200" style="width: 100%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center Info -->
+            <div class="flex flex-col items-center justify-center shrink-0 px-1">
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="flex items-center gap-1 bg-purple-900/70 border border-purple-400/60 px-2 py-0.5 rounded-full">
+                        <span class="text-pink-400 text-xs sm:text-sm">♥</span>
+                        <span id="staminaText" class="text-xs sm:text-sm font-bold text-white">10</span>
+                    </div>
+                    <div id="timerDisplay" class="font-arcade text-xl sm:text-3xl text-cyan-300 leading-none drop-shadow">01:30</div>
+                </div>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <span class="font-arcade text-xs sm:text-base text-red-400">VS.</span>
+                    <span class="font-arcade text-xs sm:text-base text-amber-400 tracking-wider">RONDE 1</span>
+                </div>
+            </div>
+
+            <!-- Opponent Side -->
+            <div class="flex items-center justify-end gap-2 sm:gap-3 w-[38%]">
+                <div class="flex-1 min-w-0">
+                    <div class="flex justify-between items-end mb-0.5">
+                        <span id="enemyHpText" class="text-[10px] sm:text-xs font-bold text-white">100</span>
+                        <span class="text-[10px] sm:text-xs font-extrabold tracking-wider text-red-400 truncate">DARAH LAWAN</span>
+                    </div>
+                    <div class="w-full h-3.5 sm:h-4 bg-gray-900 rounded-full border-2 border-gray-400 overflow-hidden p-[1px]">
+                        <div id="enemyHpBar" class="h-full bg-gradient-to-l from-red-600 via-orange-500 to-yellow-400 rounded-full transition-all duration-200 ml-auto" style="width: 100%;"></div>
+                    </div>
+                </div>
+                <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-slate-800 border-2 border-amber-400 shadow-lg flex items-center justify-center shrink-0 overflow-hidden">
+                    <!-- Simple Opponent SVG Portrait -->
+                    <svg viewBox="0 0 64 64" class="w-full h-full">
+                        <rect width="64" height="64" fill="#312e81"/>
+                        <circle cx="32" cy="34" r="17" fill="#f3c6a5"/>
+                        <path d="M12 28 C16 8, 48 6, 52 28 C44 16, 22 14, 12 28 Z" fill="#ea580c"/>
+                        <path d="M15 26 L8 34 L19 31 Z" fill="#c2410c"/>
+                        <circle cx="26" cy="31" r="2.5" fill="#111"/>
+                        <circle cx="38" cy="31" r="2.5" fill="#111"/>
+                        <path d="M27 42 Q32 39 37 42" stroke="#991b1b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                        <path d="M12 58 Q32 48 52 58 L52 64 L12 64 Z" fill="#f8fafc"/>
+                    </svg>
+                </div>
+            </div>
+        </header>
+
+        <!-- ARENA VIEW -->
+        <main class="relative flex-1 w-full flex flex-col justify-end overflow-hidden">
+            <!-- Dark Crowd Background -->
+            <div class="absolute inset-0 crowd-bg pointer-events-none"></div>
+
+            <!-- Ring Ropes -->
+            <div class="absolute top-[28%] sm:top-[25%] inset-x-0 flex flex-col gap-5 sm:gap-7 pointer-events-none z-0">
+                <div class="ring-rope w-full"></div>
+                <div class="ring-rope w-full"></div>
+                <div class="ring-rope w-full"></div>
+            </div>
+
+            <!-- Ring Floor Canvas -->
+            <div class="ring-canvas absolute bottom-0 inset-x-0 h-[44%] sm:h-[42%] z-0 overflow-hidden">
+                <!-- Faint Circle Emblem on Ring Floor -->
+                <div class="absolute left-1/2 bottom-[-38%] -translate-x-1/2 w-[110vw] max-w-[680px] aspect-square rounded-full border-[14px] border-amber-200/15 flex items-center justify-center pointer-events-none">
+                    <div class="w-[72%] h-[72%] rounded-full border-[6px] border-amber-200/10 flex items-center justify-center">
+                        <span class="font-arcade text-4xl sm:text-6xl text-amber-200/10 tracking-widest -translate-y-10">TINJU</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Telegraph Alert Badge -->
+            <div id="telegraphBadge" class="hidden absolute top-[14%] left-1/2 -translate-x-1/2 z-30 bg-red-600 border-2 border-yellow-300 text-yellow-200 font-arcade text-xl sm:text-2xl px-4 py-1 rounded-full shadow-xl animate-bounce">
+                AWAS! BERTAHAN!
+            </div>
+
+            <!-- Impact Spark Container -->
+            <div id="impactLayer" class="pointer-events-none absolute inset-0 z-40"></div>
+
+            <!-- OPPONENT BOXER (SVG Cartoon Style inspired by Glass Joe) -->
+            <div id="opponentWrapper" class="relative z-10 mx-auto mb-[10%] sm:mb-[7%] w-[240px] sm:w-[300px] md:w-[330px] h-[300px] sm:h-[360px] flex items-end justify-center opponent-idle transition-all duration-150">
+                <svg id="opponentSvg" viewBox="0 0 260 320" class="w-full h-full drop-shadow-2xl overflow-visible">
+                    <!-- Shadow -->
+                    <ellipse cx="130" cy="298" rx="68" ry="14" fill="rgba(0,0,0,0.45)"/>
+
+                    <!-- Legs & Boots -->
+                    <rect x="92" y="218" width="22" height="58" rx="8" fill="#f1bfa0"/>
+                    <rect x="146" y="218" width="22" height="58" rx="8" fill="#f1bfa0"/>
+                    <rect x="86" y="264" width="32" height="32" rx="6" fill="#dc2626" stroke="#991b1b" stroke-width="2"/>
+                    <rect x="142" y="264" width="32" height="32" rx="6" fill="#dc2626" stroke="#991b1b" stroke-width="2"/>
+
+                    <!-- Shorts (White/Red) -->
+                    <path d="M84 180 L176 180 L182 232 L134 232 L130 212 L126 232 L78 232 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+                    <path d="M130 180 L176 180 L182 232 L145 232 Z" fill="#ef4444" opacity="0.9"/>
+                    <rect x="84" y="176" width="92" height="14" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+
+                    <!-- Torso -->
+                    <path d="M90 108 Q130 98 170 108 L174 178 L86 178 Z" fill="#f3c6a5" stroke="#c89370" stroke-width="2"/>
+                    <!-- Chest definition -->
+                    <path d="M104 134 Q118 140 128 134" stroke="#d49e7c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                    <path d="M132 134 Q142 140 156 134" stroke="#d49e7c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                    <line x1="130" y1="136" x2="130" y2="168" stroke="#d49e7c" stroke-width="2" opacity="0.6"/>
+
+                    <!-- Head Group -->
+                    <g id="opponentHead" transform="translate(0, 0)">
+                        <!-- Ears -->
+                        <ellipse cx="98" cy="70" rx="6" ry="10" fill="#e7b28e"/>
+                        <ellipse cx="162" cy="70" rx="6" ry="10" fill="#e7b28e"/>
+                        <!-- Face -->
+                        <path d="M102 48 Q130 34 158 48 L156 88 Q130 106 104 88 Z" fill="#f3c6a5" stroke="#c89370" stroke-width="2"/>
+                        <!-- Red Hair -->
+                        <path d="M98 54 C96 22, 162 18, 164 52 C152 38, 118 36, 98 54 Z" fill="#ea580c" stroke="#9a3412" stroke-width="2"/>
+                        <path d="M102 46 L74 58 L98 58 Z" fill="#ea580c"/>
+                        <path d="M114 34 L106 16 L126 30 Z" fill="#f97316"/>
+
+                        <!-- Normal Face -->
+                        <g id="faceNormal">
+                            <ellipse cx="117" cy="64" rx="5.5" ry="6.5" fill="#fff" stroke="#333" stroke-width="1.5"/>
+                            <circle cx="117" cy="65" r="2.8" fill="#111"/>
+                            <ellipse cx="143" cy="64" rx="5.5" ry="6.5" fill="#fff" stroke="#333" stroke-width="1.5"/>
+                            <circle cx="143" cy="65" r="2.8" fill="#111"/>
+                            <path d="M110 56 L124 58" stroke="#9a3412" stroke-width="3" stroke-linecap="round"/>
+                            <path d="M150 56 L136 58" stroke="#9a3412" stroke-width="3" stroke-linecap="round"/>
+                            <path d="M126 68 L130 78 L134 74" stroke="#c89370" stroke-width="2.5" fill="none"/>
+                            <path d="M118 86 Q130 82 142 86" stroke="#7c2d12" stroke-width="3" fill="none" stroke-linecap="round"/>
+                        </g>
+
+                        <!-- Hurt / Dizzy Face -->
+                        <g id="faceHurt" class="hidden">
+                            <path d="M112 60 L122 70 M122 60 L112 70" stroke="#111" stroke-width="3" stroke-linecap="round"/>
+                            <path d="M138 60 L148 70 M148 60 L138 70" stroke="#111" stroke-width="3" stroke-linecap="round"/>
+                            <ellipse cx="130" cy="86" rx="9" ry="7" fill="#7f1d1d" stroke="#450a0a" stroke-width="2"/>
+                            <!-- Bruise -->
+                            <circle cx="116" cy="70" r="8" fill="#7e22ce" opacity="0.35"/>
+                        </g>
+                    </g>
+
+                    <!-- Opponent LEFT Arm & Glove (Viewer's Left) -->
+                    <g id="enemyArmLeft" style="transform-origin: 86px 120px; transition: transform 0.14s ease-out;">
+                        <path d="M90 118 Q62 128 58 156" stroke="#f3c6a5" stroke-width="18" fill="none" stroke-linecap="round"/>
+                        <g transform="translate(52, 160)">
+                            <circle cx="0" cy="0" r="24" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
+                            <path d="M-12 -10 Q0 -18 12 -10" stroke="#fca5a5" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.7"/>
+                            <rect x="-12" y="16" width="24" height="10" rx="3" fill="#991b1b"/>
+                        </g>
+                    </g>
+
+                    <!-- Opponent RIGHT Arm & Glove (Viewer's Right) -->
+                    <g id="enemyArmRight" style="transform-origin: 174px 120px; transition: transform 0.14s ease-out;">
+                        <path d="M170 118 Q198 128 202 156" stroke="#f3c6a5" stroke-width="18" fill="none" stroke-linecap="round"/>
+                        <g transform="translate(208, 160)">
+                            <circle cx="0" cy="0" r="24" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
+                            <path d="M-12 -10 Q0 -18 12 -10" stroke="#fca5a5" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.7"/>
+                            <rect x="-12" y="16" width="24" height="10" rx="3" fill="#991b1b"/>
+                        </g>
+                    </g>
+                </svg>
+            </div>
+
+            <!-- PLAYER FOREGROUND (Back of head + big green boxing gloves) -->
+            <div id="playerForeground" class="player-wrapper pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 z-20 w-full max-w-[440px] h-[210px] sm:h-[230px] flex items-end justify-center">
+                <!-- Back of Player Head/Shoulders Silhouette -->
+                <div class="relative w-32 sm:w-36 h-36 sm:h-40 flex flex-col items-center justify-end translate-y-2 opacity-95">
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-slate-900 border-2 border-slate-700 shadow-inner -mb-3"></div>
+                    <div class="w-28 sm:w-32 h-24 rounded-t-3xl bg-gradient-to-b from-slate-800 to-black border-t-2 border-slate-600"></div>
+                </div>
+
+                <!-- Left Green Glove -->
+                <div id="playerGloveLeft" class="glove absolute bottom-3 left-[10%] sm:left-[12%] w-24 h-24 sm:w-28 sm:h-28">
+                    <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-2xl">
+                        <ellipse cx="50" cy="48" rx="36" ry="38" fill="#16a34a" stroke="#14532d" stroke-width="4"/>
+                        <ellipse cx="38" cy="34" rx="12" ry="16" fill="#4ade80" opacity="0.45"/>
+                        <path d="M74 44 Q88 50 82 68 Q70 76 62 66" fill="#22c55e" stroke="#14532d" stroke-width="4"/>
+                        <rect x="26" y="76" width="48" height="18" rx="6" fill="#15803d" stroke="#052e16" stroke-width="3"/>
+                        <line x1="36" y1="82" x2="64" y2="82" stroke="#bbf7d0" stroke-width="3" opacity="0.5"/>
+                    </svg>
+                </div>
+
+                <!-- Right Green Glove -->
+                <div id="playerGloveRight" class="glove absolute bottom-3 right-[10%] sm:right-[12%] w-24 h-24 sm:w-28 sm:h-28">
+                    <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-2xl">
+                        <ellipse cx="50" cy="48" rx="36" ry="38" fill="#16a34a" stroke="#14532d" stroke-width="4"/>
+                        <ellipse cx="62" cy="34" rx="12" ry="16" fill="#4ade80" opacity="0.45"/>
+                        <path d="M26 44 Q12 50 18 68 Q30 76 38 66" fill="#22c55e" stroke="#14532d" stroke-width="4"/>
+                        <rect x="26" y="76" width="48" height="18" rx="6" fill="#15803d" stroke="#052e16" stroke-width="3"/>
+                        <line x1="36" y1="82" x2="64" y2="82" stroke="#bbf7d0" stroke-width="3" opacity="0.5"/>
+                    </svg>
+                </div>
+            </div>
+        </main>
+
+        <!-- BOTTOM CONTROLS & PIP WEBCAM -->
+        <footer class="relative z-30 w-full px-3 py-2 sm:px-6 sm:py-3 flex flex-wrap sm:flex-nowrap items-end justify-between gap-2 bg-gradient-to-t from-black/95 via-black/80 to-transparent">
+            <!-- Status & Sensitivity -->
+            <div class="hidden md:flex flex-col gap-1 w-56 bg-black/60 border border-white/15 rounded-xl p-2 backdrop-blur-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-amber-300">Sensitivitas Pukulan</span>
+                    <span id="sensValue" class="text-[11px] font-mono text-white">55</span>
+                </div>
+                <input id="sensSlider" type="range" min="25" max="95" value="55" class="w-full accent-emerald-400 cursor-pointer">
+                <p id="cameraStatusText" class="text-[10px] text-gray-300 leading-tight mt-0.5">
+                    Tips: Gerakkan tangan cepat ke atas untuk memukul. Angkat kedua tangan ke tengah untuk bertahan. Geser kedua tangan ke kiri/kanan untuk menghindar!
+                </p>
+            </div>
+
+            <!-- Clickable Arcade Control Buttons (Fallback & Touch) -->
+            <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-3 mx-auto">
+                <button id="btnDodgeLeft" class="btn-arcade px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-gradient-to-b from-purple-500 to-purple-700 border-2 border-purple-300 font-arcade text-sm sm:text-base text-white">
+                    ↺ [Q]
+                </button>
+                <button id="btnLeftPunch" class="btn-arcade px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 border-2 border-emerald-300 font-arcade text-base sm:text-lg text-white">
+                    ← KIRI [A]
+                </button>
+                <button id="btnBlock" class="btn-arcade px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-700 border-2 border-blue-300 font-arcade text-base sm:text-lg text-white">
+                    TAHAN [SPASI]
+                </button>
+                <button id="btnRightPunch" class="btn-arcade px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 border-2 border-emerald-300 font-arcade text-base sm:text-lg text-white">
+                    KANAN [D] →
+                </button>
+                <button id="btnDodgeRight" class="btn-arcade px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-gradient-to-b from-purple-500 to-purple-700 border-2 border-purple-300 font-arcade text-sm sm:text-base text-white">
+                    [E] ↻
+                </button>
+            </div>
+
+            <!-- PiP Webcam Preview -->
+            <div class="relative flex flex-col items-end gap-1 ml-auto">
+                <div class="relative w-32 h-24 sm:w-40 sm:h-28 rounded-xl overflow-hidden border-2 border-amber-400/80 bg-gray-900 shadow-xl">
+                    <video id="webcamVideo" class="hidden" playsinline muted></video>
+                    <canvas id="webcamCanvas" width="320" height="240" class="w-full h-full object-cover mirror-view"></canvas>
+                    <div id="pipPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-1 bg-slate-900/90 text-[10px] text-gray-300">
+                        <span class="text-lg mb-0.5">📷</span>
+                        <span>Kamera Mati</span>
+                    </div>
+                    <div id="handBadge" class="hidden absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-bold text-emerald-300 border border-emerald-400/50">
+                        SIAP
+                    </div>
+                </div>
+                <button id="toggleCameraBtn" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-[11px] shadow transition">
+                    Aktifkan Kamera
+                </button>
+            </div>
+        </footer>
+
+        <!-- START SCREEN OVERLAY -->
+        <div id="startOverlay" class="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+            <div class="max-w-md w-full bg-gradient-to-b from-slate-900 to-stone-950 border-2 border-amber-400 rounded-2xl p-6 text-center shadow-2xl">
+                <h1 class="font-arcade text-4xl sm:text-5xl text-amber-400 drop-shadow mb-2">TINJU ARCADE</h1>
+                <p class="text-sm text-gray-300 mb-5">
+                    Bertarung menggunakan pelacakan <strong class="text-emerald-400">dua tangan via kamera</strong> atau tetap seru dengan <strong class="text-cyan-300">Keyboard (A / D / Spasi)</strong>!
+                </p>
+
+                <div class="flex flex-col gap-3">
+                    <button id="startWithCamBtn" class="btn-arcade w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 border-2 border-emerald-300 font-arcade text-2xl text-white">
+                        🎥 MULAI + AKTIFKAN KAMERA
+                    </button>
+                    <button id="startNoCamBtn" class="btn-arcade w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 border-2 border-amber-300 font-arcade text-2xl text-white">
+                        ▶ MULAI PERTANDINGAN (KEYBOARD)
+                    </button>
+                </div>
+
+                <div class="mt-5 text-left bg-black/40 rounded-xl p-3 border border-white/10 text-xs text-gray-300 space-y-1">
+                    <div><span class="text-emerald-400 font-bold">Pukulan Kiri:</span> Tombol <kbd class="px-1.5 py-0.5 bg-gray-800 rounded border border-gray-600">A</kbd> / Ayun tangan kiri cepat</div>
+                    <div><span class="text-emerald-400 font-bold">Pukulan Kanan:</span> Tombol <kbd class="px-1.5 py-0.5 bg-gray-800 rounded border border-gray-600">D</kbd> / Ayun tangan kanan cepat</div>
+                    <div><span class="text-blue-400 font-bold">Bertahan:</span> Tahan <kbd class="px-1.5 py-0.5 bg-gray-800 rounded border border-gray-600">Spasi</kbd> / Angkat kedua tangan ke tengah</div>
+                    <div><span class="text-purple-400 font-bold">Menghindar:</span> <kbd class="px-1.5 py-0.5 bg-gray-800 rounded border border-gray-600">Q</kbd> / <kbd class="px-1.5 py-0.5 bg-gray-800 rounded border border-gray-600">E</kbd> / Geser badan & tangan ke samping</div>
+                </div>
+                <p id="startErrorMsg" class="hidden mt-3 text-xs text-red-400 font-semibold"></p>
+            </div>
+        </div>
+
+        <!-- END GAME / KO OVERLAY -->
+        <div id="endOverlay" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+            <div class="max-w-sm w-full bg-gradient-to-b from-slate-900 to-black border-2 border-amber-400 rounded-2xl p-6 text-center shadow-2xl">
+                <div id="endEmoji" class="text-5xl mb-2">🏆</div>
+                <h2 id="endTitle" class="font-arcade text-4xl sm:text-5xl text-amber-400 mb-2">MENANG K.O.!</h2>
+                <p id="endSubtitle" class="text-sm text-gray-300 mb-6">Lawan terjatuh! Hebat sekali!</p>
+                <button id="restartBtn" class="btn-arcade w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 border-2 border-emerald-300 font-arcade text-2xl text-white">
+                    ↻ MAIN LAGI
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // AUDIO ENGINE (Web Audio API - No external files)
+        // ==========================================
+        let audioCtx = null;
+        function ensureAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            try {
+                ensureAudio();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'punch') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.exponentialRampToValueAtTime(45, now + 0.14);
+                    gain.gain.setValueAtTime(0.45, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'critical') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(60, now + 0.2);
+                    gain.gain.setValueAtTime(0.5, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                } else if (type === 'block') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(110, now);
+                    osc.frequency.exponentialRampToValueAtTime(60, now + 0.08);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+                    osc.start(now);
+                    osc.stop(now + 0.09);
+                } else if (type === 'dodge') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(640, now + 0.12);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } else if (type === 'hurt') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(140, now);
+                    osc.frequency.exponentialRampToValueAtTime(40, now + 0.25);
+                    gain.gain.setValueAtTime(0.45, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
+                    osc.start(now);
+                    osc.stop(now + 0.26);
+                } else if (type === 'bell') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+                    gain.gain.setValueAtTime(0.35, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+                    osc.start(now);
+                    osc.stop(now + 0.8);
+                } else if (type === 'telegraph') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.linearRampToValueAtTime(780, now + 0.15);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                }
+            } catch (e) {
+                // Ignore audio errors safely
+            }
+        }
+
+        // ==========================================
+        // GAME STATE & ELEMENTS
+        // ==========================================
+        const state = {
+            running: false,
+            playerHp: 100,
+            enemyHp: 100,
+            stamina: 10,
+            timeLeft: 90,
+            isBlocking: false,
+            dodgeDir: null, // null, 'left', 'right', 'duck'
+            dodgeTimeout: null,
+            playerPunchCooldown: false,
+            enemyState: 'idle', // idle, telegraph_left, telegraph_right, attacking, hurt, ko
+            enemyOpenBonus: false,
+            cameraEnabled: false,
+            sensitivity: 55
+        };
+
+        const els = {
+            gameContainer: document.getElementById('gameContainer'),
+            playerHpBar: document.getElementById('playerHpBar'),
+            playerHpText: document.getElementById('playerHpText'),
+            enemyHpBar: document.getElementById('enemyHpBar'),
+            enemyHpText: document.getElementById('enemyHpText'),
+            staminaText: document.getElementById('staminaText'),
+            timerDisplay: document.getElementById('timerDisplay'),
+            opponentWrapper: document.getElementById('opponentWrapper'),
+            opponentHead: document.getElementById('opponentHead'),
+            enemyArmLeft: document.getElementById('enemyArmLeft'),
+            enemyArmRight: document.getElementById('enemyArmRight'),
+            faceNormal: document.getElementById('faceNormal'),
+            faceHurt: document.getElementById('faceHurt'),
+            telegraphBadge: document.getElementById('telegraphBadge'),
+            impactLayer: document.getElementById('impactLayer'),
+            playerForeground: document.getElementById('playerForeground'),
+            playerGloveLeft: document.getElementById('playerGloveLeft'),
+            playerGloveRight: document.getElementById('playerGloveRight'),
+            startOverlay: document.getElementById('startOverlay'),
+            startErrorMsg: document.getElementById('startErrorMsg'),
+            endOverlay: document.getElementById('endOverlay'),
+            endEmoji: document.getElementById('endEmoji'),
+            endTitle: document.getElementById('endTitle'),
+            endSubtitle: document.getElementById('endSubtitle'),
+            btnDodgeLeft: document.getElementById('btnDodgeLeft'),
+            btnDodgeRight: document.getElementById('btnDodgeRight'),
+            btnLeftPunch: document.getElementById('btnLeftPunch'),
+            btnRightPunch: document.getElementById('btnRightPunch'),
+            btnBlock: document.getElementById('btnBlock'),
+            toggleCameraBtn: document.getElementById('toggleCameraBtn'),
+            webcamVideo: document.getElementById('webcamVideo'),
+            webcamCanvas: document.getElementById('webcamCanvas'),
+            pipPlaceholder: document.getElementById('pipPlaceholder'),
+            handBadge: document.getElementById('handBadge'),
+            cameraStatusText: document.getElementById('cameraStatusText'),
+            sensSlider: document.getElementById('sensSlider'),
+            sensValue: document.getElementById('sensValue')
+        };
+
+        let timerInterval = null;
+        let enemyLoopTimeout = null;
+
+        function updateHUD() {
+            const pHp = Math.max(0, Math.round(state.playerHp));
+            const eHp = Math.max(0, Math.round(state.enemyHp));
+            els.playerHpBar.style.width = pHp + '%';
+            els.playerHpText.textContent = pHp;
+            els.enemyHpBar.style.width = eHp + '%';
+            els.enemyHpText.textContent = eHp;
+            els.staminaText.textContent = state.stamina;
+
+            const mins = String(Math.floor(state.timeLeft / 60)).padStart(2, '0');
+            const secs = String(state.timeLeft % 60).padStart(2, '0');
+            els.timerDisplay.textContent = `${mins}:${secs}`;
+        }
+
+        function triggerShake() {
+            els.gameContainer.classList.remove('shake');
+            void els.gameContainer.offsetWidth;
+            els.gameContainer.classList.add('shake');
+        }
+
+        function showImpactText(text, colorClass = 'text-yellow-300', x = 50, y = 38) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.className = `pop-effect font-arcade text-4xl sm:text-6xl absolute drop-shadow-[0_4px_4px_rgba(0,0,0,0.9)] ${colorClass}`;
+            div.style.left = `${x}%`;
+            div.style.top = `${y}%`;
+            els.impactLayer.appendChild(div);
+            setTimeout(() => div.remove(), 600);
+        }
+
+        // ==========================================
+        // PLAYER ACTIONS
+        // ==========================================
+        function setBlock(active) {
+            if (!state.running) return;
+            state.isBlocking = active;
+            if (active) {
+                els.playerGloveLeft.classList.add('glove-block-left');
+                els.playerGloveRight.classList.add('glove-block-right');
+            } else {
+                els.playerGloveLeft.classList.remove('glove-block-left');
+                els.playerGloveRight.classList.remove('glove-block-right');
+            }
+        }
+
+        function triggerDodge(dir) {
+            if (!state.running || state.enemyState === 'ko') return;
+            setBlock(false);
+            clearTimeout(state.dodgeTimeout);
+            state.dodgeDir = dir;
+
+            els.playerForeground.classList.remove('dodge-left', 'dodge-right', 'dodge-duck');
+            if (dir === 'left') els.playerForeground.classList.add('dodge-left');
+            else if (dir === 'right') els.playerForeground.classList.add('dodge-right');
+            else if (dir === 'duck') els.playerForeground.classList.add('dodge-duck');
+
+            playSound('dodge');
+
+            state.dodgeTimeout = setTimeout(() => {
+                state.dodgeDir = null;
+                els.playerForeground.classList.remove('dodge-left', 'dodge-right', 'dodge-duck');
+            }, 520);
+        }
+
+        function playerPunch(side) {
+            if (!state.running || state.playerPunchCooldown || state.enemyState === 'ko') return;
+            state.playerPunchCooldown = true;
+            setBlock(false);
+
+            const glove = side === 'left' ? els.playerGloveLeft : els.playerGloveRight;
+            const punchClass = side === 'left' ? 'glove-left-punch' : 'glove-right-punch';
+            glove.classList.add(punchClass);
+
+            setTimeout(() => glove.classList.remove(punchClass), 140);
+            setTimeout(() => { state.playerPunchCooldown = false; }, 220);
+
+            // Damage calculation
+            let dmg = 9;
+            let label = side === 'left' ? 'BAM!' : 'POW!';
+            let color = 'text-yellow-300';
+
+            if (state.enemyOpenBonus || state.enemyState === 'telegraph_left' || state.enemyState === 'telegraph_right') {
+                dmg = 16;
+                label = 'TELAK!!';
+                color = 'text-orange-400';
+                playSound('critical');
+            } else {
+                playSound('punch');
+            }
+
+            state.enemyHp -= dmg;
+            triggerShake();
+            showImpactText(label, color, side === 'left' ? 44 : 56, 36 + (Math.random() * 6 - 3));
+            reactOpponentHurt();
+            updateHUD();
+
+            if (state.enemyHp <= 0) {
+                endGame('win');
+            }
+        }
+
+        function reactOpponentHurt() {
+            if (state.enemyState === 'ko') return;
+            els.faceNormal.classList.add('hidden');
+            els.faceHurt.classList.remove('hidden');
+            els.opponentHead.setAttribute('transform', `translate(${Math.random() > 0.5 ? 10 : -10}, -6)`);
+            setTimeout(() => {
+                if (state.enemyState !== 'ko') {
+                    els.faceHurt.classList.add('hidden');
+                    els.faceNormal.classList.remove('hidden');
+                    els.opponentHead.setAttribute('transform', 'translate(0, 0)');
+                }
+            }, 220);
+        }
+
+        // ==========================================
+        // OPPONENT AI & TELEGRAPHING
+        // ==========================================
+        function scheduleEnemyAttack() {
+            clearTimeout(enemyLoopTimeout);
+            if (!state.running || state.enemyState === 'ko') return;
+
+            const delay = 1400 + Math.random() * 1400;
+            enemyLoopTimeout = setTimeout(() => {
+                if (!state.running || state.enemyState === 'ko') return;
+                const side = Math.random() < 0.5 ? 'left' : 'right';
+                startEnemyTelegraph(side);
+            }, delay);
+        }
+
+        function startEnemyTelegraph(side) {
+            state.enemyState = side === 'left' ? 'telegraph_left' : 'telegraph_right';
+            els.telegraphBadge.classList.remove('hidden');
+            playSound('telegraph');
+
+            const arm = side === 'left' ? els.enemyArmLeft : els.enemyArmRight;
+            arm.classList.add('telegraph-active');
+            arm.style.transform = side === 'left'
+                ? 'translate(-28px, -24px) rotate(-32deg) scale(1.12)'
+                : 'translate(28px, -24px) rotate(32deg) scale(1.12)';
+
+            // Attack lands after ~1.0s telegraph
+            enemyLoopTimeout = setTimeout(() => {
+                if (!state.running || state.enemyState === 'ko') return;
+                executeEnemyPunch(side);
+            }, 1000);
+        }
+
+        function executeEnemyPunch(side) {
+            state.enemyState = 'attacking';
+            els.telegraphBadge.classList.add('hidden');
+            const arm = side === 'left' ? els.enemyArmLeft : els.enemyArmRight;
+            arm.classList.remove('telegraph-active');
+            // Check player dodge or block
+            const dodged = state.dodgeDir === 'duck' ||
+                (side === 'left' && state.dodgeDir === 'right') ||
+                (side === 'right' && state.dodgeDir === 'left');
+
+            if (dodged) {
+                playSound('dodge');
+                showImpactText('LUPUT!!', 'text-purple-300', 50, 58);
+            } else if (state.isBlocking) {
+                playSound('block');
+                state.playerHp -= 3; // Heavily reduced damage
+                showImpactText('TANGKIS!', 'text-cyan-300', 50, 62);
+            } else {
+                playSound('hurt');
+                state.playerHp -= 14;
+                state.stamina = Math.max(0, state.stamina - 1);
+                triggerShake();
+                showImpactText('DUAK!', 'text-red-500', 50, 58);
+            }
+
+            updateHUD();
+
+            if (state.playerHp <= 0) {
+                endGame('lose');
+                return;
+            }
+
+            // Reset arm and briefly open enemy for counterattack
+            state.enemyOpenBonus = true;
+            setTimeout(() => {
+                arm.style.transform = 'none';
+                state.enemyState = 'idle';
+                setTimeout(() => {
+                    state.enemyOpenBonus = false;
+                }, 650);
+                scheduleEnemyAttack();
+            }, 300);
+        }
+
+        // ==========================================
+        // GAME LIFECYCLE
+        // ==========================================
+        function startGame() {
+            state.running = true;
+            state.playerHp = 100;
+            state.enemyHp = 100;
+            state.stamina = 10;
+            state.timeLeft = 90;
+            state.enemyState = 'idle';
+            state.isBlocking = false;
+            state.enemyOpenBonus = false;
+
+            els.opponentWrapper.style.transform = 'none';
+            els.opponentWrapper.classList.add('opponent-idle');
+            els.faceHurt.classList.add('hidden');
+            els.faceNormal.classList.remove('hidden');
+            els.telegraphBadge.classList.add('hidden');
+            els.enemyArmLeft.style.transform = 'none';
+            els.enemyArmRight.style.transform = 'none';
+            els.startOverlay.classList.add('hidden');
+            els.endOverlay.classList.add('hidden');
+
+            updateHUD();
+            playSound('bell');
+
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!state.running) return;
+                state.timeLeft -= 1;
+                updateHUD();
+                if (state.timeLeft <= 0) {
+                    if (state.playerHp >= state.enemyHp) endGame('win_time');
+                    else endGame('lose_time');
+                }
+            }, 1000);
+
+            scheduleEnemyAttack();
+        }
+
+        function endGame(result) {
+            state.running = false;
+            clearInterval(timerInterval);
+            clearTimeout(enemyLoopTimeout);
+            els.telegraphBadge.classList.add('hidden');
+            playSound('bell');
+
+            if (result === 'win' || result === 'win_time') {
+                state.enemyState = 'ko';
+                els.opponentWrapper.classList.remove('opponent-idle');
+                els.faceNormal.classList.add('hidden');
+                els.faceHurt.classList.remove('hidden');
+                els.opponentWrapper.style.transform = 'translateY(110px) rotate(82deg) scale(0.85)';
+                els.endEmoji.textContent = '🏆';
+                els.endTitle.textContent = result === 'win' ? 'MENANG K.O.!' : 'MENANG POIN!';
+                els.endSubtitle.textContent = 'Lawan berhasil dikalahkan. Refleks tinju kamu mantap!';
+            } else {
+                els.endEmoji.textContent = '🥊';
+                els.endTitle.textContent = result === 'lose' ? 'KAMU K.O.!' : 'KALAH POIN!';
+                els.endSubtitle.textContent = 'Jangan menyerah! Gunakan Tahan [Spasi] atau angkat kedua tangan saat lawan bersiap.';
+            }
+
+            setTimeout(() => {
+                els.endOverlay.classList.remove('hidden');
+            }, 600);
+        }
+
+        // ==========================================
+        // KEYBOARD & BUTTON CONTROLS
+        // ==========================================
+        window.addEventListener('keydown', (e) => {
+            if (!state.running) return;
+            const key = e.key.toLowerCase();
+            if (key === 'a' || e.key === 'ArrowLeft') {
+                playerPunch('left');
+            } else if (key === 'd' || e.key === 'ArrowRight') {
+                playerPunch('right');
+            } else if (key === 'q') {
+                triggerDodge('left');
+            } else if (key === 'e') {
+                triggerDodge('right');
+            } else if (key === 'shift') {
+                triggerDodge('duck');
+            } else if (key === 's' || e.key === 'ArrowDown' || e.code === 'Space') {
+                e.preventDefault();
+                setBlock(true);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const key = e.key.toLowerCase();
+            if (key === 's' || e.key === 'ArrowDown' || e.code === 'Space') {
+                setBlock(false);
+            }
+        });
+
+        els.btnDodgeLeft.addEventListener('click', () => triggerDodge('left'));
+        els.btnDodgeRight.addEventListener('click', () => triggerDodge('right'));
+        els.btnLeftPunch.addEventListener('click', () => playerPunch('left'));
+        els.btnRightPunch.addEventListener('click', () => playerPunch('right'));
+        els.btnBlock.addEventListener('mousedown', () => setBlock(true));
+        els.btnBlock.addEventListener('mouseup', () => setBlock(false));
+        els.btnBlock.addEventListener('mouseleave', () => setBlock(false));
+        els.btnBlock.addEventListener('touchstart', (e) => { e.preventDefault(); setBlock(true); });
+        els.btnBlock.addEventListener('touchend', (e) => { e.preventDefault(); setBlock(false); });
+
+        els.sensSlider.addEventListener('input', (e) => {
+            state.sensitivity = Number(e.target.value);
+            els.sensValue.textContent = state.sensitivity;
+        });
+
+        // Start & Restart Buttons
+        document.getElementById('startNoCamBtn').addEventListener('click', () => {
+            startGame();
+        });
+        document.getElementById('startWithCamBtn').addEventListener('click', async () => {
+            const ok = await enableCamera();
+            if (ok) {
+                startGame();
+            } else {
+                els.startErrorMsg.classList.remove('hidden');
+                els.startErrorMsg.textContent = 'Kamera tidak dapat diakses. Anda tetap bisa bermain menggunakan Keyboard (A / D / Spasi)!';
+            }
+        });
+        document.getElementById('restartBtn').addEventListener('click', () => {
+            startGame();
+        });
+        els.toggleCameraBtn.addEventListener('click', () => {
+            if (state.cameraEnabled) disableCamera();
+            else enableCamera();
+        });
+
+        // ==========================================
+        // MEDIAPIPE HANDS (TWO-HAND TRACKING)
+        // ==========================================
+        let mpCamera = null;
+        let mpHands = null;
+        const handTracker = {
+            left: { y: null, size: null, cooldown: 0 },
+            right: { y: null, size: null, cooldown: 0 }
+        };
+
+        async function enableCamera() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                els.cameraStatusText.textContent = 'Browser tidak mendukung kamera. Gunakan keyboard (A/D/Spasi).';
+                return false;
+            }
+            if (typeof Hands === 'undefined' || typeof Camera === 'undefined') {
+                els.cameraStatusText.textContent = 'Library kamera gagal dimuat. Gunakan keyboard (A/D/Spasi).';
+                return false;
+            }
+
+            try {
+                els.toggleCameraBtn.textContent = 'Memuat...';
+                if (!mpHands) {
+                    mpHands = new Hands({
+                        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+                    });
+                    mpHands.setOptions({
+                        maxNumHands: 2,
+                        modelComplexity: 0,
+                        minDetectionConfidence: 0.55,
+                        minTrackingConfidence: 0.5
+                    });
+                    mpHands.onResults(onHandResults);
+                }
+
+                mpCamera = new Camera(els.webcamVideo, {
+                    onFrame: async () => {
+                        if (state.cameraEnabled && mpHands) {
+                            await mpHands.send({ image: els.webcamVideo });
+                        }
+                    },
+                    width: 320,
+                    height: 240
+                });
+
+                await mpCamera.start();
+                state.cameraEnabled = true;
+                els.pipPlaceholder.classList.add('hidden');
+                els.handBadge.classList.remove('hidden');
+                els.toggleCameraBtn.textContent = 'Matikan Kamera';
+                els.toggleCameraBtn.classList.replace('bg-amber-500', 'bg-red-500');
+                els.toggleCameraBtn.classList.replace('text-black', 'text-white');
+                els.cameraStatusText.textContent = 'Kamera aktif! Gerakkan tangan ke atas/depan untuk memukul.';
+                return true;
+            } catch (err) {
+                state.cameraEnabled = false;
+                if (mpCamera && mpCamera.stop) {
+                    try { mpCamera.stop(); } catch (e) {}
+                }
+                mpCamera = null;
+                els.toggleCameraBtn.textContent = 'Aktifkan Kamera';
+                els.toggleCameraBtn.classList.replace('bg-red-500', 'bg-amber-500');
+                els.toggleCameraBtn.classList.replace('text-white', 'text-black');
+
+                const isPermissionDenied = err && (err.name === 'NotAllowedError' || String(err).includes('Permission denied'));
+                const friendlyMsg = isPermissionDenied
+                    ? 'Izin kamera ditolak oleh browser/iframe. Izinkan akses kamera di pengaturan browser, atau langsung main pakai Keyboard (A / D / Spasi)!'
+                    : 'Kamera tidak tersedia. Langsung main pakai Keyboard (A / D / Spasi)!';
+
+                els.cameraStatusText.textContent = friendlyMsg;
+                return false;
+            }
+        }
+
+        function disableCamera() {
+            state.cameraEnabled = false;
+            if (mpCamera && mpCamera.stop) {
+                try { mpCamera.stop(); } catch (e) {}
+            }
+            const ctx = els.webcamCanvas.getContext('2d');
+            ctx.clearRect(0, 0, els.webcamCanvas.width, els.webcamCanvas.height);
+            els.pipPlaceholder.classList.remove('hidden');
+            els.handBadge.classList.add('hidden');
+            els.toggleCameraBtn.textContent = 'Aktifkan Kamera';
+            els.toggleCameraBtn.classList.replace('bg-red-500', 'bg-amber-500');
+            els.toggleCameraBtn.classList.replace('text-white', 'text-black');
+            els.cameraStatusText.textContent = 'Kamera dimatikan. Bermain dengan keyboard (A/D/Spasi).';
+        }
+
+        function onHandResults(results) {
+            const canvas = els.webcamCanvas;
+            const ctx = canvas.getContext('2d');
+            ctx.save();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
+
+            const landmarksList = results.multiHandLandmarks || [];
+            const now = Date.now();
+            // Velocity threshold mapped from slider (higher sensitivity = lower threshold)
+            const moveThreshold = 0.14 - (state.sensitivity / 100) * 0.095;
+
+            let leftHandCenter = null;
+            let rightHandCenter = null;
+
+            for (const lm of landmarksList) {
+                // Draw simple tracking dots on PiP canvas
+                ctx.fillStyle = '#4ade80';
+                for (let i = 0; i < lm.length; i += 4) {
+                    const p = lm[i];
+                    ctx.beginPath();
+                    ctx.arc(p.x * canvas.width, p.y * canvas.height, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Calculate center & rough hand size using wrist (0) and middle finger MCP (9)
+                const wrist = lm[0];
+                const mid = lm[9];
+                const center = {
+                    x: (wrist.x + mid.x) / 2,
+                    y: (wrist.y + mid.y) / 2,
+                    size: Math.hypot(wrist.x - mid.x, wrist.y - mid.y)
+                };
+
+                // Mirrored webcam: x > 0.5 is user's left hand, x <= 0.5 is user's right hand
+                if (center.x > 0.5) {
+                    leftHandCenter = center;
+                } else {
+                    rightHandCenter = center;
+                }
+            }
+
+            // Detect BLOCK or DODGE with both hands
+            let blockingByCam = false;
+            if (leftHandCenter && rightHandCenter) {
+                const dist = Math.hypot(leftHandCenter.x - rightHandCenter.x, leftHandCenter.y - rightHandCenter.y);
+                const avgX = (leftHandCenter.x + rightHandCenter.x) / 2;
+                const avgY = (leftHandCenter.y + rightHandCenter.y) / 2;
+                const bothHigh = leftHandCenter.y < 0.62 && rightHandCenter.y < 0.62;
+
+                if (state.running && !state.dodgeDir) {
+                    // Mirrored: avgX > 0.66 means user leaned/moved hands to their LEFT
+                    if (avgX > 0.66) {
+                        triggerDodge('left');
+                        els.handBadge.textContent = 'HINDAR KIRI';
+                    } else if (avgX < 0.34) {
+                        triggerDodge('right');
+                        els.handBadge.textContent = 'HINDAR KANAN';
+                    } else if (avgY > 0.78) {
+                        triggerDodge('duck');
+                        els.handBadge.textContent = 'MENUNDUK';
+                    }
+                }
+
+                if (dist < 0.38 && bothHigh && !state.dodgeDir) {
+                    blockingByCam = true;
+                }
+            }
+
+            if (state.running) {
+                if (blockingByCam) {
+                    setBlock(true);
+                    els.handBadge.textContent = 'BERTAHAN';
+                    els.handBadge.className = 'absolute top-1 left-1 px-1.5 py-0.5 rounded bg-blue-600/80 text-[9px] font-bold text-white border border-blue-300';
+                } else {
+                    // Only release camera block if user isn't holding keyboard block
+                    if (els.handBadge.textContent === 'BERTAHAN') {
+                        setBlock(false);
+                    }
+                    els.handBadge.textContent = landmarksList.length > 0 ? `${landmarksList.length} TANGAN` : 'SIAP';
+                    els.handBadge.className = 'absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-bold text-emerald-300 border border-emerald-400/50';
+                }
+            }
+
+            // Detect LEFT punch (fast upward or forward size spike)
+            if (leftHandCenter && !blockingByCam) {
+                const prev = handTracker.left;
+                if (prev.y !== null && now > prev.cooldown && state.running) {
+                    const dy = prev.y - leftHandCenter.y; // positive = moved up
+                    const dSize = leftHandCenter.size - prev.size; // positive = moved closer
+                    if (dy > moveThreshold || dSize > moveThreshold * 0.7) {
+                        playerPunch('left');
+                        prev.cooldown = now + 380;
+                    }
+                }
+                prev.y = leftHandCenter.y;
+                prev.size = leftHandCenter.size;
+            } else {
+                handTracker.left.y = null;
+            }
+
+            // Detect RIGHT punch
+            if (rightHandCenter && !blockingByCam) {
+                const prev = handTracker.right;
+                if (prev.y !== null && now > prev.cooldown && state.running) {
+                    const dy = prev.y - rightHandCenter.y;
+                    const dSize = rightHandCenter.size - prev.size;
+                    if (dy > moveThreshold || dSize > moveThreshold * 0.7) {
+                        playerPunch('right');
+                        prev.cooldown = now + 380;
+                    }
+                }
+                prev.y = rightHandCenter.y;
+                prev.size = rightHandCenter.size;
+            } else {
+                handTracker.right.y = null;
+            }
+
+            ctx.restore();
+        }
+    </script>
+</body>
+</html>
