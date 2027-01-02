@@ -153,7 +153,8 @@
 </head>
 <body class="relative w-full h-full bg-[#020405] overflow-hidden">
     <audio id="bgMusic" src="bgm/bgm.mp3" loop></audio>
-
+    <audio id="scream" src="bgm/scream2.mp3" ></audio>
+    <audio id="kunti" src="bgm/kunti.mp3" ></audio>
     <!-- Main Viewport -->
     <div id="gameContainer" class="relative w-full h-full overflow-hidden">
 
@@ -318,10 +319,10 @@
                 </div>
 
                 <h1 class="font-horror text-5xl sm:text-6xl text-red-500 blood-glow leading-none mb-2">
-                    PEMBURU HANTU
+                    HAPEMU Telah Dikutuk
                 </h1>
                 <p class="text-xs sm:text-sm text-gray-300 leading-relaxed mb-4">
-                    Gunakan <strong>kamera & gyroscope</strong> smartphone untuk memburu arwah tersesat di 5 lokasi terkutuk. Jangan biarkan mereka mendekat!
+                    Gunakan <strong>kamera & gyroscope</strong> smartphone untuk memburu arwah tersesat di sekitarmu. Jangan biarkan mereka mendekat!
                 </p>
 
                 <!-- Level Selector Grid -->
@@ -641,6 +642,7 @@
                 bgMusic.pause();
                 bgMusic.currentTime = 0;
             }
+            
 
             // =========================================================================
             // 2. LEVEL DEFINITIONS
@@ -1694,6 +1696,7 @@
             // 9. JUMPSCARE, COMBAT & LEVEL LOGIC
             // =========================================================================
             function triggerJumpScare(ghost) {
+                console.log(ghost)
                 sfx.playJumpScare();
                 if (navigator.vibrate) navigator.vibrate([120, 40, 180]);
                 gameContainer.classList.remove('heavy-shake');
@@ -1706,10 +1709,17 @@
                 jCtx.fillRect(0, 0, width, height);
                 drawHorrorGhost(ghost, width / 2, height / 2, Math.min(width, height) / 110, performance.now() / 1000, jCtx, true);
                 jumpscareOverlay.classList.remove('hidden');
-
+                if(ghost.type=="kuntilanak"){
+                    document.getElementById("kunti").play();
+                }else{
+                    document.getElementById("scream").play();
+              
+                }
+                
                 setTimeout(() => {
                     jumpscareOverlay.classList.add('hidden');
                     damageFlash.style.opacity = '0';
+                   
                 }, 320);
             }
 
