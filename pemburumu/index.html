@@ -1,0 +1,2397 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PEMBURU HANTU — AR Horror Shooter</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Creepster&family=JetBrains+Mono:wght@500;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020405;
+            font-family: 'Rajdhani', sans-serif;
+            touch-action: none;
+            color: #e5e7eb;
+        }
+        .font-horror { font-family: 'Creepster', cursive; letter-spacing: 0.06em; }
+        .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+
+        /* Dynamic Level Atmosphere Overlays */
+        .night-vision-tint {
+            background: radial-gradient(circle at center, rgba(16, 185, 129, 0.03) 0%, rgba(3, 18, 16, 0.52) 68%, rgba(0, 0, 0, 0.94) 100%);
+            pointer-events: none;
+            transition: background 0.8s ease;
+        }
+        .night-vision-tint.blood-moon {
+            background: radial-gradient(circle at center, rgba(185, 28, 28, 0.06) 0%, rgba(45, 5, 8, 0.58) 65%, rgba(0, 0, 0, 0.96) 100%);
+        }
+        .scanlines {
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.22),
+                rgba(0, 0, 0, 0.22) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+            pointer-events: none;
+        }
+        /* Subtle animated film grain */
+        .film-grain {
+            background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 0);
+            background-size: 4px 4px;
+            opacity: 0.35;
+            pointer-events: none;
+            animation: grainShift 0.25s steps(2) infinite;
+        }
+        @keyframes grainShift {
+            0% { transform: translate(0, 0); }
+            50% { transform: translate(-2px, 1px); }
+            100% { transform: translate(1px, -2px); }
+        }
+
+        /* Vignette & Low Sanity Pulse */
+        .vignette-damage {
+            box-shadow: inset 0 0 110px 42px rgba(220, 38, 38, 0.92);
+            transition: opacity 0.2s ease-out;
+        }
+        @keyframes heartbeatVignette {
+            0%, 100% { box-shadow: inset 0 0 80px 18px rgba(153, 27, 27, 0.35); }
+            18% { box-shadow: inset 0 0 115px 38px rgba(220, 38, 38, 0.72); }
+            34% { box-shadow: inset 0 0 80px 18px rgba(153, 27, 27, 0.35); }
+            50% { box-shadow: inset 0 0 105px 30px rgba(185, 28, 28, 0.6); }
+        }
+        .low-sanity-pulse {
+            animation: heartbeatVignette 1.15s ease-in-out infinite;
+        }
+
+        /* Chromatic aberration glitch when ghost near */
+        .glitch-overlay {
+            background: linear-gradient(90deg, rgba(255,0,0,0.08), rgba(0,255,150,0.04), rgba(0,0,255,0.06));
+            mix-blend-mode: screen;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.1s;
+        }
+
+        .blood-glow {
+            text-shadow: 0 0 12px rgba(220, 38, 38, 0.95), 0 0 28px rgba(127, 29, 29, 0.85);
+        }
+        .sick-green-glow {
+            text-shadow: 0 0 10px rgba(52, 211, 153, 0.85), 0 0 22px rgba(6, 95, 70, 0.75);
+        }
+        .horror-panel {
+            background: rgba(5, 8, 9, 0.82);
+            border: 1px solid rgba(185, 28, 28, 0.45);
+            box-shadow: 0 0 24px rgba(0, 0, 0, 0.85), inset 0 0 14px rgba(127, 29, 29, 0.18);
+        }
+
+        /* Fire Button */
+        .btn-shoot {
+            background: radial-gradient(circle at 35% 35%, rgba(220, 38, 38, 0.95), rgba(69, 10, 10, 0.96));
+            box-shadow: 0 0 26px rgba(220, 38, 38, 0.55), inset 0 2px 8px rgba(255, 200, 200, 0.45);
+            transition: transform 0.07s ease, box-shadow 0.07s ease;
+        }
+        .btn-shoot:active, .btn-shoot.pressed {
+            transform: scale(0.9);
+            box-shadow: 0 0 42px rgba(248, 113, 113, 0.95), inset 0 0 14px rgba(255, 255, 255, 0.75);
+        }
+        .btn-shoot.locked {
+            background: radial-gradient(circle at 35% 35%, rgba(251, 191, 36, 0.98), rgba(185, 28, 28, 0.98));
+            box-shadow: 0 0 38px rgba(251, 146, 60, 0.95), inset 0 0 12px rgba(255, 255, 255, 0.8);
+        }
+
+        /* Radar sweep */
+        @keyframes radarSweep {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .radar-sweep {
+            background: conic-gradient(from 0deg, rgba(16, 185, 129, 0.48) 0deg, rgba(16, 185, 129, 0.0) 68deg, transparent 360deg);
+            animation: radarSweep 2.4s linear infinite;
+        }
+
+        /* Screen Shake & Recoil */
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-7px, 5px) rotate(-0.4deg); }
+            40% { transform: translate(7px, -5px) rotate(0.4deg); }
+            60% { transform: translate(-5px, -4px); }
+            80% { transform: translate(5px, 4px); }
+        }
+        .shake { animation: screenShake 0.24s linear; }
+
+        @keyframes heavyShake {
+            0%, 100% { transform: translate(0, 0); }
+            15% { transform: translate(-14px, 10px) rotate(-1.2deg); }
+            35% { transform: translate(14px, -12px) rotate(1.4deg); }
+            55% { transform: translate(-10px, -8px) rotate(-0.8deg); }
+            75% { transform: translate(10px, 8px) rotate(0.8deg); }
+        }
+        .heavy-shake { animation: heavyShake 0.42s linear; }
+
+        @keyframes reticleRecoil {
+            0% { transform: translate(-50%, -50%) scale(1.26); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+        .recoil { animation: reticleRecoil 0.14s ease-out; }
+    </style>
+</head>
+<body class="relative w-full h-full bg-[#020405] overflow-hidden">
+    <audio id="bgMusic" src="bgm/bgm.mp3" loop></audio>
+    <audio id="scream" src="bgm/scream2.mp3"></audio>
+    <audio id="kunti" src="bgm/kunti.mp3"></audio>
+    <!-- Main Viewport -->
+    <div id="gameContainer" class="relative w-full h-full overflow-hidden">
+
+        <!-- 1. AR Live Camera Feed -->
+        <video id="cameraFeed" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover z-0 opacity-0 transition-opacity duration-700"></video>
+
+        <!-- 2. Main Interactive Canvas -->
+        <canvas id="gameCanvas" class="absolute inset-0 w-full h-full z-10 block"></canvas>
+
+        <!-- 3. Atmosphere Overlays -->
+        <div id="nvOverlay" class="absolute inset-0 night-vision-tint z-20"></div>
+        <div class="absolute inset-0 scanlines z-20 opacity-65"></div>
+        <div class="absolute inset-0 film-grain z-20"></div>
+        <div id="glitchOverlay" class="absolute inset-0 glitch-overlay z-20"></div>
+
+        <!-- 4. Low Sanity & Damage Vignette -->
+        <div id="lowSanityOverlay" class="hidden absolute inset-0 z-20 pointer-events-none low-sanity-pulse"></div>
+        <div id="damageFlash" class="absolute inset-0 vignette-damage z-20 pointer-events-none opacity-0"></div>
+
+        <!-- 5. Off-screen Directional Ghost Indicator Layer (di atas vignette agar tajam) -->
+        <canvas id="indicatorCanvas" class="absolute inset-0 w-full h-full z-30 pointer-events-none"></canvas>
+
+        <!-- 6. Brief Jump-Scare Flash Overlay -->
+        <div id="jumpscareOverlay" class="hidden absolute inset-0 z-40 pointer-events-none flex items-center justify-center bg-black/80">
+            <canvas id="jumpscareCanvas" class="w-full h-full"></canvas>
+        </div>
+
+        <!-- 7. Center Tactical Horror Reticle -->
+        <div id="reticle" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none">
+            <svg width="116" height="116" viewBox="0 0 116 116">
+                <circle id="reticleRing" cx="58" cy="58" r="42" fill="none" stroke="#34d399" stroke-width="1.6" stroke-dasharray="10 7" opacity="0.85"/>
+                <path d="M22 38 L22 22 L38 22" fill="none" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M94 38 L94 22 L78 22" fill="none" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M22 78 L22 94 L38 94" fill="none" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M94 78 L94 94 L78 94" fill="none" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round"/>
+                <line x1="58" y1="8" x2="58" y2="28" stroke="#34d399" stroke-width="1.8"/>
+                <line x1="58" y1="88" x2="58" y2="108" stroke="#34d399" stroke-width="1.8"/>
+                <line x1="8" y1="58" x2="28" y2="58" stroke="#34d399" stroke-width="1.8"/>
+                <line x1="88" y1="58" x2="108" y2="58" stroke="#34d399" stroke-width="1.8"/>
+                <circle id="reticleDot" cx="58" cy="58" r="3.5" fill="#ef4444"/>
+            </svg>
+            <div id="lockLabel" class="hidden absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] font-mono-tech font-bold tracking-widest text-amber-300 bg-red-950/90 border border-red-500 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                TERKUNCI
+            </div>
+        </div>
+
+        <!-- 8. IN-GAME HUD -->
+        <div id="hud" class="hidden absolute inset-0 z-30 pointer-events-none flex flex-col justify-between p-3 sm:p-4">
+
+            <!-- Top Row -->
+            <div class="flex items-start justify-between gap-2">
+                <!-- Left: Level, Score, Ghosts Remaining, HP/Sanity -->
+                <div class="flex flex-col gap-1.5 max-w-[63vw]">
+                    <div class="horror-panel rounded-xl px-3 py-1.5 flex items-center gap-2.5">
+                        <div>
+                            <div class="text-[9px] font-mono-tech text-red-400 tracking-widest leading-none">LEVEL <span id="levelNum">1</span></div>
+                            <div id="levelTitleHud" class="text-xs sm:text-sm font-bold text-white leading-tight truncate max-w-[140px] sm:max-w-[200px]">TERAS RUMAH KOSONG</div>
+                        </div>
+                        <div class="h-7 w-px bg-red-500/35"></div>
+                        <div>
+                            <div class="text-[9px] font-mono-tech text-emerald-400 tracking-widest leading-none">SISA</div>
+                            <div id="remainingVal" class="text-xl font-bold text-emerald-300 leading-tight sick-green-glow">5</div>
+                        </div>
+                        <div class="h-7 w-px bg-red-500/35"></div>
+                        <div>
+                            <div class="text-[9px] font-mono-tech text-amber-300 tracking-widest leading-none">SKOR</div>
+                            <div id="scoreVal" class="text-xl font-bold text-white leading-tight">0</div>
+                        </div>
+                    </div>
+
+                    <!-- HP / Sanity Bar -->
+                    <div class="horror-panel rounded-xl px-3 py-1.5 w-48 sm:w-56">
+                        <div class="flex justify-between items-center text-[10px] font-mono-tech tracking-wider mb-1">
+                            <span class="text-red-300">KEWARASAN / HP</span>
+                            <span id="hpText" class="text-white font-bold">100%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-black rounded-full overflow-hidden border border-red-900/80">
+                            <div id="hpBar" class="h-full bg-gradient-to-r from-red-700 via-emerald-500 to-emerald-400 transition-all duration-200" style="width: 100%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Controls -->
+                    <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+                        <span id="camBadge" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-black/80 border border-emerald-500/40 text-emerald-300">
+                            Mode Simulasi
+                        </span>
+                        <button id="toggleControlBtn" type="button" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-black/80 border border-red-500/50 text-red-200 active:scale-95 transition">
+                            KONTROL: SENTUH
+                        </button>
+                        <button id="resetYawBtn" type="button" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-black/80 border border-amber-500/50 text-amber-200 active:scale-95 transition">
+                            RESET
+                        </button>
+                        <button id="muteBtnHud" type="button" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-black/80 border border-emerald-400/50 text-emerald-200 active:scale-95 transition">
+                            SUARA: ON
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right: EMF Radar -->
+                <div class="flex flex-col items-end gap-1">
+                    <div class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-black/85 border-2 border-emerald-500/70 shadow-[0_0_20px_rgba(16,185,129,0.28)] overflow-hidden">
+                        <div class="absolute inset-2 rounded-full border border-emerald-500/25"></div>
+                        <div class="absolute inset-6 rounded-full border border-emerald-500/25"></div>
+                        <div class="absolute top-1/2 left-0 w-full h-px bg-emerald-500/25"></div>
+                        <div class="absolute left-1/2 top-0 h-full w-px bg-emerald-500/25"></div>
+                        <div class="absolute inset-0" style="background: conic-gradient(from -30deg, rgba(220,38,38,0.22) 0deg, rgba(220,38,38,0.22) 60deg, transparent 60deg);"></div>
+                        <div class="absolute inset-0 radar-sweep rounded-full"></div>
+                        <div class="absolute top-1/2 left-1/2 w-2 h-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-300 shadow-[0_0_8px_#34d399]"></div>
+                        <canvas id="radarCanvas" class="absolute inset-0 w-full h-full"></canvas>
+                    </div>
+                    <div id="radarLabel" class="text-[9px] font-mono-tech text-emerald-300 bg-black/80 px-2 py-0.5 rounded-full border border-emerald-500/40 tracking-widest">
+                        EMF • 0°
+                    </div>
+                </div>
+            </div>
+
+            <!-- Boss Health Bar (Level 5) -->
+            <div id="bossHud" class="hidden self-center w-full max-w-md horror-panel rounded-xl px-4 py-2 border-red-500/80">
+                <div class="flex justify-between items-center text-xs font-mono-tech mb-1">
+                    <span class="text-red-400 font-bold tracking-widest blood-glow">BOSS: RAJA GENDERUWO</span>
+                    <span id="bossHpText" class="text-amber-300 font-bold">100%</span>
+                </div>
+                <div class="w-full h-3 bg-black rounded-full overflow-hidden border border-red-500/60">
+                    <div id="bossHpBar" class="h-full bg-gradient-to-r from-red-900 via-red-500 to-amber-400 transition-all duration-150" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- Bottom Row: Ammo & Trigger -->
+            <div class="flex items-end justify-between gap-3">
+                <!-- Ammo -->
+                <div class="pointer-events-auto horror-panel rounded-2xl px-3.5 py-2.5 flex flex-col gap-1.5 min-w-[152px]">
+                    <div class="flex items-center justify-between text-[10px] font-mono-tech tracking-widest">
+                        <span class="text-red-300">AMUNISI</span>
+                        <span id="ammoCount" class="text-white font-bold">12 / 12</span>
+                    </div>
+                    <div id="ammoPips" class="grid grid-cols-6 gap-1"></div>
+                    <button id="reloadBtn" type="button" class="mt-0.5 w-full py-1.5 rounded-lg bg-red-950/90 border border-red-500/70 text-red-100 font-mono-tech text-xs font-bold tracking-widest active:scale-95 transition hover:bg-red-900/80">
+                        RELOAD
+                    </button>
+                </div>
+
+                <!-- Trigger Button -->
+                <button id="shootBtn" type="button" class="pointer-events-auto btn-shoot w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-red-200/80 flex flex-col items-center justify-center text-white font-bold tracking-wider">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mb-0.5">
+                        <circle cx="12" cy="12" r="9"/>
+                        <line x1="12" y1="3" x2="12" y2="7"/>
+                        <line x1="12" y1="17" x2="12" y2="21"/>
+                        <line x1="3" y1="12" x2="7" y2="12"/>
+                        <line x1="17" y1="12" x2="21" y2="12"/>
+                    </svg>
+                    <span class="text-sm sm:text-base leading-none">TEMBAK</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 9. TITLE SCREEN (with Level Selection) -->
+        <div id="startScreen" class="absolute inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/90 backdrop-blur-md overflow-y-auto">
+            <div class="w-full max-w-md horror-panel rounded-3xl p-5 sm:p-6 text-center flex flex-col items-center">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-950/80 border border-red-500/60 text-red-300 text-[10px] font-mono-tech tracking-widest mb-2">
+                    <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+                    PERINGATAN: MODE HOROR AR
+                </div>
+
+                <h1 class="font-horror text-5xl sm:text-6xl text-red-500 blood-glow leading-none mb-2">
+                    HAPEMU Telah Dikutuk
+                </h1>
+                <p class="text-xs sm:text-sm text-gray-300 leading-relaxed mb-4">
+                    Gunakan <strong>kamera & gyroscope</strong> smartphone untuk memburu arwah tersesat di sekitarmu. Jangan biarkan mereka mendekat!
+                </p>
+
+                <!-- Level Selector Grid -->
+                <div class="w-full text-left mb-4">
+                    <div class="text-[10px] font-mono-tech text-emerald-400 tracking-widest mb-1.5">PILIH LEVEL TERBUKA</div>
+                    <div id="levelSelectGrid" class="grid grid-cols-5 gap-1.5"></div>
+                    <div id="selectedLevelDesc" class="mt-2 text-xs font-mono-tech text-gray-300 bg-black/70 border border-red-900/60 rounded-lg px-2.5 py-1.5">
+                        Level 1: TERAS RUMAH KOSONG • 5 Hantu
+                    </div>
+                </div>
+
+                <!-- Toggles -->
+                <div class="flex items-center justify-center gap-2 w-full mb-4">
+                    <button id="toggleCameraStart" type="button" class="flex-1 py-2 px-2 rounded-xl bg-black border border-emerald-500/50 text-emerald-300 text-[11px] font-mono-tech font-bold active:scale-95 transition">
+                        KAMERA AR: ON
+                    </button>
+                    <button id="toggleAudioStart" type="button" class="flex-1 py-2 px-2 rounded-xl bg-black border border-red-500/50 text-red-300 text-[11px] font-mono-tech font-bold active:scale-95 transition">
+                        AUDIO: ON
+                    </button>
+                </div>
+
+                <!-- High Score -->
+                <div class="w-full py-2 px-4 rounded-xl bg-black/75 border border-white/10 flex items-center justify-between text-xs font-mono-tech mb-4">
+                    <span class="text-gray-400 tracking-wider">SKOR TERTINGGI</span>
+                    <span id="startHighScore" class="text-amber-300 font-bold text-sm">0</span>
+                </div>
+
+                <button id="startBtn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-red-700 via-red-600 to-red-800 border border-red-400/70 text-white font-bold text-lg tracking-widest shadow-[0_0_25px_rgba(220,38,38,0.55)] active:scale-95 transition">
+                    MULAI BERBURU
+                </button>
+                <div class="mt-2.5 text-[10px] font-mono-tech text-gray-500">
+                    Geser layar (drag) jika tidak memakai gyroscope.
+                </div>
+            </div>
+        </div>
+
+        <!-- 10. LEVEL CLEAR OVERLAY -->
+        <div id="levelClearScreen" class="hidden absolute inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/88 backdrop-blur-md">
+            <div class="w-full max-w-sm horror-panel rounded-3xl p-6 text-center border-emerald-500/70">
+                <div class="text-xs font-mono-tech text-emerald-400 tracking-widest mb-1">AREA DIBERSIHKAN</div>
+                <h2 class="font-horror text-4xl sm:text-5xl text-emerald-400 sick-green-glow mb-2">LEVEL SELESAI</h2>
+                <div id="clearSubtitle" class="text-sm text-gray-300 mb-5">Teras Rumah Kosong telah tenang... sementara.</div>
+
+                <div class="grid grid-cols-2 gap-2.5 mb-5 text-left">
+                    <div class="bg-black/80 border border-emerald-500/30 rounded-xl p-3">
+                        <div class="text-[10px] font-mono-tech text-emerald-300">SKOR SAAT INI</div>
+                        <div id="clearScore" class="text-2xl font-bold text-white">0</div>
+                    </div>
+                    <div class="bg-black/80 border border-amber-500/30 rounded-xl p-3">
+                        <div class="text-[10px] font-mono-tech text-amber-300">AKURASI</div>
+                        <div id="clearAccuracy" class="text-2xl font-bold text-amber-300">100%</div>
+                    </div>
+                    <div class="bg-black/80 border border-red-500/30 rounded-xl p-3 col-span-2 text-center">
+                        <div class="text-[10px] font-mono-tech text-emerald-300">BONUS PEMULIHAN</div>
+                        <div class="text-sm font-bold text-white">+30% KEWARASAN & AMUNISI PENUH</div>
+                    </div>
+                </div>
+
+                <button id="nextLevelBtn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 text-black font-bold text-lg tracking-widest shadow-[0_0_20px_rgba(16,185,129,0.5)] active:scale-95 transition">
+                    LANJUT LEVEL 2
+                </button>
+            </div>
+        </div>
+
+        <!-- 11. VICTORY / GAME OVER SCREEN -->
+        <div id="gameOverScreen" class="hidden absolute inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/92 backdrop-blur-md">
+            <div class="w-full max-w-sm horror-panel rounded-3xl p-6 text-center border-red-600/80">
+                <div id="endBadge" class="text-xs font-mono-tech text-red-400 tracking-widest mb-1">KEWARASAN HABIS</div>
+                <h2 id="endTitle" class="font-horror text-5xl text-red-500 blood-glow mb-4">KAU TEWAS</h2>
+
+                <div class="grid grid-cols-2 gap-2.5 mb-5 text-left">
+                    <div class="bg-black/80 border border-red-500/30 rounded-xl p-3">
+                        <div class="text-[10px] font-mono-tech text-red-300">SKOR AKHIR</div>
+                        <div id="finalScore" class="text-2xl font-bold text-white">0</div>
+                    </div>
+                    <div class="bg-black/80 border border-amber-500/30 rounded-xl p-3">
+                        <div class="text-[10px] font-mono-tech text-amber-300">SKOR TERTINGGI</div>
+                        <div id="finalHighScore" class="text-2xl font-bold text-amber-300">0</div>
+                    </div>
+                    <div class="bg-black/80 border border-emerald-500/30 rounded-xl p-3">
+                        <div class="text-[10px] font-mono-tech text-emerald-300">LEVEL TERCAPAI</div>
+                        <div id="finalLevel" class="text-2xl font-bold text-emerald-300">1</div>
+                    </div>
+                    <div class="bg-black/80 border border-purple-500/30 rounded-xl p-3">
+                        <div class="text-[10px] font-mono-tech text-purple-300">HANTU DIUSIR</div>
+                        <div id="finalBanished" class="text-2xl font-bold text-purple-300">0</div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <button id="restartBtn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-red-700 to-red-500 text-white font-bold text-lg tracking-widest active:scale-95 transition">
+                        COBA LAGI
+                    </button>
+                    <button id="backToMenuBtn" type="button" class="w-full py-2.5 rounded-xl bg-black border border-white/20 text-gray-300 font-mono-tech text-xs tracking-widest active:scale-95 transition">
+                        PILIH LEVEL
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // 1. HORROR PROCEDURAL AUDIO ENGINE (Web Audio API)
+            // =========================================================================
+            class HorrorAudio {
+                constructor() {
+                    this.ctx = null;
+                    this.muted = false;
+                    this.droneGain = null;
+                    this.droneOsc1 = null;
+                    this.droneOsc2 = null;
+                }
+                init() {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (!AudioCtx) return;
+                        this.ctx = new AudioCtx();
+                        this.startAmbientDrone();
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                }
+                startAmbientDrone() {
+                    if (!this.ctx || this.droneGain) return;
+                    this.droneGain = this.ctx.createGain();
+                    this.droneGain.gain.value = this.muted ? 0 : 0.045;
+                    this.droneGain.connect(this.ctx.destination);
+
+                    this.droneOsc1 = this.ctx.createOscillator();
+                    this.droneOsc1.type = 'sawtooth';
+                    this.droneOsc1.frequency.value = 46;
+
+                    this.droneOsc2 = this.ctx.createOscillator();
+                    this.droneOsc2.type = 'triangle';
+                    this.droneOsc2.frequency.value = 49.5;
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.value = 140;
+
+                    this.droneOsc1.connect(filter);
+                    this.droneOsc2.connect(filter);
+                    filter.connect(this.droneGain);
+                    this.droneOsc1.start();
+                    this.droneOsc2.start();
+                }
+                setMuted(m) {
+                    this.muted = m;
+                    if (this.droneGain && this.ctx) {
+                        this.droneGain.gain.setTargetAtTime(m ? 0 : 0.045, this.ctx.currentTime, 0.1);
+                    }
+                }
+                playShot() {
+                    if (this.muted || !this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(620, now);
+                    osc.frequency.exponentialRampToValueAtTime(70, now + 0.18);
+                    gain.gain.setValueAtTime(0.24, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                }
+                playHit() {
+                    if (this.muted || !this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(280, now);
+                    osc.frequency.exponentialRampToValueAtTime(110, now + 0.1);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.13);
+                }
+                playShriek() {
+                    if (this.muted || !this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const osc1 = this.ctx.createOscillator();
+                    const osc2 = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc1.type = 'sawtooth';
+                    osc2.type = 'square';
+                    osc1.frequency.setValueAtTime(1150, now);
+                    osc1.frequency.exponentialRampToValueAtTime(360, now + 0.42);
+                    osc2.frequency.setValueAtTime(1230, now);
+                    osc2.frequency.exponentialRampToValueAtTime(290, now + 0.42);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                    osc1.connect(gain);
+                    osc2.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc1.start(now);
+                    osc2.start(now);
+                    osc1.stop(now + 0.46);
+                    osc2.stop(now + 0.46);
+                }
+                playGrowl() {
+                    if (this.muted || !this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(88, now);
+                    osc.frequency.linearRampToValueAtTime(52, now + 0.35);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                }
+                playJumpScare() {
+                    if (this.muted || !this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    [920, 995, 1340, 145].forEach((f) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(f, now);
+                        osc.frequency.exponentialRampToValueAtTime(f * 0.55, now + 0.55);
+                        gain.gain.setValueAtTime(0.14, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.6);
+                    });
+                }
+                playReload() {
+                    if (this.muted || !this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    [260, 480, 690].forEach((f, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(f, now + i * 0.08);
+                        gain.gain.setValueAtTime(0.07, now + i * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.06);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + i * 0.08);
+                        osc.stop(now + i * 0.08 + 0.07);
+                    });
+                }
+                playHeartbeat() {
+                    if (this.muted || !this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    [0, 0.24].forEach((delay, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(idx === 0 ? 64 : 54, now + delay);
+                        osc.frequency.exponentialRampToValueAtTime(28, now + delay + 0.14);
+                        gain.gain.setValueAtTime(idx === 0 ? 0.28 : 0.2, now + delay);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.16);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + delay);
+                        osc.stop(now + delay + 0.17);
+                    });
+                }
+                playEmfStatic(intensity = 0.5) {
+                    if (this.muted || !this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(900 + Math.random() * 600, now);
+                    gain.gain.setValueAtTime(0.015 + intensity * 0.025, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+                }
+                playLevelClear() {
+                    if (this.muted || !this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    [293.66, 349.23, 440, 587.33].forEach((f, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(f, now + i * 0.12);
+                        gain.gain.setValueAtTime(0.11, now + i * 0.12);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.7);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + i * 0.12);
+                        osc.stop(now + i * 0.12 + 0.72);
+                    });
+                }
+            }
+
+            const sfx = new HorrorAudio();
+            const bgMusic = document.getElementById('bgMusic');
+            function playBgMusic() {
+                if (!bgMusic || sfx.muted) return;
+                bgMusic.muted = sfx.muted;
+                bgMusic.play().catch(() => {});
+            }
+            function stopBgMusic() {
+                if (!bgMusic) return;
+                bgMusic.pause();
+                bgMusic.currentTime = 0;
+            }
+
+            // =========================================================================
+            // 2. LEVEL DEFINITIONS
+            // =========================================================================
+            const LEVELS = [
+                {
+                    id: 1,
+                    title: 'TERAS RUMAH KOSONG',
+                    target: 5,
+                    spawnInterval: 2.3,
+                    maxConcurrent: 3,
+                    bloodMoon: false,
+                    fogAlpha: 0.06,
+                    pool: ['pocong', 'kuntilanak'],
+                    speedMult: 0.85,
+                    clearText: 'Teras tua ini sunyi kembali... namun sesuatu memanggil dari lorong sekolah.'
+                },
+                {
+                    id: 2,
+                    title: 'LORONG SEKOLAH TUA',
+                    target: 8,
+                    spawnInterval: 1.9,
+                    maxConcurrent: 4,
+                    bloodMoon: false,
+                    fogAlpha: 0.085,
+                    pool: ['kuntilanak', 'pocong', 'setan_merah'],
+                    speedMult: 1.0,
+                    clearText: 'Suara tawa dari ruang kelas berhenti. Lanjutkan ke kebun bambu.'
+                },
+                {
+                    id: 3,
+                    title: 'KEBUN BAMBU BERMIST',
+                    target: 10,
+                    spawnInterval: 1.65,
+                    maxConcurrent: 5,
+                    bloodMoon: false,
+                    fogAlpha: 0.13,
+                    pool: ['sundel', 'kuntilanak', 'pocong', 'setan_merah'],
+                    speedMult: 1.08,
+                    clearText: 'Kabut tebal terbelah. Kuburan keramat sudah menantimu di depan.'
+                },
+                {
+                    id: 4,
+                    title: 'KUBURAN KERAMAT',
+                    target: 12,
+                    spawnInterval: 1.45,
+                    maxConcurrent: 6,
+                    bloodMoon: true,
+                    fogAlpha: 0.14,
+                    pool: ['genderuwo', 'setan_merah', 'sundel', 'kuntilanak', 'pocong'],
+                    speedMult: 1.12,
+                    clearText: 'Bulan darah memudar. Penguasa kegelapan telah bangun di puncak!'
+                },
+                {
+                    id: 5,
+                    title: 'PUNCAK TERKUTUK (BOSS)',
+                    target: 1,
+                    isBoss: true,
+                    spawnInterval: 3.1,
+                    maxConcurrent: 4,
+                    bloodMoon: true,
+                    fogAlpha: 0.16,
+                    pool: ['kuntilanak', 'sundel', 'setan_merah', 'pocong'],
+                    speedMult: 1.15,
+                    clearText: 'Raja Genderuwo berhasil diusir! Kau selamat dari malam terkutuk.'
+                }
+            ];
+
+            // =========================================================================
+            // 3. GHOST ARCHETYPES
+            // =========================================================================
+            const GHOST_TYPES = {
+                pocong: { name: 'POCONG', hp: 2, points: 150, speed: 0.105, damage: 14, radius: 34, color: '#d1d5db' },
+                kuntilanak: { name: 'KUNTILANAK', hp: 2, points: 200, speed: 0.12, damage: 16, radius: 36, color: '#e5e7eb' },
+                sundel: { name: 'SUNDEL BOLONG', hp: 3, points: 280, speed: 0.10, damage: 20, radius: 38, color: '#cbd5e1' },
+                setan_merah: { name: 'SETAN MERAH', hp: 3, points: 320, speed: 0.115, damage: 22, radius: 40, color: '#dc2626' },
+                genderuwo: { name: 'GENDERUWO', hp: 5, points: 400, speed: 0.085, damage: 25, radius: 48, color: '#450a0a' },
+                boss: { name: 'RAJA GENDERUWO', hp: 22, points: 2500, speed: 0.045, damage: 30, radius: 74, color: '#2b0608' }
+            };
+
+            // =========================================================================
+            // 4. DOM & STATE
+            // =========================================================================
+            const gameContainer = document.getElementById('gameContainer');
+            const cameraFeed = document.getElementById('cameraFeed');
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const indicatorCanvas = document.getElementById('indicatorCanvas');
+            const iCtx = indicatorCanvas.getContext('2d');
+            const radarCanvas = document.getElementById('radarCanvas');
+            const rCtx = radarCanvas.getContext('2d');
+            const jumpscareOverlay = document.getElementById('jumpscareOverlay');
+            const jumpscareCanvas = document.getElementById('jumpscareCanvas');
+            const jCtx = jumpscareCanvas.getContext('2d');
+
+            const nvOverlay = document.getElementById('nvOverlay');
+            const glitchOverlay = document.getElementById('glitchOverlay');
+            const lowSanityOverlay = document.getElementById('lowSanityOverlay');
+            const damageFlash = document.getElementById('damageFlash');
+            const reticle = document.getElementById('reticle');
+            const reticleRing = document.getElementById('reticleRing');
+            const reticleDot = document.getElementById('reticleDot');
+            const lockLabel = document.getElementById('lockLabel');
+
+            const hud = document.getElementById('hud');
+            const levelNum = document.getElementById('levelNum');
+            const levelTitleHud = document.getElementById('levelTitleHud');
+            const remainingVal = document.getElementById('remainingVal');
+            const scoreVal = document.getElementById('scoreVal');
+            const hpText = document.getElementById('hpText');
+            const hpBar = document.getElementById('hpBar');
+            const ammoCount = document.getElementById('ammoCount');
+            const ammoPips = document.getElementById('ammoPips');
+            const bossHud = document.getElementById('bossHud');
+            const bossHpText = document.getElementById('bossHpText');
+            const bossHpBar = document.getElementById('bossHpBar');
+            const camBadge = document.getElementById('camBadge');
+            const radarLabel = document.getElementById('radarLabel');
+
+            const startScreen = document.getElementById('startScreen');
+            const levelClearScreen = document.getElementById('levelClearScreen');
+            const gameOverScreen = document.getElementById('gameOverScreen');
+            const levelSelectGrid = document.getElementById('levelSelectGrid');
+            const selectedLevelDesc = document.getElementById('selectedLevelDesc');
+            const startHighScore = document.getElementById('startHighScore');
+
+            const toggleControlBtn = document.getElementById('toggleControlBtn');
+            const resetYawBtn = document.getElementById('resetYawBtn');
+            const muteBtnHud = document.getElementById('muteBtnHud');
+            const reloadBtn = document.getElementById('reloadBtn');
+            const shootBtn = document.getElementById('shootBtn');
+            const toggleCameraStart = document.getElementById('toggleCameraStart');
+            const toggleAudioStart = document.getElementById('toggleAudioStart');
+            const startBtn = document.getElementById('startBtn');
+            const nextLevelBtn = document.getElementById('nextLevelBtn');
+            const restartBtn = document.getElementById('restartBtn');
+            const backToMenuBtn = document.getElementById('backToMenuBtn');
+
+            const STORAGE_KEY_HS = 'pemuru_hantu_hs_v2';
+            const STORAGE_KEY_LVL = 'pemuru_hantu_unlocked_v2';
+            let highScore = parseInt(localStorage.getItem(STORAGE_KEY_HS) || '0', 10) || 0;
+            let unlockedLevel = Math.max(1, Math.min(5, parseInt(localStorage.getItem(STORAGE_KEY_LVL) || '1', 10) || 1));
+            let selectedLevel = 1;
+            startHighScore.textContent = highScore.toLocaleString('id-ID');
+
+            const MAX_AMMO = 12;
+            const FOV_X = 64;
+            const FOV_Y = 50;
+
+            let width = window.innerWidth;
+            let height = window.innerHeight;
+            let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            let wantCamera = true;
+            let cameraActive = false;
+
+            // Gyroscope state (Rotation Matrix based - bebas gimbal lock)
+            let controlMode = 'touch';
+            let gyroSupported = false;
+            let gyroListening = false;
+            let gotStandardOrientation = false;
+            let absFallbackTimer = null;
+            let needsGyroCalibrate = false;
+            let rawGyroYaw = 0;
+            let rawGyroPitch = 0;
+            let gyroYawOffset = 0;
+            let gyroPitchOffset = 0;
+            let viewYaw = 0;
+            let viewPitch = 0;
+
+            let isPlaying = false;
+            let currentLevelIdx = 0;
+            let score = 0;
+            let hp = 100;
+            let ammo = MAX_AMMO;
+            let isReloading = false;
+            let reloadTimer = 0;
+            let totalBanished = 0;
+            let levelKills = 0;
+            let shotsFired = 0;
+            let shotsHit = 0;
+            let spawnTimer = 0;
+            let emfTimer = 0;
+            let heartbeatAccum = 0;
+            let glitchTimer = 0;
+            let lockedGhostId = null;
+            let prevLockedGhostId = null;
+            let muzzleFlashAlpha = 0;
+            let currentTime = performance.now() / 1000;
+
+            let ghosts = [];
+            let particles = [];
+            let popups = [];
+            let mistParticles = [];
+            let stars = [];
+            let nextGhostId = 1;
+
+            // =========================================================================
+            // 5. LEVEL SELECT UI
+            // =========================================================================
+            function renderLevelSelector() {
+                levelSelectGrid.innerHTML = '';
+                LEVELS.forEach(lvl => {
+                    const locked = lvl.id > unlockedLevel;
+                    const active = lvl.id === selectedLevel;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.textContent = locked ? '🔒' : String(lvl.id);
+                    btn.className = `py-2 rounded-xl font-mono-tech font-bold text-sm border transition ${
+                        locked
+                            ? 'bg-zinc-950/80 border-zinc-800 text-zinc-600 cursor-not-allowed'
+                            : active
+                                ? 'bg-red-700 border-red-300 text-white shadow-[0_0_12px_rgba(220,38,38,0.65)]'
+                                : 'bg-black/80 border-red-900/70 text-red-200 hover:border-red-500'
+                    }`;
+                    if (!locked) {
+                        btn.addEventListener('click', () => {
+                            selectedLevel = lvl.id;
+                            renderLevelSelector();
+                        });
+                    }
+                    levelSelectGrid.appendChild(btn);
+                });
+                const info = LEVELS[selectedLevel - 1];
+                selectedLevelDesc.textContent = `Level ${info.id}: ${info.title} • ${info.isBoss ? 'BOSS FIGHT' : info.target + ' Hantu'}`;
+            }
+            renderLevelSelector();
+
+            // =========================================================================
+            // 6. RESIZE, ENVIRONMENT & CAMERA
+            // =========================================================================
+            function resize() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                canvas.width = Math.floor(width * dpr);
+                canvas.height = Math.floor(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                indicatorCanvas.width = Math.floor(width * dpr);
+                indicatorCanvas.height = Math.floor(height * dpr);
+                iCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                jumpscareCanvas.width = Math.floor(width * dpr);
+                jumpscareCanvas.height = Math.floor(height * dpr);
+                jCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                const rRect = radarCanvas.getBoundingClientRect();
+                radarCanvas.width = Math.max(80, Math.floor((rRect.width || 100) * dpr));
+                radarCanvas.height = Math.max(80, Math.floor((rRect.height || 100) * dpr));
+                rCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function initEnv() {
+                stars = Array.from({ length: 75 }, () => ({
+                    yaw: Math.random() * 360,
+                    pitch: Math.random() * 44 - 2,
+                    size: Math.random() * 1.8 + 0.5,
+                    phase: Math.random() * Math.PI * 2
+                }));
+                mistParticles = Array.from({ length: 30 }, () => ({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: Math.random() * 75 + 35,
+                    vx: (Math.random() - 0.5) * 18
+                }));
+            }
+            window.addEventListener('resize', resize);
+            resize();
+            initEnv();
+
+            async function setupCamera() {
+                if (!wantCamera || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    setFallbackMode();
+                    return;
+                }
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: 'environment' } },
+                        audio: false
+                    });
+                    cameraFeed.srcObject = stream;
+                    await cameraFeed.play();
+                    cameraFeed.style.opacity = '0.84';
+                    cameraActive = true;
+                    camBadge.textContent = 'AR Kamera Aktif';
+                } catch (e) {
+                    setFallbackMode();
+                }
+            }
+            function setFallbackMode() {
+                cameraActive = false;
+                cameraFeed.style.opacity = '0';
+                camBadge.textContent = 'Mode Simulasi';
+            }
+
+            // =========================================================================
+            // 7. GYROSCOPE (3D Rotation Matrix - Anti Gimbal Lock) & TOUCH AIMING
+            // =========================================================================
+            function normAngle(d) { return ((d % 360) + 360) % 360; }
+            function angleDiff(a, b) {
+                let d = normAngle(a) - normAngle(b);
+                if (d > 180) d -= 360;
+                if (d < -180) d += 360;
+                return d;
+            }
+            function updateControlBadge() {
+                toggleControlBtn.textContent = controlMode === 'gyro' ? 'KONTROL: GYRO' : 'KONTROL: SENTUH';
+            }
+
+            function computeCameraAngles(alphaDeg, betaDeg, gammaDeg) {
+                const deg2rad = Math.PI / 180;
+                const a = alphaDeg * deg2rad;
+                const b = betaDeg * deg2rad;
+                const g = gammaDeg * deg2rad;
+
+                const ca = Math.cos(a), sa = Math.sin(a);
+                const cb = Math.cos(b), sb = Math.sin(b);
+                const cg = Math.cos(g), sg = Math.sin(g);
+
+                const fx = -ca * sg - sa * sb * cg;
+                const fy = -sa * sg + ca * sb * cg;
+                const fz = -cb * cg;
+
+                const horiz = Math.hypot(fx, fy);
+                const pitch = Math.asin(Math.max(-1, Math.min(1, fz))) * (180 / Math.PI);
+                const yaw = horiz >= 0.15 ? normAngle(Math.atan2(fx, fy) * (180 / Math.PI)) : rawGyroYaw;
+                return { yaw, pitch };
+            }
+
+            function processOrientationEvent(e, isAbsoluteFallback = false) {
+                if (e.alpha === null || e.beta === null || e.gamma === null) return;
+                if (!isAbsoluteFallback) {
+                    gotStandardOrientation = true;
+                } else if (gotStandardOrientation) {
+                    return;
+                }
+
+                const { yaw, pitch } = computeCameraAngles(e.alpha, e.beta, e.gamma);
+                gyroSupported = true;
+                rawGyroYaw = yaw;
+                rawGyroPitch = pitch;
+
+                if (needsGyroCalibrate) {
+                    gyroYawOffset = rawGyroYaw;
+                    gyroPitchOffset = Math.max(-25, Math.min(25, rawGyroPitch));
+                    viewYaw = 0;
+                    viewPitch = 0;
+                    needsGyroCalibrate = false;
+                }
+            }
+
+            function onOrientation(e) { processOrientationEvent(e, false); }
+            function onOrientationAbsolute(e) { processOrientationEvent(e, true); }
+
+            async function requestGyro() {
+                if (gyroListening) {
+                    if (gyroSupported && 'ontouchstart' in window) controlMode = 'gyro';
+                    updateControlBadge();
+                    return;
+                }
+
+                if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                    try {
+                        const res = await DeviceOrientationEvent.requestPermission();
+                        if (res === 'granted') {
+                            window.addEventListener('deviceorientation', onOrientation, true);
+                            gyroListening = true;
+                            controlMode = 'gyro';
+                        } else {
+                            controlMode = 'touch';
+                        }
+                    } catch (e) {
+                        controlMode = 'touch';
+                    }
+                } else if ('DeviceOrientationEvent' in window) {
+                    window.addEventListener('deviceorientation', onOrientation, true);
+                    gyroListening = true;
+                    absFallbackTimer = setTimeout(() => {
+                        if (!gotStandardOrientation) {
+                            window.addEventListener('deviceorientationabsolute', onOrientationAbsolute, true);
+                        }
+                    }, 1000);
+                    if ('ontouchstart' in window) controlMode = 'gyro';
+                } else {
+                    controlMode = 'touch';
+                }
+                updateControlBadge();
+            }
+
+            function calibrateGyroNow() {
+                if (gyroSupported) {
+                    gyroYawOffset = rawGyroYaw;
+                    gyroPitchOffset = Math.max(-25, Math.min(25, rawGyroPitch));
+                    needsGyroCalibrate = false;
+                } else {
+                    needsGyroCalibrate = true;
+                }
+                viewYaw = 0;
+                viewPitch = 0;
+            }
+
+            let dragging = false, dragMoved = false, lx = 0, ly = 0;
+            canvas.addEventListener('pointerdown', (e) => {
+                if (!isPlaying) return;
+                dragging = true;
+                dragMoved = false;
+                lx = e.clientX;
+                ly = e.clientY;
+            });
+            window.addEventListener('pointermove', (e) => {
+                if (!dragging || !isPlaying) return;
+                const dx = e.clientX - lx, dy = e.clientY - ly;
+                if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+                    dragMoved = true;
+                    if (controlMode === 'gyro' && !gyroSupported) {
+                        controlMode = 'touch';
+                        updateControlBadge();
+                    }
+                }
+                if (controlMode === 'touch') {
+                    viewYaw = normAngle(viewYaw - dx * 0.28);
+                    viewPitch = Math.max(-36, Math.min(36, viewPitch + dy * 0.22));
+                }
+                lx = e.clientX;
+                ly = e.clientY;
+            });
+            function endDrag(shouldShoot) {
+                if (!dragging) return;
+                dragging = false;
+                if (shouldShoot && !dragMoved && isPlaying) fireWeapon();
+            }
+            window.addEventListener('pointerup', () => endDrag(true));
+            window.addEventListener('pointercancel', () => endDrag(false));
+
+            // =========================================================================
+            // 8. PROCEDURAL HORROR GHOST RENDERER
+            // =========================================================================
+            let pen = ctx;
+            let flashing = false;
+
+            function tone(hex) {
+                if (!flashing) return hex;
+                const n = parseInt(hex.slice(1), 16);
+                const m = v => Math.round(v + (255 - v) * 0.72);
+                return `rgb(${m(n >> 16)},${m((n >> 8) & 255)},${m(n & 255)})`;
+            }
+            function lin(x1, y1, x2, y2, cols) {
+                const g = pen.createLinearGradient(x1, y1, x2, y2);
+                cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), tone(c)));
+                return g;
+            }
+            function shape(d, fill, line, lw = 3) {
+                const p = typeof d === 'string' ? new Path2D(d) : d;
+                if (fill) { pen.fillStyle = fill; pen.fill(p); }
+                if (line) { pen.strokeStyle = tone(line); pen.lineWidth = lw; pen.lineJoin = 'round'; pen.lineCap = 'round'; pen.stroke(p); }
+            }
+            function oval(x, y, rx, ry, fill, line, lw, rot = 0) {
+                const p = new Path2D();
+                p.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+                shape(p, fill, line, lw);
+            }
+            function glow(x, y, rx, ry, rgb, a) {
+                pen.save(); pen.translate(x, y); pen.scale(rx, ry);
+                const g = pen.createRadialGradient(0, 0, 0, 0, 0, 1);
+                g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+                pen.fillStyle = g; pen.beginPath(); pen.arc(0, 0, 1, 0, Math.PI * 2); pen.fill(); pen.restore();
+            }
+            function limb(x1, y1, x2, y2, w1, wm, w2, pal, at = 0.45) {
+                const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+                const a = Math.atan2(dy, dx), nx = -dy / len, ny = dx / len;
+                const mx = x1 + dx * at, my = y1 + dy * at, c = wm - (w1 + w2) / 4;
+                const p = new Path2D();
+                p.moveTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2);
+                p.quadraticCurveTo(mx + nx * c, my + ny * c, x2 + nx * w2 / 2, y2 + ny * w2 / 2);
+                p.arc(x2, y2, w2 / 2, a + Math.PI / 2, a - Math.PI / 2, true);
+                p.quadraticCurveTo(mx - nx * c, my - ny * c, x1 - nx * w1 / 2, y1 - ny * w1 / 2);
+                p.arc(x1, y1, w1 / 2, a - Math.PI / 2, a + Math.PI / 2, true);
+                p.closePath();
+                const h = wm / 2 * ((-0.6 * nx - 0.8 * ny) >= 0 ? 1 : -1);
+                shape(p, lin(mx + nx * h, my + ny * h, mx - nx * h, my - ny * h, [pal.base, pal.hi, pal.base, pal.sh, pal.deep]), pal.line, 3);
+            }
+            function claw(x, y, ang, size, pal, nail) {
+                pen.save(); pen.translate(x, y); pen.rotate(ang); pen.scale(size, size);
+                [[-0.5, 27], [-0.16, 33], [0.17, 32], [0.5, 25]].forEach(([spread, len]) => {
+                    const kx = Math.cos(spread) * len * 0.75, ky = Math.sin(spread) * len * 0.75;
+                    const tx = kx + Math.cos(spread + 0.35) * len * 0.55, ty = ky + Math.sin(spread + 0.35) * len * 0.55;
+                    limb(2, spread * 9, kx, ky, 9, 8, 7, pal);
+                    limb(kx, ky, tx, ty, 7, 6, 4, pal);
+                    shape(`M ${tx - 1} ${ty - 2.5} Q ${tx + 10} ${ty} ${tx + 9} ${ty + 9} Q ${tx + 5} ${ty + 3} ${tx - 2} ${ty + 2} Z`, tone(nail), '#111111', 1);
+                });
+                limb(-2, -8, 10, -19, 10, 10, 6, pal);
+                oval(2, 0, 13, 8.5, lin(-10, -10, 10, 10, [pal.hi, pal.base, pal.sh]), pal.line, 2.5);
+                pen.restore();
+            }
+            function eyeGlow(x, y, r, rgb = '255,40,40') {
+                glow(x, y, r * 4, r * 4, rgb, 0.75);
+                oval(x, y, r, r, `rgb(${rgb})`);
+                oval(x - r * 0.3, y - r * 0.3, r * 0.35, r * 0.35, '#ffd7d7');
+            }
+
+            const SKIN = {
+                pale: { hi: '#f4f1ea', base: '#cfcabf', sh: '#98958c', deep: '#64625d', line: '#26241f' },
+                ash: { hi: '#e6e9e2', base: '#b7bdb2', sh: '#7f877d', deep: '#4e554e', line: '#1c201c' },
+                beast: { hi: '#a8786a', base: '#6d463d', sh: '#452a25', deep: '#241412', line: '#0c0605' },
+                boss: { hi: '#b0463f', base: '#721f20', sh: '#451014', deep: '#22070a', line: '#0b0203' }
+            };
+
+            // ---------- POCONG ----------
+            const POCONG_BODY = 'M -24 -52 C -46 -60 -48 -120 0 -124 C 48 -120 46 -60 24 -52 C 58 -44 66 -16 54 14 C 48 44 38 62 33 80 C 27 96 20 100 18 108 L 36 138 L 22 132 L 13 142 L 2 134 L -9 144 L -18 133 L -34 138 L -18 108 C -20 100 -27 96 -33 80 C -38 62 -48 44 -54 14 C -66 -16 -58 -44 -24 -52 Z';
+            function rope(y, w, time) {
+                shape(`M ${-w} ${y - 3} Q 0 ${y + 7} ${w} ${y - 3}`, null, '#332c20', 9);
+                shape(`M ${-w} ${y - 4} Q 0 ${y + 6} ${w} ${y - 4}`, null, '#8d8062', 4);
+                const s = Math.sin(time * 3 + y) * 4;
+                shape(`M ${w * 0.45} ${y + 2} q 6 10 ${2 + s} 22 M ${w * 0.45} ${y + 2} q 14 6 ${14 + s} 16`, null, '#6f6450', 3.5);
+                oval(w * 0.45, y + 2, 6, 5, tone('#8d8062'), '#332c20', 2);
+            }
+            function paintPocong(time) {
+                const cloth = lin(-62, -40, 66, 30, ['#a9a594', '#efecdc', '#cdc9b5', '#8f8b78', '#514e40']);
+                shape(POCONG_BODY, cloth, '#222019', 3.5);
+                shape('M -13 -117 C -24 -134 -36 -148 -23 -160 C -10 -152 -8 -140 -1 -132 C 5 -148 16 -164 29 -153 C 22 -140 18 -130 13 -117 Z', cloth, '#222019', 3);
+                rope(-117, 17, time);
+                pen.save(); pen.clip(new Path2D(POCONG_BODY));
+                glow(-34, -30, 22, 16, '255,255,240', 0.55);
+                glow(30, -28, 22, 16, '255,255,240', 0.3);
+                glow(-18, 38, 15, 30, '255,255,240', 0.4);
+                glow(19, 40, 14, 30, '255,255,240', 0.22);
+                glow(2, 45, 7, 36, '40,36,24', 0.6);
+                glow(0, -50, 34, 14, '30,26,16', 0.7);
+                shape('M -50 -18 Q -40 14 -6 -6 Q 4 -12 14 -8 M 50 -18 Q 40 20 2 4 Q -8 0 -16 2', null, '#918b75', 3.5);
+                shape('M -46 -22 Q -36 6 -8 -12 M 46 -22 Q 36 12 4 -2', null, '#eeebda', 2);
+                shape('M -44 -34 Q -20 -26 -6 -46 M 40 -36 Q 22 -24 10 -46 M -46 24 Q -18 40 12 30 M 45 26 Q 30 36 14 52 M -32 72 Q -8 62 26 78 M -22 94 Q 0 88 18 98 M -6 112 L -14 134 M 8 112 L 14 132 M -36 -96 Q -30 -70 -20 -58 M 36 -96 Q 30 -70 20 -58', null, '#6d6957', 2.2);
+                glow(-28, 58, 16, 20, '92,62,30', 0.6);
+                glow(30, 4, 12, 18, '92,62,30', 0.5);
+                glow(6, 126, 40, 20, '70,48,24', 0.8);
+                glow(24, -96, 12, 14, '80,70,34', 0.5);
+                pen.restore();
+                rope(-52, 24, time);
+                rope(18, 49, time);
+                rope(66, 35, time);
+                rope(108, 18, time);
+                oval(0, -84, 28, 33, '#14120e', '#4a4636', 4);
+                shape('M 0 -112 C 22 -112 24 -92 21 -80 C 18 -72 18 -66 13 -60 Q 6 -53 0 -53 Q -6 -53 -13 -60 C -18 -66 -18 -72 -21 -80 C -24 -92 -22 -112 0 -112 Z', lin(-20, -105, 22, -60, ['#bcc2ae', '#929a86', '#565d4d']), '#1b1d16', 2);
+                oval(-9.5, -88, 8, 9, '#0b0b09', null, 0, -0.25);
+                oval(9.5, -88, 8, 9, '#0b0b09', null, 0, 0.25);
+                glow(-14, -74, 6, 9, '30,34,24', 0.8); glow(14, -74, 6, 9, '30,34,24', 0.8);
+                shape('M -19 -98 Q -9 -103 -2 -95 M 19 -98 Q 9 -103 2 -95 M -3 -79 L -2 -75 M 3 -79 L 2 -75', null, '#2b2f23', 2.5);
+                oval(0, -64, 7, 8, '#120b0a', '#3a3f30', 2);
+                shape('M -5 -69 L -3 -66 L -1 -69 L 1 -66 L 3 -69 L 5 -67', null, '#d8d3b4', 1.6);
+                eyeGlow(-9, -88, 2.6); eyeGlow(9, -88, 2.6);
+                shape('M -27 -96 Q -12 -122 12 -114 Q 26 -108 28 -92', null, '#d9d5c1', 7);
+            }
+
+            // ---------- KUNTILANAK & SUNDEL BOLONG ----------
+            function hairBack(time, long) {
+                const a = Math.sin(time * 2.2) * 7, b = Math.sin(time * 2.9 + 1) * 7;
+                shape(`M 0 -122 C -44 -122 -40 -74 -46 -46 C -54 -18 ${-78 + a} -6 ${-70 + b} ${long} C ${-58 + a} ${long - 18} -50 ${long - 22} ${-46 + b} ${long + 10} C -36 ${long - 24} -30 ${long - 30} ${-20 + a} ${long - 2} C -12 ${long - 40} 14 ${long - 40} ${22 + b} ${long} C 30 ${long - 30} 40 ${long - 24} ${48 + a} ${long + 8} C 50 ${long - 22} 62 ${long - 20} ${72 + b} ${long - 2} C ${80 + a} -6 54 -18 46 -46 C 40 -74 44 -122 0 -122 Z`,
+                    lin(-60, -100, 60, long, ['#2b2630', '#0d0b10', '#050406']), '#000000', 2);
+                shape(`M -36 -86 Q -44 -30 ${-60 + a} ${long - 24} M 36 -86 Q 44 -30 ${60 + b} ${long - 26} M -28 -60 Q -30 -20 ${-36 + b} ${long - 34}`, null, '#453e4e', 2);
+            }
+            function feet(time) {
+                for (const s of [-1, 1]) {
+                    const sway = Math.sin(time * 2 + s) * 3;
+                    limb(s * 13, 92, s * 15 + sway, 128, 17, 15, 9, SKIN.ash);
+                    limb(s * 15 + sway, 127, s * 18 + sway * 1.6, 147, 11, 11, 5, SKIN.ash);
+                }
+            }
+            const DRESS = (w) => `M -14 -52 C -30 -50 -42 -44 -41 -30 C -34 -10 -24 0 -25 16 C -30 46 -44 76 ${-58 + w} 112 L ${-40 + w} 103 L ${-34 + w} 124 L ${-20 + w} 105 L ${-8 + w} 119 L ${3 + w} 101 L ${14 + w} 126 L ${24 + w} 106 L ${38 + w} 120 L ${42 + w} 102 L ${60 + w} 111 C 44 76 30 46 25 16 C 24 0 34 -10 41 -30 C 42 -44 30 -50 14 -52 Q 0 -44 -14 -52 Z`;
+            function dress(time, cols, line) {
+                const d = DRESS(Math.sin(time * 2.6) * 6);
+                shape(d, lin(-46, -20, 52, 40, cols), line, 3);
+                pen.save(); pen.clip(new Path2D(d));
+                glow(-16, -26, 17, 15, '255,255,255', 0.55); glow(16, -26, 16, 15, '255,255,255', 0.28);
+                glow(0, 14, 30, 8, '40,34,40', 0.6); glow(-22, 52, 12, 44, '255,255,255', 0.35);
+                glow(0, -48, 26, 12, '30,24,30', 0.65);
+                shape('M -30 -36 Q -12 -18 0 -30 Q 12 -18 30 -36 M -25 15 Q 0 24 25 15 M -14 26 Q -20 62 -34 100 M 2 30 Q 6 66 -2 96 M 15 26 Q 24 60 36 98 M -23 30 Q -34 58 -48 92', null, '#77706c', 2.2);
+                glow(30, 88, 22, 30, '80,56,44', 0.55); glow(-32, 104, 26, 22, '80,56,44', 0.6);
+                pen.restore();
+            }
+            function ghostArm(s, ex, ey, hx, hy, handAng, handSize, cloth, time) {
+                const fl = Math.sin(time * 3 + s * 2) * 6;
+                limb(s * 31, -36, ex, ey, 22, 20, 15, SKIN.ash);
+                limb(ex, ey, hx, hy, 16, 17, 12, SKIN.ash);
+                const mx = (ex + hx) / 2, my = (ey + hy) / 2;
+                shape(`M ${s * 24} -47 Q ${s * 46} -46 ${ex + s * 8} ${ey - 9} L ${mx} ${my - 8} L ${mx + s * 2} ${my + 7} L ${ex + s * 10 + fl} ${ey + 42} L ${ex - s * 2} ${ey + 24} L ${ex - s * 12 + fl} ${ey + 38} L ${ex - s * 12} ${ey + 11} Q ${s * 36} -18 ${s * 24} -22 Z`,
+                    lin(s * 24, -46, ex, ey + 40, cloth), '#33302e', 2.5);
+                claw(hx, hy, handAng, handSize, SKIN.ash, '#2a1616');
+            }
+            function womanFace(time, isSundel) {
+                shape('M -10 -58 L -9 -46 Q 0 -40 9 -46 L 10 -58 Z', lin(0, -58, 0, -42, ['#64625d', '#b7bdb2']), '#1c201c', 2);
+                shape('M 0 -113 C 25 -113 29 -91 26 -78 C 23 -64 13 -50 0 -48 C -13 -50 -23 -64 -26 -78 C -29 -91 -25 -113 0 -113 Z', lin(-24, -105, 26, -55, ['#f4f1ea', '#d3d0c6', '#8d8a82']), '#26241f', 2.5);
+                glow(-16, -68, 8, 12, '60,50,60', 0.55); glow(16, -68, 8, 12, '60,50,60', 0.55);
+                glow(-11, -84, 13, 14, '30,10,20', 0.85); glow(11, -84, 13, 14, '30,10,20', 0.85);
+                oval(-11, -84, 7, 9, '#000000', null, 0, -0.2); oval(11, -84, 7, 9, '#000000', null, 0, 0.2);
+                shape('M -21 -95 Q -12 -101 -4 -93 M 21 -95 Q 12 -101 4 -93 M -2 -74 L -3 -70 M 2 -74 L 3 -70', null, '#55504a', 2.2);
+                shape('M -13 -76 Q -11 -68 -14 -58 M -9 -76 L -9 -70 M 12 -76 Q 15 -69 12 -63', null, '#a3161c', 2.6);
+                const open = 9 + Math.sin(time * 5) * 1.6;
+                oval(0, -60, isSundel ? 7 : 8.5, open, '#0a0204', '#5b2a2e', 2.2);
+                shape(`M -5 ${-60 - open + 3} L -3 ${-60 - open + 6} L -1 ${-60 - open + 2.5} M 1 ${-60 - open + 2.5} L 3 ${-60 - open + 6} L 5 ${-60 - open + 3}`, null, '#d9d3b8', 1.6);
+                eyeGlow(-11, -84, 2.2); eyeGlow(11, -84, 2.2);
+            }
+            function hairFront(time, isSundel) {
+                const a = Math.sin(time * 2.4) * 3;
+                const ink = lin(-30, -118, 30, -30, ['#332d39', '#100d13', '#060507']);
+                if (isSundel) {
+                    shape(`M -10 -116 C 24 -124 42 -100 36 -66 C 34 -42 ${46 + a} -18 ${36 + a} 12 C 30 -12 20 -26 24 -52 C 22 -62 26 -72 20 -82 C 12 -84 6 -96 -10 -116 Z`, ink, '#000000', 1.5);
+                    shape(`M -10 -116 C -36 -112 -38 -86 -32 -62 C -28 -40 ${-44 + a} -22 ${-34 + a} 6 C -24 -18 -18 -36 -24 -56 C -28 -78 -24 -98 -10 -116 Z`, ink, '#000000', 1.5);
+                    shape(`M -6 -113 Q 14 -98 13 -78 Q 12 -58 ${20 + a} -42 M -2 -112 Q 22 -96 20 -72`, null, '#15111a', 3);
+                } else {
+                    shape(`M 0 -115 C -30 -116 -38 -92 -32 -64 C -30 -42 ${-46 + a} -20 ${-38 + a} 14 C -26 -10 -20 -34 -22 -58 C -26 -80 -18 -100 0 -110 C 18 -100 26 -80 22 -58 C 20 -34 ${26 - a} -10 ${38 - a} 14 C ${46 - a} -20 30 -42 32 -64 C 38 -92 30 -116 0 -115 Z`, ink, '#000000', 1.5);
+                    shape(`M -4 -111 Q -20 -90 -19 -70 M 6 -110 Q 3 -96 7 -90 M -2 -111 Q -8 -100 -5 -92`, null, '#15111a', 2.4);
+                }
+                shape('M -22 -108 Q -4 -122 18 -111', null, '#5d5568', 3);
+            }
+            function paintKuntilanak(time) {
+                const sleeve = ['#f2efea', '#bdb8b2', '#716c69'];
+                const s = Math.sin(time * 2.8) * 6;
+                hairBack(time, 34);
+                feet(time);
+                dress(time, ['#b9b3ae', '#f6f3ee', '#d8d3cc', '#958f8b', '#57524f'], '#2b2826');
+                ghostArm(-1, -68, -8 + s * 0.4, -94, -45 + s, -2.15, 0.95, sleeve, time);
+                ghostArm(1, 68, -8 - s * 0.4, 94, -45 - s, -0.99, 0.95, sleeve, time);
+                womanFace(time, false);
+                hairFront(time, false);
+            }
+            function paintSundel(time) {
+                const sleeve = ['#e9e4d6', '#aaa495', '#5f5a50'];
+                const s = Math.sin(time * 2.3) * 5;
+                hairBack(time, 78);
+                feet(time);
+                dress(time, ['#a8a393', '#ebe6d6', '#c8c2b0', '#847e70', '#46423a'], '#242119');
+                glow(0, 20, 34, 42, '110,10,14', 0.9);
+                shape('M -2 -11 C 11 -6 21 4 18 17 C 22 28 14 44 3 49 C -5 44 -10 47 -14 38 C -23 30 -16 20 -19 10 C -17 -2 -9 -2 -2 -11 Z', '#070304', '#8f1a1d', 4.5);
+                ghostArm(-1, -62, 6, -60, 46 + s, 1.9, 0.9, sleeve, time);
+                pen.save(); pen.translate(0, -52); pen.rotate(0.17 + Math.sin(time * 1.4) * 0.03); pen.translate(0, 52);
+                womanFace(time, true);
+                hairFront(time, true);
+                pen.restore();
+                ghostArm(1, 72, -4, 62 + s, 22, 2.2, 1.35, sleeve, time);
+            }
+
+            // ---------- GENDERUWO & RAJA GENDERUWO ----------
+            const BEAST_TORSO = 'M -22 -70 Q -44 -50 -82 -52 Q -100 -28 -76 -8 C -56 6 -42 18 -36 40 L 36 40 C 42 18 56 6 76 -8 Q 100 -28 82 -52 Q 44 -50 22 -70 Z';
+            function fur(list, col) {
+                for (const [x, y, ang, len] of list) {
+                    for (let k = -1; k <= 1; k++) {
+                        const a = ang + k * 0.38;
+                        shape(`M ${x + k * 4} ${y} q ${Math.cos(a) * len * 0.6 - 3} ${Math.sin(a) * len * 0.5} ${Math.cos(a) * len} ${Math.sin(a) * len}`, null, col, 2.4);
+                    }
+                }
+            }
+            function horn(s, x, y, tx, ty, w) {
+                shape(`M ${s * x} ${y} C ${s * (x + 30)} ${y - 4} ${s * (tx + 10)} ${ty + 30} ${s * tx} ${ty} C ${s * (tx - 10)} ${ty + 24} ${s * (x + 14)} ${y - 22} ${s * (x - 4)} ${y - w} Z`,
+                    lin(s * x, y, s * tx, ty, ['#3a2a20', '#8c775a', '#e8dcb8']), '#140c08', 3);
+                shape(`M ${s * (x + 10)} ${y - 8} l ${-s * 7} -10 M ${s * (x + 20)} ${y - 14} l ${-s * 9} -8`, null, '#4a3828', 2);
+            }
+            function paintBeast(time, isBoss) {
+                const pal = isBoss ? SKIN.boss : SKIN.beast;
+                const hairCol = isBoss ? ['#3a0d0d', '#140405', '#050101'] : ['#2c2320', '#120d0c', '#040303'];
+                const breathe = Math.sin(time * 2.6), swing = Math.sin(time * 2.6 + 1) * 5;
+                const edge = isBoss ? '#e0705a' : '#b98a76';
+
+                shape('M 0 -138 L 16 -124 L 38 -136 L 40 -112 L 66 -114 L 52 -90 L 76 -74 L 52 -66 L 66 -42 L 34 -46 L 0 -30 L -34 -46 L -66 -42 L -52 -66 L -76 -74 L -52 -90 L -66 -114 L -40 -112 L -38 -136 L -16 -124 Z',
+                    lin(-60, -130, 60, -30, hairCol), '#000000', 2.5);
+
+                for (const s of [-1, 1]) {
+                    limb(s * 24, 36, s * 55, 80, 46, 56, 30, pal);
+                    limb(s * 55, 80, s * 56, 116, 30, 38, 22, pal, 0.35);
+                    shape(`M ${s * 44} 112 L ${s * 68} 112 Q ${s * 88} 122 ${s * 90} 136 L ${s * 38} 137 Q ${s * 36} 122 ${s * 44} 112 Z`, lin(s * 40, 112, s * 88, 138, [pal.hi, pal.base, pal.sh]), pal.line, 3);
+                    for (let i = 0; i < 3; i++) shape(`M ${s * (51 + i * 13)} 132 q ${s * 9} 2 ${s * 8} 13 q ${-s * 5} -5 ${-s * 11} -6 Z`, tone('#d9cfae'), '#140c08', 1.5);
+                    fur([[s * 58, 108, Math.PI / 2, 12]], pal.line);
+                }
+
+                pen.save(); pen.translate(0, breathe * 2.2);
+                shape(BEAST_TORSO, lin(-86, -60, 88, 24, [pal.base, pal.hi, pal.base, pal.sh, pal.deep]), pal.line, 3.5);
+                pen.save(); pen.clip(new Path2D(BEAST_TORSO));
+                glow(-82, -2, 30, 46, '0,0,0', 0.55); glow(84, -6, 40, 56, '0,0,0', 0.75);
+                for (const s of [-1, 1]) {
+                    shape(`M ${s * 2} -44 Q ${s * 36} -60 ${s * 68} -40 C ${s * 68} -18 ${s * 50} -9 ${s * 30} -10 Q ${s * 8} -10 ${s * 2} -20 Z`, lin(s * 20, -52, s * 36, -8, [pal.hi, pal.base, pal.sh]));
+                    shape(`M ${s * 66} -28 C ${s * 62} -11 ${s * 46} -9 ${s * 30} -10 Q ${s * 10} -10 ${s * 3} -19`, null, pal.deep, 4);
+                    for (let i = 0; i < 3; i++) {
+                        const y = -5 + i * 13, w = 18 - i * 2;
+                        shape(`M ${s * 3} ${y} Q ${s * w} ${y - 3} ${s * w} ${y + 5} Q ${s * (w - 2)} ${y + 11} ${s * 3} ${y + 10} Z`, lin(0, y - 2, 0, y + 11, [pal.hi, pal.base, pal.sh]), pal.deep, 2);
+                    }
+                    shape(`M ${s * 52} -6 Q ${s * 40} -2 ${s * 32} 6 M ${s * 46} 6 Q ${s * 36} 10 ${s * 28} 18 M ${s * 34} 20 Q ${s * 28} 32 ${s * 16} 38 M ${s * 8} -52 Q ${s * 24} -50 ${s * 44} -55`, null, pal.deep, 2.8);
+                }
+                shape('M 0 -44 L 0 36', null, pal.deep, 2.8);
+                fur([[-9, -36, Math.PI / 2 + 0.5, 11], [9, -36, Math.PI / 2 - 0.5, 11], [0, -30, Math.PI / 2, 14]], pal.line);
+                if (isBoss) {
+                    const p = 0.55 + Math.sin(time * 5) * 0.25;
+                    glow(0, -26, 44, 34, '255,110,20', p * 0.8);
+                    shape('M 0 -45 L -5 -34 L 3 -27 L -4 -15 L 2 -4 M 3 -27 L 18 -33 L 26 -26 L 40 -29 M -4 -15 L -17 -20 L -27 -13 L -38 -18 M -5 -34 L -20 -40', null, '#ffb02e', 3.2);
+                }
+                pen.restore();
+                shape('M -80 -50 Q -96 -30 -78 -12', null, edge, 2.5);
+
+                const cloth = isBoss ? ['#8a1230', '#4c0a24', '#1d030f'] : ['#5f4a33', '#38291b', '#171009'];
+                shape('M -40 32 L 40 32 L 46 62 L 32 56 L 30 78 L 16 66 L 6 92 L -6 70 L -18 84 L -30 62 L -46 70 Z', lin(-40, 32, 40, 90, cloth), '#0d0705', 3);
+                shape('M -24 46 L -28 60 M -6 46 L -5 68 M 14 46 L 18 60', null, '#0d0705', 2);
+                shape('M -41 29 Q 0 40 41 29 L 42 42 Q 0 54 -42 42 Z', lin(-42, 30, 42, 50, isBoss ? ['#ffe08a', '#c8901a', '#6b4406'] : ['#8a6a45', '#5a4128', '#2c1e11']), '#140c05', 2.5);
+                oval(0, 42, 11, 12, tone(isBoss ? '#ffd24a' : '#b9ad8f'), '#140c05', 2.5);
+                oval(0, 42, 4.5, 5, tone(isBoss ? '#c1121f' : '#3a2c1c'));
+
+                for (const s of [-1, 1]) {
+                    const ex = s * 112, ey = 2 + swing * 0.5 * s, hx = s * 101, hy = 52 + swing * s;
+                    limb(s * 74, -36, ex, ey, 36, 50, 30, pal, 0.55);
+                    limb(ex, ey, hx, hy, 32, 46, 24, pal, 0.38);
+                    const dx = ex - s * 74, dy = ey + 36, len = Math.hypot(dx, dy);
+                    oval(s * 74 + dx / len * 6, -36 + dy / len * 6, 30, 25, lin(s * 74 - 20, -60, s * 74 + 20, -14, [pal.hi, pal.base, pal.sh]), pal.line, 3, Math.atan2(dy, dx));
+                    fur([[s * 78, -56, -Math.PI / 2 + s * 0.4, 13], [s * 96, -44, -Math.PI / 2 + s * 0.9, 13], [ex + s * 14, ey + 4, Math.PI / 2 - s * 0.9, 14]], pal.line);
+                    if (isBoss) {
+                        const bx = lerpN(ex, hx, 0.72), by = lerpN(ey, hy, 0.72), ang = Math.atan2(hy - ey, hx - ex) - Math.PI / 2;
+                        pen.save(); pen.translate(bx, by); pen.rotate(ang);
+                        shape('M -18 -8 Q 0 -3 18 -8 L 16 9 Q 0 14 -16 9 Z', lin(-18, 0, 18, 0, ['#fff0b0', '#e0a81e', '#6b4406']), '#221400', 2.5);
+                        pen.restore();
+                    }
+                    claw(hx, hy + 6, Math.PI / 2 - s * 0.12, 1.05, pal, '#e4d9b4');
+                }
+
+                if (isBoss) {
+                    shape('M -38 -55 Q 0 -20 38 -55', null, '#6b4406', 8);
+                    shape('M -38 -55 Q 0 -20 38 -55', null, '#ffd24a', 4);
+                    for (const [x, y] of [[-23, -43], [23, -43]]) oval(x, y, 6, 6, tone('#ffd24a'), '#221400', 2);
+                    oval(0, -36, 10, 12, tone('#c1121f'), '#ffd24a', 3.5);
+                    glow(-3, -40, 5, 5, '255,255,255', 0.8);
+                }
+
+                for (const s of [-1, 1]) {
+                    shape(`M ${s * 30} -86 L ${s * 58} -100 L ${s * 44} -72 L ${s * 31} -66 Z`, lin(s * 30, -90, s * 58, -90, [pal.base, pal.sh]), pal.line, 2.5);
+                    if (isBoss) horn(s, 14, -106, 36, -166, 12);
+                    horn(s, 26, -96, isBoss ? 88 : 70, isBoss ? -150 : -148, 16);
+                }
+                shape('M 0 -116 C 26 -116 38 -100 36 -82 L 40 -66 C 36 -46 20 -32 0 -32 C -20 -32 -36 -46 -40 -66 L -36 -82 C -38 -100 -26 -116 0 -116 Z', lin(-36, -110, 40, -40, [pal.hi, pal.base, pal.base, pal.sh, pal.deep]), pal.line, 3.5);
+                shape('M -37 -70 Q -34 -54 -22 -44', null, edge, 2);
+                shape('M -34 -93 Q -18 -101 0 -84 Q 18 -101 34 -93 L 31 -83 Q 16 -87 0 -76 Q -16 -87 -31 -83 Z', lin(0, -100, 0, -76, [pal.sh, pal.deep]), pal.line, 2.5);
+                if (isBoss) shape('M -20 -104 L -14 -118 L -7 -106 L 0 -124 L 7 -106 L 14 -118 L 20 -104 Q 0 -110 -20 -104 Z', lin(-20, -120, 20, -104, ['#fff0b0', '#e0a81e', '#8a5a08']), '#221400', 2);
+                for (const s of [-1, 1]) {
+                    glow(s * 18, -78, 20, 13, isBoss ? '255,150,20' : '255,30,30', 0.85);
+                    shape(`M ${s * 29} -84 L ${s * 7} -76 Q ${s * 16} -69 ${s * 26} -74 Z`, isBoss ? '#ffc21c' : '#ff2a2a', '#1a0000', 1.5);
+                    shape(`M ${s * 17} -79 L ${s * 16} -73`, null, '#210000', 2.4);
+                }
+                shape('M -7 -76 Q -15 -62 -9 -59 Q 0 -55 9 -59 Q 15 -62 7 -76 Z', lin(-10, -75, 10, -58, [pal.hi, pal.base, pal.sh]), pal.deep, 2);
+                oval(-6, -60, 3, 2.2, '#0c0404'); oval(6, -60, 3, 2.2, '#0c0404');
+                const jaw = Math.max(0, Math.sin(time * 3.2)) * 3;
+                shape(`M -27 -54 Q 0 -60 27 -54 Q 22 ${-35 + jaw} 0 ${-34 + jaw} Q -22 ${-35 + jaw} -27 -54 Z`, '#25040a', pal.line, 2.5);
+                glow(0, -40 + jaw, 14, 6, '190,30,40', 0.9);
+                shape('M -21 -55 L -17 -44 L -13 -56 M -9 -56 L -6 -50 L -3 -57 M 3 -57 L 6 -50 L 9 -56 M 13 -56 L 17 -44 L 21 -55', tone('#f3ead0'), '#3a2a18', 1.2);
+                shape(`M -19 ${-38 + jaw} L -17 -52 L -11 ${-36 + jaw} Z M 19 ${-38 + jaw} L 17 -52 L 11 ${-36 + jaw} Z`, tone('#f3ead0'), '#3a2a18', 1.2);
+                shape(`M -22 ${-36 + jaw} L -15 ${-18 + jaw} L -9 ${-29 + jaw} L 0 ${-12 + jaw} L 9 ${-29 + jaw} L 15 ${-18 + jaw} L 22 ${-36 + jaw} Q 0 ${-28 + jaw} -22 ${-36 + jaw} Z`, lin(0, -36, 0, -12, hairCol), '#000000', 2);
+                pen.restore();
+            }
+
+            // ---------- SETAN MERAH (Red Devil + Trisula) ----------
+            function paintSetanMerah(time) {
+                const hover = Math.sin(time * 3.4) * 5;
+                const tailWag = Math.sin(time * 4.2) * 5;
+                const bodyFill = lin(-80, -130, 90, 120, ['#ff2a2a', '#dc2626', '#991b1b']);
+                const lineCol = '#2b0404';
+
+                pen.save();
+                pen.translate(0, hover);
+
+                // Aura merah membara di belakang tubuh
+                glow(0, -10, 130, 155, '220,38,38', 0.36 + Math.sin(time * 5) * 0.08);
+
+                // Ekor geometris berujung panah di kiri
+                const tailPath = `
+                    M -30 32
+                    L -64 30
+                    L -84 -10
+                    L -74 -72
+                    L -56 -96
+                    L -62 -64
+                    L -66 -12
+                    L -48 16
+                    L -28 14 Z
+                `;
+                pen.save();
+                pen.translate(tailWag * 0.25, 0);
+                shape(tailPath, bodyFill, lineCol, 3);
+                // Ujung panah ekor (barbed flat-top)
+                shape('M -58 -96 L -72 -82 L -102 -82 L -78 -34 L -64 -66 Z', bodyFill, lineCol, 3);
+                pen.restore();
+
+                // Siluet tubuh, kepala bertanduk, lengan & kaki (non-self-intersecting)
+                const devilBody = `
+                    M -38 -110
+                    L -20 -110
+                    L -12 -136
+                    L 0 -114
+                    L 12 -136
+                    L 20 -110
+                    L 38 -110
+                    L 22 -76
+                    L 34 -56
+                    L 26 -38
+                    L 62 -46
+                    L 62 -26
+                    L 30 -16
+                    L 64 2
+                    L 64 22
+                    L 26 14
+                    L 18 34
+                    L 50 58
+                    L 50 86
+                    L 12 56
+                    L -4 42
+                    L -2 74
+                    L 10 114
+                    L -22 132
+                    L -26 86
+                    L -18 52
+                    L -30 34
+                    L -36 12
+                    L -22 -14
+                    L -34 -34
+                    L -20 -56
+                    L -22 -76 Z
+                `;
+                shape(devilBody, bodyFill, lineCol, 3.2);
+
+                // Trisula (Trident) di tangan kanan
+                const tridentGrad = lin(40, -125, 96, 108, ['#ff5555', '#e11d1d', '#7f1d1d']);
+                const tridentPath = `
+                    M 40 -62
+                    L 40 -98
+                    L 33 -98
+                    L 46 -124
+                    L 59 -98
+                    L 52 -98
+                    L 52 -72
+                    L 62 -72
+                    L 62 -100
+                    L 55 -100
+                    L 68 -128
+                    L 81 -100
+                    L 74 -100
+                    L 74 -72
+                    L 84 -72
+                    L 84 -98
+                    L 77 -98
+                    L 90 -124
+                    L 103 -98
+                    L 96 -98
+                    L 96 -62
+                    L 74 -62
+                    L 74 106
+                    L 62 106
+                    L 62 -62 Z
+                `;
+                shape(tridentPath, tridentGrad, lineCol, 2.8);
+
+                // Kilau ujung trisula
+                glow(68, -112, 26, 26, '255,140,40', 0.45 + Math.sin(time * 7) * 0.2);
+
+                // Dua cengkeraman tangan di gagang trisula
+                shape('M 56 -46 L 78 -46 L 78 -24 L 56 -24 Z', bodyFill, lineCol, 2.6);
+                shape('M 56 2 L 78 2 L 78 24 L 56 24 Z', bodyFill, lineCol, 2.6);
+
+                // Mata segitiga menyala
+                glow(-13, -95, 13, 10, '255,255,255', 0.65);
+                glow(13, -95, 13, 10, '255,255,255', 0.65);
+                shape('M -20 -102 L -5 -95 L -15 -85 Z', tone('#fef9c3'), lineCol, 1.8);
+                shape('M 20 -102 L 5 -95 L 15 -85 Z', tone('#fef9c3'), lineCol, 1.8);
+
+                // Mulut segitiga
+                shape('M -9 -76 L 9 -76 L 0 -58 Z', tone('#ffffff'), lineCol, 1.8);
+
+                pen.restore();
+            }
+
+            function lerpN(a, b, t) { return a + (b - a) * t; }
+
+            const HEAD = {
+                pocong: [-86, 36],
+                kuntilanak: [-80, 35],
+                sundel: [-80, 35],
+                setan_merah: [-90, 36],
+                genderuwo: [-74, 46],
+                boss: [-82, 50]
+            };
+
+            function getGhostVisualOffset(g, time) {
+                const t = time + g.phase;
+                if (g.type === 'pocong') {
+                    return -Math.pow(Math.abs(Math.sin(t * 2.2)), 1.6) * 10;
+                }
+                if (g.type === 'kuntilanak') {
+                    return Math.sin(t * 2.1) * 5;
+                }
+                if (g.type === 'sundel') {
+                    return Math.sin(t * 1.9) * 4;
+                }
+                if (g.type === 'setan_merah') {
+                    return Math.sin(t * 3.1) * 7;
+                }
+                return Math.sin(t * 1.5) * 3;
+            }
+
+            function drawHorrorGhost(g, x, y, scale, time, targetCtx = ctx, isScare = false) {
+                const twitchX = (!isScare && g.hitFlash > 0)
+                    ? (Math.random() - 0.5) * 6 * scale : 0;
+                const r = g.radius * scale;
+
+                pen = targetCtx;
+                flashing = !isScare && g.hitFlash > 0;
+
+                pen.save();
+                if (!isScare && g.phaseAlphaTimer > 0) {
+                    pen.globalAlpha = 0.58;
+                }
+                pen.translate(x + twitchX, y);
+                let unit = r / 100;
+                if (isScare) {
+                    const [hy, hr] = HEAD[g.type];
+                    unit = 34 * scale / hr;
+                    pen.translate(0, -hy * unit * (g.type === 'genderuwo' || g.type === 'boss' ? 0.9 : 1));
+                }
+                pen.scale(unit, unit);
+
+                const beast = g.type === 'genderuwo' || g.type === 'boss' || g.type === 'setan_merah';
+                const aura = pen.createRadialGradient(0, 0, 10, 0, 0, 210);
+                aura.addColorStop(0, flashing ? 'rgba(255,255,255,0.9)' : (beast ? 'rgba(185,28,28,0.65)' : 'rgba(16,185,129,0.28)'));
+                aura.addColorStop(1, 'rgba(0,0,0,0)');
+                pen.fillStyle = aura;
+                pen.beginPath();
+                pen.arc(0, 0, 210, 0, Math.PI * 2);
+                pen.fill();
+
+                if (!isScare && (g.distance < 0.48 || g.type === 'boss' || g.hitFlash > 0)) {
+                    glow(8, -4, 100, 160, '220,38,38', 0.38);
+                }
+
+                const t = time + g.phase;
+                if (g.type === 'pocong') paintPocong(t);
+                else if (g.type === 'kuntilanak') paintKuntilanak(t);
+                else if (g.type === 'sundel') paintSundel(t);
+                else if (g.type === 'setan_merah') paintSetanMerah(t);
+                else { pen.scale(0.9, 0.9); paintBeast(t, g.type === 'boss'); }
+
+                pen.restore();
+                flashing = false;
+            }
+
+            // =========================================================================
+            // 8B. OFF-SCREEN DIRECTIONAL INDICATORS (Panah Penunjuk Arah)
+            // =========================================================================
+            function spreadEdgeGroup(items, minGap, minPos, maxPos, axis) {
+                if (items.length <= 1) return;
+                items.sort((a, b) => a[axis] - b[axis]);
+                for (let i = 1; i < items.length; i++) {
+                    if (items[i][axis] - items[i - 1][axis] < minGap) {
+                        items[i][axis] = items[i - 1][axis] + minGap;
+                    }
+                }
+                const overflow = items[items.length - 1][axis] - maxPos;
+                if (overflow > 0) {
+                    items[items.length - 1][axis] = maxPos;
+                    for (let i = items.length - 2; i >= 0; i--) {
+                        if (items[i + 1][axis] - items[i][axis] < minGap) {
+                            items[i][axis] = Math.max(minPos, items[i + 1][axis] - minGap);
+                        }
+                    }
+                }
+                items.forEach(item => {
+                    item[axis] = Math.max(minPos, Math.min(maxPos, item[axis]));
+                });
+            }
+
+            function drawOffscreenIndicators(time) {
+                iCtx.clearRect(0, 0, width, height);
+                if (!isPlaying || ghosts.length === 0) return;
+
+                const marginX = width < 520 ? 28 : 36;
+                const topPad = Math.min(148, height * 0.33);
+                const botPad = Math.min(148, height * 0.33);
+                const minEdgeY = topPad;
+                const maxEdgeY = Math.max(topPad + 1, height - botPad);
+
+                const bossVisible = !bossHud.classList.contains('hidden');
+                const safeTopY = Math.min(bossVisible ? 156 : 82, height * 0.25);
+                const safeBotY = Math.max(height * 0.72, height - 48);
+
+                let minVertX = Math.max(170, width * 0.24);
+                let maxVertX = Math.min(width - 140, width * 0.76);
+                if (minVertX > maxVertX) {
+                    minVertX = width / 2;
+                    maxVertX = width / 2;
+                }
+
+                const groups = { left: [], right: [], top: [], bottom: [] };
+                let closestLeft = 1, closestRight = 1;
+
+                for (const g of ghosts) {
+                    const pos = projectGhost(g, time);
+                    const absDx = Math.abs(pos.dx);
+                    const isHorizOff = absDx >= FOV_X * 0.46;
+                    const isVertOff = pos.y < 18 || pos.y > height - 18;
+                    if (!isHorizOff && !isVertOff) continue;
+
+                    const isBoss = g.type === 'boss';
+                    const isClose = g.distance < 0.5;
+                    const isDanger = g.distance < 0.32;
+
+                    if (isHorizOff) {
+                        const side = pos.dx >= 0 ? 1 : -1;
+                        if (side === -1) closestLeft = Math.min(closestLeft, g.distance);
+                        else closestRight = Math.min(closestRight, g.distance);
+
+                        const normY = Math.max(-1, Math.min(1, -pos.dy / (FOV_Y * 0.85)));
+                        const midY = (minEdgeY + maxEdgeY) / 2;
+                        const idealY = midY + normY * ((maxEdgeY - minEdgeY) / 2);
+                        const tilt = Math.max(-0.42, Math.min(0.42, -pos.dy * 0.02));
+                        const angle = side === 1 ? tilt : Math.PI - tilt;
+                        const fade = Math.min(1, Math.max(0.32, (absDx - FOV_X * 0.42) / 10));
+
+                        groups[side === 1 ? 'right' : 'left'].push({
+                            g,
+                            group: side === 1 ? 'right' : 'left',
+                            x: side === 1 ? width - marginX : marginX,
+                            y: idealY,
+                            angle,
+                            side,
+                            isBoss,
+                            isClose,
+                            isDanger,
+                            absDx,
+                            fade,
+                            label: isBoss ? `BOSS ${Math.round(absDx)}°` : `${Math.round(absDx)}°`
+                        });
+                    } else {
+                        const isTop = pos.dy >= 0;
+                        const clampedX = Math.max(minVertX, Math.min(maxVertX, pos.x));
+                        const fade = Math.min(1, Math.max(0.4, (Math.abs(pos.dy) - FOV_Y * 0.42) / 8));
+
+                        groups[isTop ? 'top' : 'bottom'].push({
+                            g,
+                            group: isTop ? 'top' : 'bottom',
+                            x: clampedX,
+                            y: isTop ? safeTopY : safeBotY,
+                            angle: isTop ? -Math.PI / 2 : Math.PI / 2,
+                            side: 0,
+                            isBoss,
+                            isClose,
+                            isDanger,
+                            absDx,
+                            fade,
+                            label: isBoss ? 'BOSS' : (isTop ? 'ATAS' : 'BAWAH')
+                        });
+                    }
+                }
+
+                // Sebarkan panah agar tidak bertumpuk di sisi yang sama
+                spreadEdgeGroup(groups.left, 48, minEdgeY, maxEdgeY, 'y');
+                spreadEdgeGroup(groups.right, 48, minEdgeY, maxEdgeY, 'y');
+                spreadEdgeGroup(groups.top, 60, minVertX, maxVertX, 'x');
+                spreadEdgeGroup(groups.bottom, 60, minVertX, maxVertX, 'x');
+
+                // Edge glow tipis saat ada hantu mendekat di kiri / kanan
+                if (closestLeft < 0.58) {
+                    const strength = Math.min(0.42, (0.58 - closestLeft) * 0.95) * (0.75 + 0.25 * Math.sin(time * (closestLeft < 0.34 ? 14 : 6)));
+                    const lg = iCtx.createLinearGradient(0, 0, 72, 0);
+                    lg.addColorStop(0, `rgba(220, 38, 38, ${strength})`);
+                    lg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+                    iCtx.fillStyle = lg;
+                    iCtx.fillRect(0, 0, 72, height);
+                }
+                if (closestRight < 0.58) {
+                    const strength = Math.min(0.42, (0.58 - closestRight) * 0.95) * (0.75 + 0.25 * Math.sin(time * (closestRight < 0.34 ? 14 : 6)));
+                    const rg = iCtx.createLinearGradient(width, 0, width - 72, 0);
+                    rg.addColorStop(0, `rgba(220, 38, 38, ${strength})`);
+                    rg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+                    iCtx.fillStyle = rg;
+                    iCtx.fillRect(width - 72, 0, 72, height);
+                }
+
+                // Gambar panah (yang paling dekat & boss di lapisan paling atas)
+                const all = [...groups.left, ...groups.right, ...groups.top, ...groups.bottom];
+                all.sort((a, b) => (a.isBoss ? 1 : 0) - (b.isBoss ? 1 : 0) || b.g.distance - a.g.distance);
+
+                for (const ind of all) {
+                    const pulseSpeed = ind.isDanger ? 14 : (ind.isClose ? 8 : 3.8);
+                    const pulse = 0.5 + 0.5 * Math.sin(time * pulseSpeed + ind.g.phase);
+                    const bounce = (ind.isDanger ? 6 : 4) * Math.sin(time * pulseSpeed + ind.g.phase);
+
+                    const drawX = ind.x + Math.cos(ind.angle) * bounce;
+                    const drawY = ind.y + Math.sin(ind.angle) * bounce;
+
+                    const mainColor = ind.isBoss
+                        ? '#fbbf24'
+                        : (ind.isDanger ? (pulse > 0.5 ? '#ffffff' : '#ff2e2e') : (ind.isClose ? '#ff4444' : '#ef4444'));
+                    const glowRgb = ind.isBoss ? '251,191,36' : '239,68,68';
+                    const arrowScale = ind.isBoss ? 1.24 : (ind.isDanger ? 1.15 : (ind.isClose ? 1.06 : 0.94));
+
+                    iCtx.save();
+                    iCtx.globalAlpha = ind.fade * (0.76 + pulse * 0.24);
+
+                    // Aura lembut di belakang panah
+                    const rg = iCtx.createRadialGradient(drawX, drawY, 2, drawX, drawY, 28 * arrowScale);
+                    rg.addColorStop(0, `rgba(${glowRgb}, ${ind.isClose || ind.isBoss ? 0.55 : 0.3})`);
+                    rg.addColorStop(1, `rgba(${glowRgb}, 0)`);
+                    iCtx.fillStyle = rg;
+                    iCtx.beginPath();
+                    iCtx.arc(drawX, drawY, 28 * arrowScale, 0, Math.PI * 2);
+                    iCtx.fill();
+
+                    // Chevron penunjuk arah
+                    iCtx.save();
+                    iCtx.translate(drawX, drawY);
+                    iCtx.rotate(ind.angle);
+                    iCtx.scale(arrowScale, arrowScale);
+                    iCtx.lineJoin = 'round';
+                    iCtx.lineCap = 'round';
+
+                    // Chevron belakang ganda saat dekat / boss
+                    if (ind.isClose || ind.isBoss) {
+                        iCtx.beginPath();
+                        iCtx.moveTo(-14, -8);
+                        iCtx.lineTo(-4, 0);
+                        iCtx.lineTo(-14, 8);
+                        iCtx.strokeStyle = 'rgba(0,0,0,0.85)';
+                        iCtx.lineWidth = 5;
+                        iCtx.stroke();
+                        iCtx.strokeStyle = ind.isBoss ? '#f59e0b' : mainColor;
+                        iCtx.globalAlpha = ind.fade * (0.45 + pulse * 0.45);
+                        iCtx.lineWidth = 2.6;
+                        iCtx.stroke();
+                        iCtx.globalAlpha = ind.fade * (0.8 + pulse * 0.2);
+                    }
+
+                    // Chevron utama (bentuk panah taktis solid dengan outline gelap)
+                    iCtx.beginPath();
+                    iCtx.moveTo(-7, -11);
+                    iCtx.lineTo(10, 0);
+                    iCtx.lineTo(-7, 11);
+                    iCtx.lineTo(-3, 0);
+                    iCtx.closePath();
+                    iCtx.fillStyle = mainColor;
+                    iCtx.strokeStyle = 'rgba(0,0,0,0.92)';
+                    iCtx.lineWidth = 3;
+                    iCtx.stroke();
+                    iCtx.fill();
+
+                    // Inti berlian kecil untuk boss
+                    if (ind.isBoss) {
+                        iCtx.fillStyle = '#fef3c7';
+                        iCtx.beginPath();
+                        iCtx.arc(-2, 0, 2.1, 0, Math.PI * 2);
+                        iCtx.fill();
+                    }
+                    iCtx.restore();
+
+                    // Label derajat / arah di sisi dalam panah
+                    let lx = drawX, ly = drawY;
+                    iCtx.textAlign = 'center';
+                    iCtx.textBaseline = 'middle';
+                    if (ind.group === 'left') {
+                        lx = drawX + 20;
+                        iCtx.textAlign = 'left';
+                    } else if (ind.group === 'right') {
+                        lx = drawX - 20;
+                        iCtx.textAlign = 'right';
+                    } else if (ind.group === 'top') {
+                        ly = drawY + 20;
+                    } else {
+                        ly = drawY - 20;
+                    }
+
+                    const labelText = ind.isDanger ? `! ${ind.label}` : ind.label;
+                    iCtx.font = '700 10px "JetBrains Mono", monospace';
+                    iCtx.lineWidth = 3.5;
+                    iCtx.strokeStyle = 'rgba(0,0,0,0.92)';
+                    iCtx.strokeText(labelText, lx, ly);
+                    iCtx.fillStyle = ind.isBoss ? '#fde68a' : (ind.isDanger ? '#fecaca' : '#f3f4f6');
+                    iCtx.fillText(labelText, lx, ly);
+
+                    iCtx.restore();
+                }
+            }
+
+            // =========================================================================
+            // 9. JUMPSCARE, COMBAT & LEVEL LOGIC
+            // =========================================================================
+            function triggerJumpScare(ghost) {
+                console.log(ghost);
+                sfx.playJumpScare();
+                if (navigator.vibrate) navigator.vibrate([120, 40, 180]);
+                gameContainer.classList.remove('heavy-shake');
+                void gameContainer.offsetWidth;
+                gameContainer.classList.add('heavy-shake');
+                damageFlash.style.opacity = '1';
+
+                jCtx.clearRect(0, 0, width, height);
+                jCtx.fillStyle = 'rgba(20, 0, 0, 0.9)';
+                jCtx.fillRect(0, 0, width, height);
+                drawHorrorGhost(ghost, width / 2, height / 2, Math.min(width, height) / 110, performance.now() / 1000, jCtx, true);
+                jumpscareOverlay.classList.remove('hidden');
+                if (ghost.type === 'kuntilanak') {
+                    document.getElementById('kunti').play().catch(() => {});
+                } else {
+                    document.getElementById('scream').play().catch(() => {});
+                }
+
+                setTimeout(() => {
+                    jumpscareOverlay.classList.add('hidden');
+                    damageFlash.style.opacity = '0';
+                }, 320);
+            }
+
+            function spawnGhost(forceType = null, nearFront = false) {
+                const lvl = LEVELS[currentLevelIdx];
+                if (!forceType && ghosts.length >= lvl.maxConcurrent) return;
+                const typeKey = forceType || lvl.pool[Math.floor(Math.random() * lvl.pool.length)];
+                const def = GHOST_TYPES[typeKey];
+
+                const side = Math.random() > 0.5 ? 1 : -1;
+                const offset = typeKey === 'boss'
+                    ? 10
+                    : nearFront
+                        ? side * (15 + Math.random() * 20)
+                        : side * (28 + Math.random() * 115);
+
+                const spawnYaw = normAngle(viewYaw + offset);
+                const spawnPitch = typeKey === 'boss'
+                    ? Math.max(-10, Math.min(10, viewPitch))
+                    : Math.max(-20, Math.min(20, viewPitch + (Math.random() - 0.5) * 16));
+
+                ghosts.push({
+                    id: nextGhostId++,
+                    type: typeKey,
+                    name: def.name,
+                    yaw: spawnYaw,
+                    targetYaw: spawnYaw,
+                    pitch: spawnPitch,
+                    distance: typeKey === 'boss' ? 0.88 : 1.0,
+                    hp: def.hp,
+                    maxHp: def.hp,
+                    points: def.points,
+                    speed: def.speed * lvl.speedMult,
+                    damage: def.damage,
+                    radius: def.radius,
+                    color: def.color,
+                    phase: Math.random() * Math.PI * 2,
+                    hitFlash: 0,
+                    phaseAlphaTimer: 0,
+                    teleportTimer: typeKey === 'boss' ? 7.0 : 5.5
+                });
+                if (typeKey === 'genderuwo' || typeKey === 'boss' || typeKey === 'setan_merah') sfx.playGrowl();
+            }
+
+            function updateHUD() {
+                const lvl = LEVELS[currentLevelIdx];
+                levelNum.textContent = lvl.id;
+                levelTitleHud.textContent = lvl.title;
+                remainingVal.textContent = lvl.isBoss
+                    ? (ghosts.some(g => g.type === 'boss') ? 'BOSS' : '0')
+                    : Math.max(0, lvl.target - levelKills);
+                scoreVal.textContent = score.toLocaleString('id-ID');
+
+                const clampedHp = Math.max(0, Math.round(hp));
+                hpText.textContent = `${clampedHp}%`;
+                hpBar.style.width = `${clampedHp}%`;
+                lowSanityOverlay.classList.toggle('hidden', clampedHp > 35 || !isPlaying);
+
+                ammoPips.innerHTML = '';
+                for (let i = 0; i < MAX_AMMO; i++) {
+                    const pip = document.createElement('div');
+                    pip.className = i < ammo
+                        ? 'h-2.5 rounded-sm bg-gradient-to-t from-red-700 to-amber-300 shadow-[0_0_6px_rgba(248,113,113,0.8)]'
+                        : 'h-2.5 rounded-sm bg-zinc-900 border border-zinc-700';
+                    ammoPips.appendChild(pip);
+                }
+                ammoCount.textContent = isReloading ? 'RELOAD...' : `${ammo} / ${MAX_AMMO}`;
+
+                const boss = ghosts.find(g => g.type === 'boss');
+                if (boss) {
+                    bossHud.classList.remove('hidden');
+                    const pct = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
+                    bossHpBar.style.width = `${pct}%`;
+                    bossHpText.textContent = `${pct}%`;
+                } else {
+                    bossHud.classList.add('hidden');
+                }
+            }
+
+            function startReload() {
+                if (isReloading || ammo === MAX_AMMO) return;
+                isReloading = true;
+                reloadTimer = 1.05;
+                sfx.playReload();
+                updateHUD();
+            }
+
+            function projectGhost(g, time = currentTime) {
+                const dx = angleDiff(g.yaw, viewYaw);
+                const dy = g.pitch - viewPitch;
+                const x = width / 2 + (dx / (FOV_X / 2)) * (width / 2);
+                const scale = 0.52 + (1 - g.distance) * 1.55;
+                const baseY = height / 2 - (dy / (FOV_Y / 2)) * (height / 2);
+                const y = baseY + getGhostVisualOffset(g, time) * scale;
+                return { x, y, scale, dx, dy, inFront: Math.abs(dx) < FOV_X * 0.72 };
+            }
+
+            function fireWeapon() {
+                if (!isPlaying || isReloading) return;
+                if (ammo <= 0) { startReload(); return; }
+                ammo--;
+                shotsFired++;
+                muzzleFlashAlpha = 0.85;
+                sfx.playShot();
+
+                reticle.classList.remove('recoil');
+                void reticle.offsetWidth;
+                reticle.classList.add('recoil');
+                gameContainer.classList.remove('shake');
+                void gameContainer.offsetWidth;
+                gameContainer.classList.add('shake');
+
+                if (lockedGhostId !== null) {
+                    const idx = ghosts.findIndex(g => g.id === lockedGhostId);
+                    if (idx !== -1) {
+                        const g = ghosts[idx];
+                        shotsHit++;
+                        g.hp -= 1;
+                        g.hitFlash = 0.16;
+                        const pos = projectGhost(g, currentTime);
+
+                        if (g.hp <= 0) {
+                            score += g.points;
+                            totalBanished++;
+                            if (g.type !== 'boss' && !LEVELS[currentLevelIdx].isBoss) levelKills++;
+                            if (g.type === 'boss') levelKills = LEVELS[currentLevelIdx].target;
+                            sfx.playShriek();
+                            spawnBurst(pos.x, pos.y, '#ef4444', g.type === 'boss' ? 45 : 22);
+                            popups.push({ x: pos.x, y: pos.y - 16, text: `+${g.points}`, color: '#fbbf24', life: 0.9, maxLife: 0.9 });
+                            ghosts.splice(idx, 1);
+
+                            if (levelKills >= LEVELS[currentLevelIdx].target) {
+                                completeLevel();
+                                return;
+                            }
+                        } else {
+                            sfx.playHit();
+                            spawnBurst(pos.x, pos.y, '#fca5a5', 10);
+                        }
+                    }
+                }
+                updateHUD();
+                if (ammo === 0) setTimeout(() => { if (isPlaying) startReload(); }, 180);
+            }
+
+            function spawnBurst(x, y, color, count) {
+                for (let i = 0; i < count; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const s = 60 + Math.random() * 200;
+                    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2 + Math.random() * 4.5, color, life: 0.45 + Math.random() * 0.35, maxLife: 0.8 });
+                }
+            }
+
+            function startLevel(idx) {
+                currentLevelIdx = idx;
+                const lvl = LEVELS[idx];
+                ghosts = [];
+                particles = [];
+                popups = [];
+                levelKills = 0;
+                ammo = MAX_AMMO;
+                isReloading = false;
+                lockedGhostId = null;
+                prevLockedGhostId = null;
+                glitchTimer = 0;
+                spawnTimer = 0.8;
+                nvOverlay.classList.toggle('blood-moon', Boolean(lvl.bloodMoon));
+
+                startScreen.classList.add('hidden');
+                levelClearScreen.classList.add('hidden');
+                gameOverScreen.classList.add('hidden');
+                hud.classList.remove('hidden');
+                reticle.classList.remove('hidden');
+                isPlaying = true;
+
+                if (lvl.isBoss) spawnGhost('boss', true);
+                else spawnGhost(lvl.pool[0], true);
+                playBgMusic();
+                updateHUD();
+            }
+
+            function completeLevel() {
+                isPlaying = false;
+                iCtx.clearRect(0, 0, width, height);
+                sfx.playLevelClear();
+                stopBgMusic();
+                hud.classList.add('hidden');
+                reticle.classList.add('hidden');
+
+                const lvl = LEVELS[currentLevelIdx];
+                if (lvl.id >= unlockedLevel && lvl.id < LEVELS.length) {
+                    unlockedLevel = lvl.id + 1;
+                    localStorage.setItem(STORAGE_KEY_LVL, String(unlockedLevel));
+                }
+                if (score > highScore) {
+                    highScore = score;
+                    localStorage.setItem(STORAGE_KEY_HS, String(highScore));
+                    startHighScore.textContent = highScore.toLocaleString('id-ID');
+                }
+
+                if (currentLevelIdx === LEVELS.length - 1) {
+                    document.getElementById('endBadge').textContent = 'MALAM TERKUTUK BERAKHIR';
+                    document.getElementById('endTitle').textContent = 'KAMU MENANG!';
+                    document.getElementById('endTitle').className = 'font-horror text-5xl text-emerald-400 sick-green-glow mb-4';
+                    showEndScreen();
+                    return;
+                }
+
+                const acc = shotsFired > 0 ? Math.round((shotsHit / shotsFired) * 100) : 100;
+                document.getElementById('clearSubtitle').textContent = lvl.clearText;
+                document.getElementById('clearScore').textContent = score.toLocaleString('id-ID');
+                document.getElementById('clearAccuracy').textContent = `${acc}%`;
+                nextLevelBtn.textContent = `LANJUT LEVEL ${lvl.id + 1}`;
+                levelClearScreen.classList.remove('hidden');
+            }
+
+            function showEndScreen() {
+                isPlaying = false;
+                iCtx.clearRect(0, 0, width, height);
+                stopBgMusic();
+                hud.classList.add('hidden');
+                reticle.classList.add('hidden');
+                lowSanityOverlay.classList.add('hidden');
+                if (score > highScore) {
+                    highScore = score;
+                    localStorage.setItem(STORAGE_KEY_HS, String(highScore));
+                    startHighScore.textContent = highScore.toLocaleString('id-ID');
+                }
+                document.getElementById('finalScore').textContent = score.toLocaleString('id-ID');
+                document.getElementById('finalHighScore').textContent = highScore.toLocaleString('id-ID');
+                document.getElementById('finalLevel').textContent = LEVELS[currentLevelIdx].id;
+                document.getElementById('finalBanished').textContent = totalBanished;
+                gameOverScreen.classList.remove('hidden');
+            }
+
+            // =========================================================================
+            // 10. MAIN LOOP
+            // =========================================================================
+            let lastTime = performance.now();
+            function loop(now) {
+                const dt = Math.min(0.05, (now - lastTime) / 1000);
+                lastTime = now;
+                const time = now / 1000;
+                currentTime = time;
+                const lvl = LEVELS[currentLevelIdx];
+
+                if (controlMode === 'gyro' && gyroSupported && !needsGyroCalibrate) {
+                    const targetYaw = normAngle(rawGyroYaw - gyroYawOffset);
+                    const targetPitch = Math.max(-38, Math.min(38, rawGyroPitch - gyroPitchOffset));
+                    const dYaw = angleDiff(targetYaw, viewYaw);
+                    const dPitch = targetPitch - viewPitch;
+
+                    const effDYaw = Math.abs(dYaw) < 0.08 ? 0 : dYaw;
+                    const effDPitch = Math.abs(dPitch) < 0.08 ? 0 : dPitch;
+
+                    const moveMag = Math.hypot(effDYaw, effDPitch);
+                    const rate = moveMag > 8 ? 16 : 9;
+                    const alpha = 1 - Math.exp(-rate * dt);
+
+                    viewYaw = normAngle(viewYaw + effDYaw * alpha);
+                    viewPitch = viewPitch + effDPitch * alpha;
+                }
+
+                ctx.clearRect(0, 0, width, height);
+
+                if (!cameraActive) {
+                    const g = ctx.createLinearGradient(0, 0, 0, height);
+                    g.addColorStop(0, lvl.bloodMoon ? '#140305' : '#02080a');
+                    g.addColorStop(0.6, lvl.bloodMoon ? '#240709' : '#061918');
+                    g.addColorStop(1, '#010304');
+                    ctx.fillStyle = g;
+                    ctx.fillRect(0, 0, width, height);
+
+                    const moonDx = angleDiff(18, viewYaw);
+                    if (Math.abs(moonDx) < FOV_X * 0.8) {
+                        const mx = width / 2 + (moonDx / (FOV_X / 2)) * (width / 2);
+                        const my = height * 0.24 - viewPitch * 2.5;
+                        ctx.fillStyle = lvl.bloodMoon ? 'rgba(220,38,38,0.65)' : 'rgba(209,250,229,0.45)';
+                        ctx.beginPath();
+                        ctx.arc(mx, my, 42, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    stars.forEach(s => {
+                        const dx = angleDiff(s.yaw, viewYaw);
+                        if (Math.abs(dx) > FOV_X * 0.7) return;
+                        ctx.fillStyle = `rgba(255,255,255,${0.25 + 0.4 * Math.sin(time * 2 + s.phase)})`;
+                        ctx.beginPath();
+                        ctx.arc(width / 2 + (dx / (FOV_X / 2)) * (width / 2), height * 0.35 - (s.pitch - viewPitch) * 3, s.size, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                }
+
+                mistParticles.forEach(m => {
+                    m.x += m.vx * dt;
+                    if (m.x - m.r > width) m.x = -m.r;
+                    if (m.x + m.r < 0) m.x = width + m.r;
+                    const mg = ctx.createRadialGradient(m.x, m.y, 4, m.x, m.y, m.r);
+                    mg.addColorStop(0, lvl.bloodMoon ? `rgba(185,28,28,${lvl.fogAlpha})` : `rgba(16,185,129,${lvl.fogAlpha})`);
+                    mg.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = mg;
+                    ctx.beginPath();
+                    ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                if (isPlaying) {
+                    if (isReloading) {
+                        reloadTimer -= dt;
+                        if (reloadTimer <= 0) { isReloading = false; ammo = MAX_AMMO; updateHUD(); }
+                    }
+
+                    if (glitchTimer > 0) glitchTimer = Math.max(0, glitchTimer - dt);
+
+                    spawnTimer -= dt;
+                    if (spawnTimer <= 0) {
+                        spawnGhost();
+                        spawnTimer = lvl.spawnInterval;
+                    }
+
+                    if (hp <= 35) {
+                        heartbeatAccum -= dt;
+                        if (heartbeatAccum <= 0) {
+                            sfx.playHeartbeat();
+                            heartbeatAccum = 1.1;
+                        }
+                    }
+
+                    prevLockedGhostId = lockedGhostId;
+                    lockedGhostId = null;
+
+                    ghosts.sort((a, b) => b.distance - a.distance);
+                    let bestDist = 999;
+                    let closestDist = 1;
+
+                    for (let i = ghosts.length - 1; i >= 0; i--) {
+                        const g = ghosts[i];
+                        g.distance -= g.speed * dt;
+                        if (g.hitFlash > 0) g.hitFlash -= dt;
+                        if (g.phaseAlphaTimer > 0) g.phaseAlphaTimer -= dt;
+                        if (g.distance < closestDist) closestDist = g.distance;
+
+                        const yawErr = angleDiff(g.targetYaw, g.yaw);
+                        if (Math.abs(yawErr) > 0.2) {
+                            g.yaw = normAngle(g.yaw + yawErr * Math.min(1, dt * 4.5));
+                        }
+
+                        if (g.type === 'sundel' || g.type === 'boss') {
+                            g.teleportTimer -= dt;
+                            if (g.teleportTimer <= 0) {
+                                if (g.id === prevLockedGhostId || g.hitFlash > 0) {
+                                    g.teleportTimer = 1.2;
+                                } else {
+                                    const side = Math.random() > 0.5 ? 1 : -1;
+                                    g.targetYaw = normAngle(viewYaw + side * (16 + Math.random() * 24));
+                                    g.phaseAlphaTimer = 0.55;
+                                    g.teleportTimer = g.type === 'boss' ? 7.0 : 5.5;
+                                    glitchTimer = 0.14;
+                                }
+                            }
+                        }
+
+                        if (g.distance <= 0.1) {
+                            hp -= g.damage;
+                            triggerJumpScare(g);
+                            if (g.type === 'boss') {
+                                g.distance = 0.82;
+                                const side = Math.random() > 0.5 ? 1 : -1;
+                                g.targetYaw = normAngle(viewYaw + side * 28);
+                            } else {
+                                ghosts.splice(i, 1);
+                            }
+                            updateHUD();
+                            if (hp <= 0) {
+                                document.getElementById('endBadge').textContent = 'KEWARASAN HABIS';
+                                document.getElementById('endTitle').textContent = 'KAU TEWAS';
+                                document.getElementById('endTitle').className = 'font-horror text-5xl text-red-500 blood-glow mb-4';
+                                showEndScreen();
+                                break;
+                            }
+                            continue;
+                        }
+
+                        const pos = projectGhost(g, time);
+                        if (pos.inFront) {
+                            drawHorrorGhost(g, pos.x, pos.y, pos.scale, time);
+                            const hitCenterY = pos.y - g.radius * pos.scale * 0.12;
+                            const rx = g.radius * pos.scale * 1.45 + 24;
+                            const ry = g.radius * pos.scale * 1.75 + 28;
+                            const nx = (pos.x - width / 2) / rx;
+                            const ny = (hitCenterY - height / 2) / ry;
+                            const normDist = nx * nx + ny * ny;
+                            if (normDist <= 1.0 && normDist < bestDist) {
+                                bestDist = normDist;
+                                lockedGhostId = g.id;
+                            }
+                        }
+                    }
+
+                    // Render panah penunjuk arah untuk hantu di luar sudut pandang
+                    drawOffscreenIndicators(time);
+
+                    emfTimer -= dt;
+                    if (emfTimer <= 0 && ghosts.length > 0) {
+                        sfx.playEmfStatic(1 - closestDist);
+                        emfTimer = Math.max(0.28, closestDist * 1.6);
+                    }
+                    if (glitchTimer > 0) {
+                        glitchOverlay.style.opacity = '0.55';
+                    } else if (closestDist < 0.38) {
+                        glitchOverlay.style.opacity = String(0.18 + (0.38 - closestDist));
+                    } else {
+                        glitchOverlay.style.opacity = '0';
+                    }
+
+                    reticleRing.setAttribute('stroke', lockedGhostId !== null ? '#f87171' : '#34d399');
+                    reticleDot.setAttribute('fill', lockedGhostId !== null ? '#fbbf24' : '#ef4444');
+                    lockLabel.classList.toggle('hidden', lockedGhostId === null);
+                    shootBtn.classList.toggle('locked', lockedGhostId !== null);
+
+                    const rw = radarCanvas.width / dpr, rh = radarCanvas.height / dpr;
+                    const cx = rw / 2, cy = rh / 2, mr = Math.min(cx, cy) - 6;
+                    rCtx.clearRect(0, 0, rw, rh);
+                    radarLabel.textContent = `EMF • ${Math.round(viewYaw)}°`;
+                    ghosts.forEach(g => {
+                        const rad = (angleDiff(g.yaw, viewYaw) - 90) * Math.PI / 180;
+                        const dist = Math.max(0.12, g.distance) * mr;
+                        rCtx.fillStyle = g.type === 'boss' ? '#fbbf24' : '#ef4444';
+                        rCtx.beginPath();
+                        rCtx.arc(cx + Math.cos(rad) * dist, cy + Math.sin(rad) * dist, g.type === 'boss' ? 5 : 3.2, 0, Math.PI * 2);
+                        rCtx.fill();
+                    });
+                } else {
+                    iCtx.clearRect(0, 0, width, height);
+                }
+
+                if (muzzleFlashAlpha > 0) {
+                    ctx.fillStyle = `rgba(255, 220, 180, ${muzzleFlashAlpha * 0.35})`;
+                    ctx.fillRect(0, 0, width, height);
+                    muzzleFlashAlpha -= dt * 7;
+                }
+
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.life -= dt;
+                    if (p.life <= 0) { particles.splice(i, 1); continue; }
+                    p.x += p.vx * dt; p.y += p.vy * dt;
+                    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+
+                for (let i = popups.length - 1; i >= 0; i--) {
+                    const pop = popups[i];
+                    pop.life -= dt;
+                    if (pop.life <= 0) { popups.splice(i, 1); continue; }
+                    pop.y -= 44 * dt;
+                    ctx.save();
+                    ctx.globalAlpha = Math.min(1, pop.life / pop.maxLife * 1.4);
+                    ctx.font = '700 22px Rajdhani, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = pop.color;
+                    ctx.fillText(pop.text, pop.x, pop.y);
+                    ctx.restore();
+                }
+
+                requestAnimationFrame(loop);
+            }
+
+            // =========================================================================
+            // 11. BUTTON EVENTS
+            // =========================================================================
+            startBtn.addEventListener('click', async () => {
+                sfx.init();
+                await requestGyro();
+                await setupCamera();
+                score = 0; hp = 100; totalBanished = 0; shotsFired = 0; shotsHit = 0;
+                calibrateGyroNow();
+                startLevel(selectedLevel - 1);
+            });
+            nextLevelBtn.addEventListener('click', () => {
+                hp = Math.min(100, hp + 30);
+                startLevel(currentLevelIdx + 1);
+            });
+            restartBtn.addEventListener('click', () => {
+                score = 0; hp = 100; totalBanished = 0; shotsFired = 0; shotsHit = 0;
+                startLevel(currentLevelIdx);
+            });
+            backToMenuBtn.addEventListener('click', () => {
+                stopBgMusic();
+                iCtx.clearRect(0, 0, width, height);
+                gameOverScreen.classList.add('hidden');
+                renderLevelSelector();
+                startScreen.classList.remove('hidden');
+            });
+            shootBtn.addEventListener('click', (e) => { e.stopPropagation(); fireWeapon(); });
+            reloadBtn.addEventListener('click', (e) => { e.stopPropagation(); startReload(); });
+            toggleControlBtn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                if (controlMode === 'gyro') {
+                    controlMode = 'touch';
+                } else {
+                    if (!gyroListening) {
+                        await requestGyro();
+                    }
+                    controlMode = 'gyro';
+                    if (gyroSupported) {
+                        gyroYawOffset = normAngle(rawGyroYaw - viewYaw);
+                        gyroPitchOffset = Math.max(-25, Math.min(25, rawGyroPitch - viewPitch));
+                        needsGyroCalibrate = false;
+                    } else {
+                        needsGyroCalibrate = true;
+                    }
+                }
+                updateControlBadge();
+            });
+            resetYawBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                calibrateGyroNow();
+            });
+            toggleCameraStart.addEventListener('click', () => {
+                wantCamera = !wantCamera;
+                toggleCameraStart.textContent = wantCamera ? 'KAMERA AR: ON' : 'KAMERA AR: OFF';
+            });
+            function toggleMute() {
+                const next = !sfx.muted;
+                sfx.setMuted(next);
+                if (bgMusic) {
+                    bgMusic.muted = next;
+                    if (!next && isPlaying) bgMusic.play().catch(() => {});
+                }
+                toggleAudioStart.textContent = next ? 'AUDIO: OFF' : 'AUDIO: ON';
+                muteBtnHud.textContent = next ? 'SUARA: OFF' : 'SUARA: ON';
+            }
+            toggleAudioStart.addEventListener('click', toggleMute);
+            muteBtnHud.addEventListener('click', (e) => { e.stopPropagation(); toggleMute(); });
+
+            window.addEventListener('load', () => {
+                resize();
+                requestAnimationFrame(loop);
+            });
+        })();
+    </script>
+</body>
+</html>
