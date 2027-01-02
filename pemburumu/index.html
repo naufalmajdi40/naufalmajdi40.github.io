@@ -154,6 +154,7 @@
 <body class="relative w-full h-full bg-[#020405] overflow-hidden">
     <audio id="bgMusic" src="bgm/bgm.mp3" loop></audio>
     <audio id="scream" src="bgm/scream2.mp3"></audio>
+    <audio id="ggmu" src="bgm/ggmu.mp3"></audio>
     <audio id="kunti" src="bgm/kunti.mp3"></audio>
     <!-- Main Viewport -->
     <div id="gameContainer" class="relative w-full h-full overflow-hidden">
@@ -1842,6 +1843,9 @@
                 jumpscareOverlay.classList.remove('hidden');
                 if (ghost.type === 'kuntilanak') {
                     document.getElementById('kunti').play().catch(() => {});
+                }
+                else if (ghost.type === 'setan_merah') {
+                    document.getElementById('ggmu').play().catch(() => {});
                 } else {
                     document.getElementById('scream').play().catch(() => {});
                 }
